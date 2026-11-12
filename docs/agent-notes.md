@@ -140,3 +140,30 @@ Rule: add an entry after every step and commit it.
 
 **How we tested it**
 - `pytest`: 72 pass. Live run against the EU API.
+
+---
+
+## 12 Nov 2026: Step B, profile + funding gap
+
+**What we asked**
+- Profile form in the app (name, mission, region, legal form, staff + volunteers, annual budget, beneficiaries, focus areas, project idea), saved as JSON in a git-ignored `data/profiles/`, one made-up example profile committed.
+- `funding_gap.py` as pure functions: gap over the next 12 months (only the part of each grant inside the window), money-runs-out date, must-apply-by date (default lead time 6 months, adjustable), clear "apply as soon as possible" warning instead of a past date.
+- App shows "You need about €X, apply by [date]" with an explanation; focus areas can pre-fill the search keywords (topics only); pytest tests; plan first, build after "ok".
+- Decisions after the plan: keep the "12-month grant if no start date" assumption but make the start-date column and its help text visible; add `profile_store.py` and update the repo structure in `CLAUDE.md`; show the assumptions in one line in the breakdown.
+
+**What the agent did**
+- `funding_gap.py`: window, even spreading of grants, gap with 0.5 % tolerance, runs-out date, apply-by, row validation (`clean_grants` reports each bad row and keeps the good ones), user-facing text (`headline`, `assumptions_line`).
+- `profile_store.py`: validation, safe file names, atomic save, load, the example cannot be overwritten, `focus_keywords` (the only profile data allowed into a search).
+- `data/profiles/example_ngo_catalonia.json`: fictional association in Catalonia (budget €90,000, three made-up grants). With 12 Nov 2026 it shows "You need about €17,068, apply by 3 Mar 2027".
+- `app.py`: three tabs (Profile, Funding gap, Search). The Search tab is the Step A page unchanged, plus a "fill keywords from my profile" button and the region pre-selected from the profile.
+- `.gitignore`: `data/profiles/*` except the example (checked with `git check-ignore`).
+
+**What went wrong and how it was fixed**
+- **The plan's "money runs out" rule was inconsistent with the gap.** The plan compared funding per day with spending per day, so a plan could show a gap of €0 (early surplus offsets later shortfall) and still say money runs out in month 9. Writing the tests exposed it. Fix: money runs out when the funding received since today (unspent money carries forward) falls below the spending since today. Now gap and date agree. This is a change from the approved plan text; the plan's worked example was also wrong: with no start date, a second grant ending in 20 months is assumed to start in month 8, so it does not cover the first 8 months.
+- **Test arithmetic errors (3 of 4 first failures):** the day count of a 6-month window (182, not 181) and a leap-year test built with a 367-day grant. Fixed in the tests; the code was right there.
+- **Empty funding table crashed the app:** an empty data table has float columns, which the text column rejects ("column type text is not compatible"). Found by the app test. Fix: start with one blank row (blank rows are ignored by the calculation).
+- Streamlit deprecation: `use_container_width` replaced by `width="stretch"`.
+
+**How we tested it**
+- `pytest`: 130 pass (58 new): 33 for `funding_gap` (no grants, fully funded, grant ending mid-year, grant starting later, longer than the window, ended grant, apply-by in the past, lead time 0/6/12, zero budget, leap-year tolerance, wrong budget / lead time / grant rows, Spanish dates and "2 500", pandas NaN/NaT), 18 for `profile_store` (validation, path tricks, damaged file, round-trip in a temp folder, example protected, only topics become keywords), 7 app tests (Streamlit `AppTest`, network blocked: example loads and shows the sentence, ASAP warning, lead time update, keywords and region pre-filled with topics only, fill button, example not overwritable). All 72 Step A tests still pass.
+- Run by hand with `AppTest`: save from the form writes `data/profiles/<name>.json`; headless `streamlit run` starts and answers the health check. Not clicked through in a real browser by the agent.
