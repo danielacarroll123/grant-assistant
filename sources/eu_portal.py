@@ -6,7 +6,7 @@ It is not officially documented, so a saved sample lives in data/eu/.
 Rules enforced here, in code and never by an AI or an API flag:
   * open = at least one deadline today or later; the API status code is only a first pre-filter
     (calls labelled "open" with 2022-2023 deadlines exist and are dropped).
-  * only calls of the NGO-relevant programmes (CERV-, ERASMUS-, CREA-, LIFE-, AMIF-, SOCPL-, EU4H-).
+  * only calls of the NGO-relevant programmes (CERV-, ERASMUS-, CREA-CULT-, CREA-CROSS-, LIFE-, AMIF-, SOCPL-, EU4H-).
   * no deadline listed (e.g. forthcoming calls) -> "verify" list, never silently open.
   * every call shown has an official ec.europa.eu link.
   * call texts are untrusted data: only displayed, never interpreted.
@@ -37,7 +37,9 @@ TYPE_TOPIC = "1"  # "topic" = an individual call for proposals
 STATUS_FORTHCOMING = "31094501"
 STATUS_OPEN = "31094502"
 # Programmes that fit NGOs. To confirm with the team (proposed list in docs/data-sources.md).
-PROGRAMME_PREFIXES = ("CERV-", "ERASMUS-", "CREA-", "LIFE-", "AMIF-", "SOCPL-", "EU4H-")
+PROGRAMME_PREFIXES = ("CERV-", "ERASMUS-", "CREA-CULT-", "CREA-CROSS-", "LIFE-", "AMIF-", "SOCPL-", "EU4H-")
+# Team decision 12 Nov 2026: CREA-MEDIA- (film, TV, video games) is not for social NGOs, so only
+# the CREA-CULT- and CREA-CROSS- strands are kept.
 OFFICIAL_HOST_SUFFIX = "europa.eu"
 
 

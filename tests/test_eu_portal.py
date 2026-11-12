@@ -41,7 +41,7 @@ def test_no_deadline_goes_to_verify():
     assert not r.open_calls and len(r.verify_calls) == 1
 
 
-@pytest.mark.parametrize("ident,ok", [("CERV-2027-X", True), ("ERASMUS-EDU-1", True), ("CREA-1", True),
+@pytest.mark.parametrize("ident,ok", [("CERV-2027-X", True), ("ERASMUS-EDU-1", True), ("CREA-CULT-2027-LIT", True), ("CREA-CROSS-2027-MFP", True), ("CREA-MEDIA-2027-CODEV", False),
                                       ("LIFE-2027", True), ("AMIF-1", True), ("SOCPL-1", True),
                                       ("EU4H-2027", True), ("HORIZON-CL2-1", False), ("DIGITAL-1", False),
                                       ("cerv-lower", True), ("", False), (None, False)])

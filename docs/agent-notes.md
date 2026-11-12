@@ -124,3 +124,19 @@ Rule: add an entry after every step and commit it.
 **How we tested it**
 - `pytest` (70 pass): deadline decided in code (a 2023 "open" call is dropped), two-stage deadlines, forthcoming without date, every prefix, link must be https on europa.eu, grant size and 0 handling, stemmed keyword match, hidden instruction in a call title has no effect, merge without duplicates, pagination and error handling with a faked network.
 - Streamlit `AppTest` on the offline samples shows the EU section; live run against the real EU API as above.
+
+---
+
+## 12 Nov 2026: EU programme list decision (CREA-MEDIA dropped)
+
+**What we asked**
+- Keep CREA-CULT and CREA-CROSS, drop CREA-MEDIA; rerun tests and show the new EU count.
+
+**What the agent did**
+- `PROGRAMME_PREFIXES` now has `CREA-CULT-` and `CREA-CROSS-` instead of `CREA-`; `docs/data-sources.md` updated. Tests cover all three CREA strands.
+
+**What went wrong / findings**
+- Live count changed from 26 to **14 open EU calls** (6 CERV, 5 CREA-CROSS, 1 CREA-CULT, 1 EU4H, 1 ERASMUS), 0 verify. The remaining 12 dropped were CREA-MEDIA only if the portal data had not changed, but it had: one ERASMUS call (`ERASMUS-EDU-2026-EUED`) that was in the earlier live run is no longer returned, so the live result is 14 and the saved sample (12 Nov, earlier) gives 15. Live portal data moves; the sample is a snapshot.
+
+**How we tested it**
+- `pytest`: 72 pass. Live run against the EU API.
