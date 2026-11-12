@@ -104,7 +104,7 @@ Rule: add an entry after every step and commit it.
 - Sant Julià: the call is **Sant Julià de Vilatorta** (Ayuntamiento de Sant Julià de Vilatorta, province of Barcelona, region tag `ES511 - Barcelona`). It is in Catalonia; the region tag is correct.
 - EU module: `search` (pages from 1, stops at `totalResults`), metadata unwrapping, multi-deadline handling (two-stage calls have two; open if any is today or later, next one shown), programme prefix filter, https `europa.eu` link check, min/max grant from the budget overview (the portal's 0 is reported as "not stated"), keyword match flag, EU section in the app with a note on partners/co-financing.
 - Samples: `data/eu/search_social_inclusion.json` (393 results) and `data/eu/search_all.json` (988 results), trimmed to the needed fields (about 1.7 MB).
-- 70 tests in total (33 new: 32 EU and 1 BDNS hint test).
+- 70 tests in total (34 new: 33 EU and 1 BDNS hint test).
 
 **What went wrong and how it was fixed**
 - In the previous report the agent wrote "Sant Julià de Lòria" (a town in Andorra). The data only said "SANT JULIÀ D…" (the name was cut off in the printout) and the agent guessed the ending. Checking the saved detail gave the real name, Vilatorta. The earlier notes entry was corrected. Lesson: do not complete truncated names.
@@ -118,7 +118,7 @@ Rule: add an entry after every step and commit it.
 | "disability", keyword only | 26 | 0 | 0 | 25 other programme, 1 deadline passed |
 | both keywords + browse | 900 | 26 | 0 | 849 other programme, 25 deadline passed |
 
-- The 26 open calls: 12 CREA (mostly media/film: not for social NGOs), 6 CERV, 1 EU4H operating grants for NGOs, 2 ERASMUS-EDU, others cross-sector. **None matches the keywords** by title/topics. Realistic EU fits for a social NGO today: `EU4H-2027-SANTE-OG` (operating grants to non-governmental organisations, 19 Jan 2027) and `CERV-2026-CITIZENS-VALUES` (24 Feb 2027).
+- The 26 open calls: 17 CREA (mostly media/film: not for social NGOs), 6 CERV, 2 ERASMUS-EDU, 1 EU4H operating grants for NGOs. **None matches the keywords** by title/topics. Realistic EU fits for a social NGO today: `EU4H-2027-SANTE-OG` (operating grants to non-governmental organisations, 19 Jan 2027) and `CERV-2026-CITIZENS-VALUES` (24 Feb 2027).
 - Suggestion for the team: CREA- is mostly audiovisual, so it adds noise; consider dropping it from the prefix list, or showing only calls with a keyword match.
 
 **How we tested it**
