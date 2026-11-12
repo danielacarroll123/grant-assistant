@@ -1,0 +1,72 @@
+{
+ "id": 1137093,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "BARCELONA",
+  "nivel3": "AYUNTAMIENTO DE BARCELONA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "935532",
+ "fechaRecepcion": "2026-10-15",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 450000,
+ "mrr": false,
+ "descripcion": "Convocatoria de subvenciones a las entidades homologadas para contratar monitorización de apoyo  a niños, niñas y adolescentes con discapacidad en actividades deportivas fuera horario lectivo 26-27",
+ "descripcionLeng": "Convocatòria per l’atorgament de subvenció a les entitats que han de contractar monitoratge de suport per incloure els infants i adolescents amb discapacitat a les activitats esportives fora de l’horari curs 2026-2027.",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES ARTÍSTICAS, DEPORTIVAS Y DE ENTRETENIMIENTO",
+   "codigo": "S"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES511 - Barcelona"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Bases reguladoras para el otorgamiento de subvenciones a niños y jóvenes de la ciudad de Barcelona, para realizar las actividades extraescolares deportivas, el otorgamiento de subvención a las entidades que deben contratar monitorización de apoyo para inc",
+ "urlBasesReguladoras": "https://ajuntament.barcelona.cat/sites/default/files/2026-05/3593185.pdf",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-06-02",
+ "fechaFinSolicitud": "2026-06-18",
+ "textInicio": "2 de junio de 2026",
+ "textFin": "18 de junio de 2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1537550,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "3948570.pdf",
+   "long": 249718,
+   "datMod": "2026-10-15",
+   "datPublicacion": "2026-10-15"
+  },
+  {
+   "id": 1537544,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Anuncio castellà BDNS.pdf",
+   "long": 95662,
+   "datMod": "2026-10-15",
+   "datPublicacion": "2026-10-15"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

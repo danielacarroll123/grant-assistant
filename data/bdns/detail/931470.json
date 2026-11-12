@@ -1,0 +1,64 @@
+{
+ "id": 1133031,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "ROZAS DE MADRID, LAS",
+  "nivel3": "AYUNTAMIENTO DE ROZAS DE MADRID, LAS"
+ },
+ "sedeElectronica": "sede.lasrozas.es",
+ "codigoBDNS": "931470",
+ "fechaRecepcion": "2026-09-24",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 8000,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACION ENTRE EL AYUNTAMIENTO  DE LAS ROZAS Y LA FUNCDACION TREBOL PARA EL DESARROLLO DE PROYECTO DE FORMACION CONTINUA MEDIANTE TALLER DE COSTURA Y BORDADO PARA LAS PERSONAS CON DISCAPACIDAD.",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES300 - Madrid"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "CONVENIO DE COLABORACION ENTRE EL AYUNTAMIENTO  DE LAS ROZAS Y LA FUNCDACION TREBOL PARA EL DESARROLLO DE PROYECTO DE FORMACION CONTINUA MEDIANTE TALLER DE COSTURA Y BORDADO PARA LAS PERSONAS CON DISCAPACIDAD.",
+ "urlBasesReguladoras": "https://www.lasrozas.es/servicios sociales/ayudas",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2025-06-30",
+ "fechaFinSolicitud": "2026-03-16",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1526635,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "CONVENIO FUNDACIÓN TREBOL 2025-26].pdf",
+   "long": 680087,
+   "datMod": "2026-09-24",
+   "datPublicacion": "2026-09-24"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

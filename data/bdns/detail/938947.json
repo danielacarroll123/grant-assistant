@@ -1,0 +1,72 @@
+{
+ "id": 1140508,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "CORUÑA, A",
+  "nivel3": "AYUNTAMIENTO DE CORUÑA, A"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "938947",
+ "fechaRecepcion": "2026-10-30",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 20000,
+ "mrr": false,
+ "descripcion": "Convenio entre Fundación Abrente y el Ayuntamiento de A Coruña para espacio ENKI: Apoyo, material adaptado e iniciación a la práctica deportiva para personas con discapacidad",
+ "descripcionLeng": "Convenio entre Fundación Abrente e o concello da Coruña para espacio ENKI: Apoio, material adaptado e iniciación á práctica deportiva para persoas con discapacidade",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades deportivas, recreativas y de entretenimiento",
+   "codigo": "93"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES111 - A Coruña"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Convenio entre Fundación Abrente y el Ayuntamiento de A Coruña para espacio ENKI: Apoyo, material adaptado e iniciación a la práctica deportiva para personas con discapacidad",
+ "urlBasesReguladoras": "https://www.coruna.gal/descarga/1453932190092/CONV-FUNDACION-ABRENTE-20.000-CAST.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-29",
+ "fechaFinSolicitud": "2026-10-28",
+ "textInicio": null,
+ "textFin": "280",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1547398,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "CONV FUNDACIÓN ABRENTE 20.000 GAL.pdf",
+   "long": 1220200,
+   "datMod": "2026-10-30",
+   "datPublicacion": "2026-10-30"
+  },
+  {
+   "id": 1547396,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "CONV FUNDACIÓN ABRENTE 20.000 CAST.pdf",
+   "long": 1298928,
+   "datMod": "2026-10-30",
+   "datPublicacion": "2026-10-30"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

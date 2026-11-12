@@ -1,0 +1,64 @@
+{
+ "id": 1139737,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "REGIÓN DE MURCIA",
+  "nivel3": "CONSEJERÍA DE MEDIO AMBIENTE, INDUSTRIA, UNIVERSIDADES, INVESTIGACIÓN Y MAR MENOR"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "938176",
+ "fechaRecepcion": "2026-10-27",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 64000,
+ "mrr": false,
+ "descripcion": "CDIRECT. SUBVENCIÓN A LAS UNIVERSIDADES PÚBLICAS DE LA REGIÓN DE MURCIA PARA COLABORAR CON ACTUACIONES DE APOYO A LA DISCAPACIDAD, ALTAS CAPACIDADES Y SALUD MENTAL EN EL CURSO ACADÉMICO 2025/2026.",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "EDUCACIÓN",
+   "codigo": "Q"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES620 - Murcia"
+  }
+ ],
+ "descripcionFinalidad": "Educación",
+ "descripcionBasesReguladoras": "CDIRECT. SUBVENCIÓN A LAS UNIVERSIDADES PÚBLICAS DE LA REGIÓN DE MURCIA PARA COLABORAR CON ACTUACIONES DE APOYO A LA DISCAPACIDAD, ALTAS CAPACIDADES Y SALUD MENTAL EN EL CURSO ACADÉMICO 2025/2026.",
+ "urlBasesReguladoras": "https://www.borm.es/services/anuncio/ano/2026/numero/5554/pdf?id=846236",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2025-10-01",
+ "fechaFinSolicitud": "2026-09-30",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1554229,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Decreto 244 - 2026 APOYO DISCAPACIDAD.pdf",
+   "long": 259006,
+   "datMod": "2026-11-12",
+   "datPublicacion": "2026-11-12"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

@@ -1,0 +1,64 @@
+{
+ "id": 1136101,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "CIUDAD REAL",
+  "nivel3": "AYUNTAMIENTO DE CIUDAD REAL"
+ },
+ "sedeElectronica": "https://www.ciudadreal.es/sede-electronica.html",
+ "codigoBDNS": "934540",
+ "fechaRecepcion": "2026-10-09",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 5000,
+ "mrr": false,
+ "descripcion": "Subvención Directa Servicios Sociales.- Ilustre Colegio de Abogados de Ciudad Real. Servicico de Orientación Jurídica Mayores y Personas con Discapacidad de 60 años",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+   "codigo": "88.9"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES422 - Ciudad Real"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "CONVENIO REGULADOR DE LA CONCESIÓN DE SUBVENCIÓN DIRECTA NOMINATIVA A FAVOR DEL ILMO COLEGIO DE ABOGADOS DE CIUDAD REAL. ",
+ "urlBasesReguladoras": "https://www.ciudadreal.es/sede-electronica.html",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2025-02-11",
+ "fechaFinSolicitud": "2025-10-13",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1534868,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Certificado de acuerdos.pdf",
+   "long": 186404,
+   "datMod": "2026-10-09",
+   "datPublicacion": "2026-10-09"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

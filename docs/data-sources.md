@@ -91,7 +91,7 @@ Metadata values come as lists: unwrap them.
 Use text= for keywords ("social inclusion" gave 105 calls, "civil society" 59, "climate" 79).
 Traps:
 Some calls labelled open have 2022–2023 deadlines: check the deadline in code.
-Keyword results mix NGO calls with research calls: filter by call ID prefix. Proposed list (to confirm): CERV-, ERASMUS-, CREA-, LIFE-, AMIF-, SOCPL-, EU4H-.
+Keyword results mix NGO calls with research calls: filter by call ID prefix. Decided 12 Nov 2026: CERV-, ERASMUS-, CREA-CULT-, CREA-CROSS-, LIFE-, AMIF-, SOCPL-, EU4H- (CREA-MEDIA- dropped: film/TV/video games, not for social NGOs).
 Many EU calls need a consortium, co-funding or a large minimum grant (e.g. €75,000): show these as flags.
 3. Later (optional)
 Short curated list of Spanish private foundations with social calls (e.g. Fundación "la Caixa"), as a JSON file with: name, themes, regions, typical amount, deadline type, link.

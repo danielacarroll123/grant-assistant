@@ -1,0 +1,72 @@
+{
+ "id": 1136057,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "HOSPITALET DE LLOBREGAT, L'",
+  "nivel3": "AYUNTAMIENTO DE HOSPITALET DE LLOBREGAT, L'"
+ },
+ "sedeElectronica": "https://seuelectronica.l-h.cat/tramits/r/detallTramit.aspx?1jcWXh1JeQeSGhIRtMTZDF1fU7DDNMKYIvfTMMvOU2WoqazB",
+ "codigoBDNS": "934496",
+ "fechaRecepcion": "2026-10-09",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 55000,
+ "mrr": false,
+ "descripcion": "CONCEDER UNA SUBVENCIÓN NOMINATIVA, POR IMPORTE DE 55.000,00 EUROS, A LA ENTIDAD ASOCIACIÓN COORDINADORA DE COLECTIVOS DE PERSONAS CON DISCAPACIDAD PARA LA EJECUCIÓN DEL PROYECTO RESPIR PARA PERSONAS CON DISCAPACIDAD INTELECTUAL",
+ "descripcionLeng": "CONCEDIR UNA SUBVENCIÓ NOMINATIVA, PER IMPORT DE 55.000,00 EUROS A L'ENTITAT ASSOCIACIÓ COORDINADORA DE COL·LECTIUS DE PERSONES AMB DISCAPACITAT PER A L'EXECUCIÓ DEL PROJECTE RESPIR PER A PERSONES AMB DISCAPACITAT INTEL·LECTUAL.",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES511 - Barcelona"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "El dia 27 de enero de 2026 queda aprobado definitivamente el Presupuesto General Municipal para el año 2026 según anuncio publicado en el BOPBCN el 28 de Enero de 2026",
+ "urlBasesReguladoras": "https://seu-e.cat/ca/web/hospitaletdellobregat/govern-obert-i-transparencia/contractes-convenis-i-subvencions",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1534785,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "20261008_ACORDIS_RESPIR_Resolució Catala.pdf",
+   "long": 377898,
+   "datMod": "2026-10-09",
+   "datPublicacion": "2026-10-09"
+  },
+  {
+   "id": 1534784,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "20261008_ACORDIS_RESPIR_Resolución Castellano.pdf",
+   "long": 265471,
+   "datMod": "2026-10-09",
+   "datPublicacion": "2026-10-09"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

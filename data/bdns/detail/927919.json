@@ -1,0 +1,87 @@
+{
+ "id": 1129480,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "ILLES BALEARS",
+  "nivel3": "DIRECCIÓN GENERAL DE TRABAJO Y SALUD LABORAL"
+ },
+ "sedeElectronica": "www.caib.es",
+ "codigoBDNS": "927919",
+ "fechaRecepcion": "2026-09-04",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 80000,
+ "mrr": false,
+ "descripcion": "AYUDAS CONTRATACIÓN PERSONAS CON DISCAPACIDAD EN EL MERCADO ORDINARIO DE TRABAJO",
+ "descripcionLeng": "AJUTS CONTRACTACIÓ PERSONES AMB DISCAPACITAT EN EL MERCAT ORDINARI DE TREBALL 2026",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "OTROS SERVICIOS",
+   "codigo": "T"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES53 - ILLES BALEARS"
+  }
+ ],
+ "descripcionFinalidad": "Otras actuaciones de carácter económico",
+ "descripcionBasesReguladoras": "BASES REGULADORAS SUBVENCIONES TRABAJO",
+ "urlBasesReguladoras": "https://boib.caib.es//pdf/2005073/mp41.pdf",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-10-05",
+ "textInicio": "TERCER DÍA HÁBIL SIGUIENTE AL DE PUBLICACIÓN",
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": {
+  "descripcion": "REG (UE) 2023/2831 de minimis, General",
+  "orden": null
+ },
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1518034,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "Document BDNS (català).PDF",
+   "long": 505127,
+   "datMod": "2026-09-06",
+   "datPublicacion": "2026-09-06"
+  },
+  {
+   "id": 1518033,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Document BDNS (castellà).PDF",
+   "long": 509111,
+   "datMod": "2026-09-06",
+   "datPublicacion": "2026-09-06"
+  }
+ ],
+ "anuncios": [
+  {
+   "numAnuncio": 220302,
+   "titulo": "Procedimiento Beta",
+   "tituloLeng": null,
+   "texto": "Procedimiento Beta",
+   "textoLeng": null,
+   "url": "https://www.caib.es/eboibfront/es/2026/12291/716856/resolucion-de-la-consejera-de-trabajo-funcion-publ",
+   "cve": null,
+   "desDiarioOficial": "BOIB. B.O. DE LAS ISLAS BALEARES",
+   "datPublicacion": "2026-06-23"
+  }
+ ],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

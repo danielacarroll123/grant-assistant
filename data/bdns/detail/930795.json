@@ -1,0 +1,72 @@
+{
+ "id": 1132356,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "SANTIAGO DE COMPOSTELA",
+  "nivel3": "AYUNTAMIENTO DE SANTIAGO DE COMPOSTELA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "930795",
+ "fechaRecepcion": "2026-09-21",
+ "instrumentos": [
+  {
+   "descripcion": "OTROS INSTRUMENTOS DE AYUDA"
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 15000,
+ "mrr": false,
+ "descripcion": "SUBSCRICIÓN DE UN CONVENIO DE COLABORACIÓN ENTRE EL AYUNTAMIENTO DE SANTIAGO Y LA CONFEDERACIÓN GALEGA DE PERSONAS CON DISCAPACIDADE (COGAMI), PARA LLEVAR A CABO UN PROYECTO DE ACTIVIDADES PARA PERSONAS CON DISCAPACIDAD EN LA ANUALIDAD 2026",
+ "descripcionLeng": "SUBSCRICIÓN DUN CONVENIO DE COLABORACIÓN ENTRE O CONCELLO DE SANTIAGO E A CONFEDERACIÓN GALEGA DE PERSOAS CON DISCAPACIDADE (COGAMI), PARA LEVAR A CABO UN PROXECTO DE ACTIVIDADES PARA PERSOAS CON DISCAPACIDADE NA ANUALIDADE 2026",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades relacionadas con el empleo",
+   "codigo": "78"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES11 - GALICIA"
+  }
+ ],
+ "descripcionFinalidad": "Fomento del Empleo",
+ "descripcionBasesReguladoras": "Subvención nominativa prevista en el presupuesto general del Ayuntamiento de Santiago de Compostela para el ejercicio 2026, aplicación presupuestaria 020/24100/4890001, al amparo del artículo 22.2 de la Ley 38/2003, de 17 de noviembre, general de subvenci",
+ "urlBasesReguladoras": "https://santiagodecompostela.gal/gl/servicios-municipales/dinamizacion-economica/emprego",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": "2026-09-21",
+ "fechaFinSolicitud": null,
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1524929,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Texto do convenio .PDF",
+   "long": 201057,
+   "datMod": "2026-09-21",
+   "datPublicacion": "2026-09-21"
+  },
+  {
+   "id": 1524930,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "Texto do convenio .PDF",
+   "long": 206152,
+   "datMod": "2026-09-21",
+   "datPublicacion": "2026-09-21"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

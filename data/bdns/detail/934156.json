@@ -1,0 +1,64 @@
+{
+ "id": 1135717,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "ALCOBENDAS",
+  "nivel3": "AYUNTAMIENTO DE ALCOBENDAS"
+ },
+ "sedeElectronica": "https://www.alcobendas.org/es",
+ "codigoBDNS": "934156",
+ "fechaRecepcion": "2026-10-07",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - canónica",
+ "presupuestoTotal": 9500,
+ "mrr": false,
+ "descripcion": "CONVENIO ENTRE EL AYUNTAMIENTO DE ALCOBENDAS Y LA ASOCIACIÓN DE PERSONAS CON DISCAPACIDAD INTELECTUAL LÍMITE DE ALCOBENDAS Y S.S. DE LOS REYES (A.D.I.L.A.S.) PARA 2026",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES30 - COMUNIDAD DE MADRID"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Ordenanza reguladora de subvenciones directas, nominativas y excepcionales del Ayuntamiento de Alcobendas (BOCM de 25 de enero de 2006) y su modificación (BOCM de 9 de octubre de 2012)",
+ "urlBasesReguladoras": "https://www.alcobendas.org/sites/default/files/2021-01/ORDENANZA%20SUBVENCIONES%20BIENESTAR%20SOCIAL.pdf",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "01/01/2026",
+ "textFin": "01/10/2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1533898,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "11.-DECRETO APROB ADILAS 6746.pdf",
+   "long": 245594,
+   "datMod": "2026-10-07",
+   "datPublicacion": "2026-10-07"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

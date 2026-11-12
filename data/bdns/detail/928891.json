@@ -1,0 +1,72 @@
+{
+ "id": 1130452,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "ELCHE/ELX",
+  "nivel3": "AYUNTAMIENTO DE ELCHE/ELX"
+ },
+ "sedeElectronica": "sede.elche.es",
+ "codigoBDNS": "928891",
+ "fechaRecepcion": "2026-09-11",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 16000,
+ "mrr": false,
+ "descripcion": "Convenio del Ayuntamiento de Elche y APSA, para el desarrollo del Proyecto para la formación profesional para personas con discapacidad intelectual, del desarrollo y del espectro autista del Centro de Formación APSA de Elche, 2026.",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otra educación",
+   "codigo": "85.5"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES521 - Alicante / Alacant"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Base 28 de Ejecución del Presupuesto Municipal",
+ "urlBasesReguladoras": "https://www.dip-alicante.es/bop2/pdftotal/2026/01/27_17/2026_000514.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-09-07",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1520148,
+   "descripcion": "Acuerdo JGL",
+   "nombreFic": "20260903 Acuerdo JGL Convenio APSA 2026.pdf",
+   "long": 237489,
+   "datMod": "2026-09-11",
+   "datPublicacion": "2026-09-11"
+  },
+  {
+   "id": 1520147,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "20260907 Convenio APSA 2026.pdf",
+   "long": 265427,
+   "datMod": "2026-09-11",
+   "datPublicacion": "2026-09-11"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

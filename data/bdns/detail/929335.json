@@ -1,0 +1,80 @@
+{
+ "id": 1130896,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "DIPUTACIÓN PROV. DE LUGO",
+  "nivel3": "DIPUTACIÓN PROVINCIAL DE LUGO"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "929335",
+ "fechaRecepcion": "2026-09-14",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 5000,
+ "mrr": false,
+ "descripcion": "SUBV. NOM. BENESTAR SOCIAL. PROGRAMA DE INTERVENCION PSICOLOGICA EN PERSONAS CON DISCAPACIDAD INTELECTUAL. ANUALIDAD 2026. ASPNAIS",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+   "codigo": "88.9"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES112 - Lugo"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "BASES REGULADORAS SUBV. NOMINATIVAS",
+ "urlBasesReguladoras": "https://www.deputacionlugo.gal/sites/deputacionlugo.org/files/inline-files/11-01-2024.pdf#page=1",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-12-31",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1521167,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "CONVENIO_CATELLANO_80.pdf",
+   "long": 3061959,
+   "datMod": "2026-09-14",
+   "datPublicacion": "2026-09-14"
+  },
+  {
+   "id": 1521169,
+   "descripcion": "RESOLUCIÓN",
+   "nombreFic": "D_Conceder_subv._Aspnais_2026_80.pdf",
+   "long": 300651,
+   "datMod": "2026-09-14",
+   "datPublicacion": "2026-09-14"
+  },
+  {
+   "id": 1521168,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "CONVENIO_GALLEGO_80.pdf",
+   "long": 3176578,
+   "datMod": "2026-09-14",
+   "datPublicacion": "2026-09-14"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

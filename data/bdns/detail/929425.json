@@ -1,0 +1,64 @@
+{
+ "id": 1130986,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "CABILDO INSULAR DE LA PALMA",
+  "nivel3": "EXCMO. CABILDO INSULAR DE LA PALMA"
+ },
+ "sedeElectronica": "https://sedeelectronica.cabildodelapalma.es/sta/CarpetaPublic/Login?APP_CODE=STA&PAGE_CODE=PTS2_HOME",
+ "codigoBDNS": "929425",
+ "fechaRecepcion": "2026-09-15",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 15000,
+ "mrr": false,
+ "descripcion": "SUBV. PROY. \"MADRES POR LA DISCAPACIDAD\" ATENCIÓN SOCIAL PERSONAS CON DISCAPACIDAD Y AYUDA FAMILIAS",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+   "codigo": "88.9"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES707 - La Palma"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "SUBV. PROY. \"MADRES POR LA DISCAPACIDAD\" ATENCIÓN SOCIAL PERSONAS CON DISCAPACIDAD Y AYUDA FAMILIAS",
+ "urlBasesReguladoras": "https://transparencia.cabildodelapalma.es/media/r/economico-financiera/presupuesto/2026/Estado%20de%20gastos.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1521442,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Resolución Consejero/a de Servicios Sociales.PDF",
+   "long": 350723,
+   "datMod": "2026-09-15",
+   "datPublicacion": "2026-09-15"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

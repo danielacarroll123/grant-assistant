@@ -1,0 +1,64 @@
+{
+ "id": 1140592,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "GIJÓN",
+  "nivel3": "AYUNTAMIENTO DE GIJÓN"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "939031",
+ "fechaRecepcion": "2026-10-30",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 38000,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACIÓN ENTRE LA FMSS Y AGISDEM 2026 PROYECTO \"FORTALECIMIENTO DE ACTIVIDADES Y SERVICIOS PARA PERSONAS CON DISCAPACIDAD Y SUS FAMILIAS\"",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES120 - Asturias"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Presupuesto de Ayuntamiento de gijón aprobado por Acuerdo del Pleno reunido en sesión extraordinaria el 26 de noviembre de 2025, con aprobación definitiva publicada en BOPA de 31 de diciembre de 2025)",
+ "urlBasesReguladoras": "https://www.gijon.es/es/publicaciones/presupuestomunicipal- 2026",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "sin plazo definido",
+ "textFin": "Sin plazo definido",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1547653,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Agisdem.pdf",
+   "long": 2111673,
+   "datMod": "2026-10-30",
+   "datPublicacion": "2026-10-30"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

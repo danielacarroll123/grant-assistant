@@ -1,0 +1,64 @@
+{
+ "id": 1130515,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "ALCOY/ALCOI",
+  "nivel3": "AYUNTAMIENTO DE ALCOY/ALCOI"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "928954",
+ "fechaRecepcion": "2026-09-11",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 9842.37,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACIÓN CON LA ASOCIACIÓN PRO PERSONAS CON DISCAPACIDAD INTELECTUAL DE ALCOY",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES ARTÍSTICAS, DEPORTIVAS Y DE ENTRETENIMIENTO",
+   "codigo": "S"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES521 - Alicante / Alacant"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "BASE REGULADORA CONCESION DIRECTA",
+ "urlBasesReguladoras": "https://sedeelectronica.alcoi.org/export/sites/sede/es/generales/areas/secretaria/ordenanzas/descarga/ordenanza_subvenciones_2015.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-06-30",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1520278,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "CERTIFICADO_ACUERDO_JGL_APROBACIÓN_CONVENIO_ASPROMIN_2026.pdf",
+   "long": 429386,
+   "datMod": "2026-09-11",
+   "datPublicacion": "2026-09-11"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

@@ -1,0 +1,64 @@
+{
+ "id": 1143184,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "HELLÍN",
+  "nivel3": "AYUNTAMIENTO DE HELLÍN"
+ },
+ "sedeElectronica": "https://hellin.sedipualba.es/carpetaciudadana/tramite.aspx?idtramite=39",
+ "codigoBDNS": "941623",
+ "fechaRecepcion": "2026-11-12",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 2000,
+ "mrr": false,
+ "descripcion": "Convenio de colaboración con la Asociación Nacional de Atención Integral a Personas con Discapacidad. (AMIAB)",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades recreativas y de entretenimiento",
+   "codigo": "93.2"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES421 - Albacete"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Ordenanza general de subvenciones Ayuntamiento de Hellín",
+ "urlBasesReguladoras": "https://www.hellin.es/images/hellinimages/documentos/ordenanzas/NF-2008%2003%2031%20-%20036%20-%20ORDENANZA%20SUBVENCIONES.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-11-09",
+ "fechaFinSolicitud": "2026-11-23",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1554275,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "CONVENIO AMIAB 2026. PARTIDO DE EXHIBICION.pdf",
+   "long": 457763,
+   "datMod": "2026-11-12",
+   "datPublicacion": "2026-11-12"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

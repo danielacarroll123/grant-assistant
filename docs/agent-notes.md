@@ -1,0 +1,142 @@
+# Agent notes (running log for the report)
+
+One entry per step: what we asked, what the agent did, what went wrong and how it was fixed, how we tested it.
+Rule: add an entry after every step and commit it.
+
+---
+
+## 12 Nov 2026: Setup and Step A (BDNS search)
+
+**What we asked**
+- Build `sources/bdns.py`: search, detail per call, code filters (see `docs/data-sources.md`).
+- Move the project out of iCloud, check git, create branch `step-a-bdns-search`, run tests, commit and push.
+
+**What the agent did**
+- Wrote the BDNS module (search, detail with cache and pause, filters, link cleaning, region filter) and saved sample API responses in `data/bdns/` for offline work.
+- Wrote offline tests in `tests/test_bdns.py` (22 tests on saved samples and hand-made edge cases).
+- After the move: verified git, removed the duplicate `docs/docs/`, ran the tests, made four commits (setup, data, module, tests) and pushed the branch.
+
+**What went wrong and how it was fixed**
+- Docs were uploaded into `docs/docs/` by mistake. The agent noticed and moved them (the duplicate folder was removed; the copies in `docs/` were identical).
+- One test only accepted `https://` links. The agent fixed the test, because `http://` official links are valid.
+- Git hung because the repo was in an iCloud-synced folder (`~/Documents`). The agent could not solve it; we moved the project to `~/Projects` with a fresh clone.
+
+**Sample data findings** (these shaped the filters)
+- 86 of 100 calls were direct grants (not competitive), so they are filtered out.
+- 51 had no end date, so they are shown separately as "verify".
+- The `abierto` flag was unreliable, so "open" is decided in code from `fechaFinSolicitud`.
+- 3 cancelled calls were found by searching "ANULADA", so cancelled calls are dropped.
+
+**How we tested it**
+- `pytest`: 22 offline tests pass (filters, dates, link cleaning, regions, end-to-end on saved samples, API error handling).
+
+---
+
+## 12 Nov 2026: Streamlit search page (`app.py`) and first live check
+
+**What we asked**
+- Build the Streamlit page for the search step, plus: several comma-separated keywords (one search each, merged without duplicates), user-chosen number of pages (default 4), search by region without a keyword, and "verify" for calls whose only link is the BDNS fallback.
+- Live check with 4 social keywords, Catalonia + national.
+
+**What the agent did**
+- `sources/bdns.py`: `parse_keywords`, multi-keyword `find_calls` with merge by call number, region-only search (needs the numeric region id; tested live: an empty keyword is accepted), `pages` default 4, progress callback, `verify_link` flag on each call. No keyword and no region gives a clear error.
+- `app.py`: keyword box, region multiselect (Catalonia default, national always included), pages and months controls, progress bar, open calls sorted by deadline, separate "no end date: verify" list, "Why were calls removed?" counts, BDNS-fallback warning, offline sample mode for development.
+- 7 new tests (29 total).
+
+**What went wrong / findings**
+- Live check ("discapacidad, inclusión social, infancia, mujeres", last 6 months, Catalonia + national, 4 pages): 544 candidates, 436 direct grants removed, 96 other region, 6 deadline passed. Only **2 open calls and 4 "verify"** remain: few, because most BDNS calls are direct grants.
+- 4 pages is a cap of 200 per keyword: "discapacidad" has 265 hits and "mujeres" 287 in 6 months, so some calls are not read at that setting.
+- Data quirk, not fixed: a Burgos city-council call is tagged "ES - ESPAÑA" in BDNS, so it passes the national-region filter. The AI ranking step must check region fit.
+- A live run with 544 candidates takes about 3 minutes (one detail request per candidate).
+
+**How we tested it**
+- `pytest`: 29 pass (new tests use a faked search, no network).
+- Streamlit `AppTest` on the offline sample: page runs, search returns results, no exceptions.
+- Live run against the real BDNS API as above.
+
+---
+
+## 12 Nov 2026: Better recall (es/ca keywords, generic searches, theme filter) and speed
+
+**What we asked**
+- The low numbers were probably a search-word problem. Always add Spanish and Catalan versions of keywords (small mapping) and generic NGO searches; test whether a `finalidad` (theme) filter works and add it as optional; cache details on disk; fetch details with at most 4 in parallel; rerun the live check and report before/after.
+
+**What the agent did**
+- `sources/bdns.py`: `ES_CA` mapping (about 35 social-sector words, accent-insensitive, works from either language), `expand_keywords` adding the counterpart plus 6 generic queries ("entidades sin ánimo de lucro", "entitats sense ànim de lucre", "asociaciones", "tercer sector", "acción social", "IRPF"). The searches actually run are stored in the result and shown in the app.
+- Theme filter: tested live by comparing `totalElements` (last 6 months, non-profits): no filter 26,305; `finalidad=11` (culture) 6,605; `finalidad=5` (SERVICIOS SOCIALES Y PROMOCIÓN SOCIAL) 5,270, and 209 with Catalonia. The parameter name is `finalidad` (`finalidades`, `idFinalidad` are silently ignored). Added as an optional "Theme" box in the app and a `finalidad=` argument.
+- Speed: detail responses cached on disk in `data/cache/bdns_detail/` (git-ignored, valid 24 h, corrupt or expired files are fetched again, atomic writes); detail requests run in a pool of at most 4 workers with a global gap of 0.1 s between requests.
+- 7 new tests (36 total).
+
+**What went wrong and how it was fixed**
+- First version of the expansion removed the accented Catalan form when the user typed the unaccented Spanish word (they looked identical after accent-stripping), so "infància" was never searched. Caught by a test; duplicates are now removed on the exact lower-case text.
+
+**Before / after** (Catalonia + national, last 6 months, "discapacidad, inclusión social, infancia, mujeres", 4 pages per search)
+
+| | Before | After |
+|---|---|---|
+| Searches run | 4 | 14 |
+| Calls found by the search | 544 | 1,024 |
+| Open (future deadline) | 2 | 6 |
+| No end date (verify) | 4 | 22 |
+| Removed: direct grants | 436 | 570 |
+| Removed: other region | 96 | 392 |
+| Removed: deadline passed | 6 | 34 |
+| Time | about 200 s | 123 s first run, 21 s on a rerun (details cached) |
+
+- The 4 new open calls are small municipal calls for non-profits (Blanes x2, Moià, Sant Julià de Vilatorta). Recall improved roughly 3x for open and 5x for verify, but the absolute numbers stay small: about 56% of what the search returns are direct grants.
+- Theme filter with `finalidad=5` on the same keywords: 726 candidates, only 1 open and 14 verify, so it removes real open calls (some are filed under other themes, e.g. "fiestas" under participation). Keep it optional and off by default.
+
+**How we tested it**
+- `pytest`: 36 pass (expansion, theme parameter, disk cache hit/expiry/corruption, concurrency never above 4, all with faked network).
+- Live run against BDNS as above; Streamlit `AppTest` on offline data shows the new expander and runs without errors.
+
+
+---
+
+## 12 Nov 2026: BDNS hint text, Sant Julià check, EU portal (`sources/eu_portal.py`)
+
+**What we asked**
+- Show `textInicio` / `textFin` for BDNS calls without an end date; check the "Sant Julià" call is really in Catalonia.
+- Build `sources/eu_portal.py` (POST multipart search, open + forthcoming, deadline checked in code, programme prefixes), a saved sample in `data/eu/`, offline tests, a separate EU section in the app, and a live check with "social inclusion" and "disability".
+
+**What the agent did**
+- BDNS: calls now carry `text_start` / `text_end` and the app shows them for calls without an end date ("20 días hábiles desde…"). Live cache check: 345 of 350 competitive calls without an end date have this text. It is shown as a hint only, never parsed into a date.
+- Sant Julià: the call is **Sant Julià de Vilatorta** (Ayuntamiento de Sant Julià de Vilatorta, province of Barcelona, region tag `ES511 - Barcelona`). It is in Catalonia; the region tag is correct.
+- EU module: `search` (pages from 1, stops at `totalResults`), metadata unwrapping, multi-deadline handling (two-stage calls have two; open if any is today or later, next one shown), programme prefix filter, https `europa.eu` link check, min/max grant from the budget overview (the portal's 0 is reported as "not stated"), keyword match flag, EU section in the app with a note on partners/co-financing.
+- Samples: `data/eu/search_social_inclusion.json` (393 results) and `data/eu/search_all.json` (988 results), trimmed to the needed fields (about 1.7 MB).
+- 70 tests in total (34 new: 33 EU and 1 BDNS hint test).
+
+**What went wrong and how it was fixed**
+- In the previous report the agent wrote "Sant Julià de Lòria" (a town in Andorra). The data only said "SANT JULIÀ D…" (the name was cut off in the printout) and the agent guessed the ending. Checking the saved detail gave the real name, Vilatorta. The earlier notes entry was corrected. Lesson: do not complete truncated names.
+- Keyword search does not work for NGO-programme calls: "social inclusion" returns 393 hits, but they are almost all Horizon research calls, so after the programme filter **0 are left** (4 expired NGO-programme calls). "disability" returns 26 hits, 0 left. Fix: the search also browses all open and forthcoming calls (`text=***`, 988 results, 20 requests) and filters by programme; each call gets `keyword_match` so matches sort first. A server-side programme filter (prefix/wildcard query) was tried and the API rejects it (HTTP 400).
+
+**Live numbers** (EU, 12 Nov 2026)
+
+| Search | Checked | Open | Verify | Removed |
+|---|---|---|---|---|
+| "social inclusion", keyword only | 388 | 0 | 0 | 384 other programme, 4 deadline passed |
+| "disability", keyword only | 26 | 0 | 0 | 25 other programme, 1 deadline passed |
+| both keywords + browse | 900 | 26 | 0 | 849 other programme, 25 deadline passed |
+
+- The 26 open calls: 17 CREA (mostly media/film: not for social NGOs), 6 CERV, 2 ERASMUS-EDU, 1 EU4H operating grants for NGOs. **None matches the keywords** by title/topics. Realistic EU fits for a social NGO today: `EU4H-2027-SANTE-OG` (operating grants to non-governmental organisations, 19 Jan 2027) and `CERV-2026-CITIZENS-VALUES` (24 Feb 2027).
+- Suggestion for the team: CREA- is mostly audiovisual, so it adds noise; consider dropping it from the prefix list, or showing only calls with a keyword match.
+
+**How we tested it**
+- `pytest` (70 pass): deadline decided in code (a 2023 "open" call is dropped), two-stage deadlines, forthcoming without date, every prefix, link must be https on europa.eu, grant size and 0 handling, stemmed keyword match, hidden instruction in a call title has no effect, merge without duplicates, pagination and error handling with a faked network.
+- Streamlit `AppTest` on the offline samples shows the EU section; live run against the real EU API as above.
+
+---
+
+## 12 Nov 2026: EU programme list decision (CREA-MEDIA dropped)
+
+**What we asked**
+- Keep CREA-CULT and CREA-CROSS, drop CREA-MEDIA; rerun tests and show the new EU count.
+
+**What the agent did**
+- `PROGRAMME_PREFIXES` now has `CREA-CULT-` and `CREA-CROSS-` instead of `CREA-`; `docs/data-sources.md` updated. Tests cover all three CREA strands.
+
+**What went wrong / findings**
+- Live count changed from 26 to **14 open EU calls** (6 CERV, 5 CREA-CROSS, 1 CREA-CULT, 1 EU4H, 1 ERASMUS), 0 verify. 11 CREA-MEDIA calls were dropped on purpose. The 12th difference is a portal change: one ERASMUS call (`ERASMUS-EDU-2026-EUED`) that was in the earlier live run is no longer returned, so live gives 14 and the saved sample (taken earlier on 12 Nov) gives 15. Live portal data moves; the sample is a snapshot.
+
+**How we tested it**
+- `pytest`: 72 pass. Live run against the EU API.

@@ -1,0 +1,64 @@
+{
+ "id": 1132286,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "DIPUTACIÓN PROV. DE CÓRDOBA",
+  "nivel3": "INSTITUTO PROVINCIAL DE BIENESTAR SOCIAL"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "930725",
+ "fechaRecepcion": "2026-09-21",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 26441.9,
+ "mrr": false,
+ "descripcion": "SUBVENCIÓN NOMINATIVA CONVENIO CON LA ASOCIACIÓN DE PERSONAS CON DISCAPACIDAD FÍSICA, PSÍQUICA Y SENSORIAL LA DECISIÓN. PROYECTO “30 AÑOS SIENDO TU VOZ: FORTALECIMIENTO DEL EQUIPO TÉCNICO PARA EL IMPULSO DE LA AUTONOMÍA E INCLUSIÓN”.",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades de servicios sociales sin alojamiento para personas mayores o con discapacidad",
+   "codigo": "88.1"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES613 - Córdoba"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "EXTRACTO SUBVENCIONES CONVENIOS NOMINATIVOS FIRMADOS POR EL INSTITUTO PROVINCIAL DE BIENESTAR SOCIAL DE CÓRDOBA. EJERCICIO 2026.",
+ "urlBasesReguladoras": "https://ipbscordoba.es/subvenciones",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-02-19",
+ "fechaFinSolicitud": "2026-08-07",
+ "textInicio": "Fecha de presentación solicitud:",
+ "textFin": "Fin presentación documentación:",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1524785,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "5. Decreto-Convenio-Proyecto_Asoc_Pers_Discap_Fi_Psiquica_La_Decisión_firmado_Censurado.pdf",
+   "long": 1367129,
+   "datMod": "2026-09-21",
+   "datPublicacion": "2026-09-21"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

@@ -1,0 +1,64 @@
+{
+ "id": 1143126,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "BURGOS",
+  "nivel3": "AYUNTAMIENTO DE BURGOS"
+ },
+ "sedeElectronica": "https://sede.aytoburgos.es/sta/CarpetaPublic/doEvent?APP_CODE=STA&PAGE_CODE=CATALOGO",
+ "codigoBDNS": "941565",
+ "fechaRecepcion": "2026-11-11",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 120000,
+ "mrr": false,
+ "descripcion": "Convocatoria Municipal de concesión de ayudas para la contratación de personal de apoyo para facilitar la integración laboral de personas con DISCAPACIDAD. año 2026",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+   "codigo": "88.9"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES - ESPAÑA "
+  }
+ ],
+ "descripcionFinalidad": "Fomento del Empleo",
+ "descripcionBasesReguladoras": "Ordenanza General de Subvenciones Ayto. Burgos",
+ "urlBasesReguladoras": "https://www.aytoburgos.es/-/ordenanza-general-de-subvenciones",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "al dia siguiente de su publicación en el  Boletín Oficial de la Provincia de Burgos",
+ "textFin": "20 días naturales a contar desde el siguiente a la publicación del anuncio en el B.O.P.",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1554090,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Bases Convocatoria. 2026.PDF",
+   "long": 403777,
+   "datMod": "2026-11-11",
+   "datPublicacion": "2026-11-11"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

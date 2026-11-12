@@ -1,0 +1,72 @@
+{
+ "id": 1136122,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "PONTEVEDRA",
+  "nivel3": "AYUNTAMIENTO DE PONTEVEDRA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "934561",
+ "fechaRecepcion": "2026-10-09",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 9000,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACIÓN ENTRE EL EXCMO. AYUNTAMIENTO DE PONTEVEDRA Y  LA ASOCIACIÓN DE PERSONAS CON DISCAPACIDAD “AMIZADE” PARA EL DESARROLLO DE UN PROGRAMA DE OCIO",
+ "descripcionLeng": "CONVENIO DE COLABORACIÓN ENTRE O EXCMO. CONCELLO DE PONTEVEDRA E A ASOCIACIÓN DE PERSOAS CON DISCAPACIDADE “AMIZADE” PARA O DESENVOLVEMENTO DUN PROGRAMA DE OCIO",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Prestación de servicios a la comunidad en general",
+   "codigo": "84.2"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES114 - Pontevedra"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "ORDENANZA ESPECÍFICA REGULADORA DEL PROCEDIMIENTO DE CONCESIÓN DE PRESTACIONES SOCIALES DE CARÁCTER ECONÓMICO PARA SITUACIONES DE EMERGENCIA SOCIAL EN LOS SERVICIOS SOCIALES DEL AYUNTAMIENTO DE PONTEVEDRA",
+ "urlBasesReguladoras": "https://sede.pontevedra.gal/public/publications/list/municipalregulations/ORDE/details/36867062",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "inicio do exercicio",
+ "textFin": "Fin do exercicio",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1534949,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "RESOL-2025-SUBDIREC-000024-ALCALDÍA-20261007-0827.pdf",
+   "long": 242671,
+   "datMod": "2026-10-09",
+   "datPublicacion": "2026-10-09"
+  },
+  {
+   "id": 1534948,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "RESOL-2025-SUBDIREC-000024.pdf",
+   "long": 181954,
+   "datMod": "2026-10-09",
+   "datPublicacion": "2026-10-09"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

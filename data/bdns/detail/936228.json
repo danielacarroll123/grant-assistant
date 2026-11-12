@@ -1,0 +1,72 @@
+{
+ "id": 1137789,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "GALICIA",
+  "nivel3": "CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "936228",
+ "fechaRecepcion": "2026-10-19",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 215359,
+ "mrr": false,
+ "descripcion": "SPECIAL O. CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA ASOCIACIÓN DE PADRES, PROFESIONALES Y AMIGOS DE PERSONAS CON DISCAPACIDAD INTELECTUAL “SPECIAL OLYMPICS GALICIA”, PARA LA PROMOCIÓN DE LA INTEGRACIÓN SOCIAL DIRIGI",
+ "descripcionLeng": "CONVENIO NOMINATIVO CON SPECIAL OLYMPICS",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades de servicios sociales sin alojamiento para personas mayores o con discapacidad",
+   "codigo": "88.1"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES11 - GALICIA"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA ASOCIACIÓN DE PADRES, PROFESIONALES Y AMIGOS DE PERSONAS CON DISCAPACIDAD INTELECTUAL “SPECIAL OLYMPICS GALICIA”, PARA LA PROMOCIÓN DE LA INTEGRACIÓN SOCIAL DIRIGIDAS A LAS P",
+ "urlBasesReguladoras": "WWW.XUNTA.ES",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-08-31",
+ "fechaFinSolicitud": "2026-10-19",
+ "textInicio": "31/08/2026",
+ "textFin": "19/10/2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1539614,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "Convenio SPECIAL OLYMPICS 2026  GALEGO_20261019_133555.pdf",
+   "long": 285972,
+   "datMod": "2026-10-19",
+   "datPublicacion": "2026-10-19"
+  },
+  {
+   "id": 1539613,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Convenio SPECIAL OLYMPICS 2026  _es_20261019_133100.pdf",
+   "long": 270871,
+   "datMod": "2026-10-19",
+   "datPublicacion": "2026-10-19"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

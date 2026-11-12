@@ -1,0 +1,68 @@
+{
+ "id": 1130818,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "EXTREMADURA",
+  "nivel3": "SERVICIO EXTREMEÑO DE PROMOCIÓN DE LA AUTONOMÍA Y ATENCIÓN A LA DEPENDENCIA  (SEPAD)"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "929257",
+ "fechaRecepcion": "2026-09-14",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 2609600.35,
+ "mrr": false,
+ "descripcion": "Subvención directa PI Villafranca de los Barros para ejecución del proyecto de vida independiente para personas con discapacidad intelectual y alteraciones de conducta “Mi casa, una vida en comunidad\" 2026-2029",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Asistencia en establecimientos residenciales",
+   "codigo": "87"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES431 - Badajoz"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Art. 32.1.a) de la Ley 6/2011 de Subvenciones de Extremadura. Subv directas a Entidades Públicas o Entidades Privadas sin fines de lucro",
+ "urlBasesReguladoras": "https://www.boe.es/buscar/pdf/2011/BOE-A-2011-6649-consolidado.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "NO PROCEDE",
+ "textFin": "NO PROCEDE",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [
+  {
+   "descripcion": "FSE - FONDO SOCIAL EUROPEO "
+  }
+ ],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1520961,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Subvención directa PI Villafranca para ejecución del proyecto \"Mi Casa: una vida en comunidad\" anualidades 2026-2029.PDF",
+   "long": 1315174,
+   "datMod": "2026-09-14",
+   "datPublicacion": "2026-09-14"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

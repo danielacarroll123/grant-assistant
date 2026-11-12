@@ -1,0 +1,64 @@
+{
+ "id": 1138192,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "DIPUTACIÓN PROV. DE CÓRDOBA",
+  "nivel3": "DIPUTACIÓN PROVINCIAL DE CÓRDOBA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "936631",
+ "fechaRecepcion": "2026-10-21",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 3000,
+ "mrr": false,
+ "descripcion": "Convenio con la Federación Andaluza de Deportes para Personas con Discapacidad Intelectual para la ejecución del Campeonato de Andalucía de fútbol sala para personas con discapacidad intelectual",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES ARTÍSTICAS, DEPORTIVAS Y DE ENTRETENIMIENTO",
+   "codigo": "S"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES613 - Córdoba"
+  }
+ ],
+ "descripcionFinalidad": "Otras actuaciones de carácter económico",
+ "descripcionBasesReguladoras": "Convenio con la Federación Andaluza de Deportes para Personas con Discapacidad Intelectual para la ejecución del Campeonato de Andalucía de fútbol sala para personas con discapacidad intelectual",
+ "urlBasesReguladoras": "https://dipucordoba.es/contenido-de-area/presupuesto-general-diputacion-de-cordoba/",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "Sin plazo de solicitud",
+ "textFin": "Sin plazo de solicitud",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1540954,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Decreto del Convenio.pdf",
+   "long": 409048,
+   "datMod": "2026-10-21",
+   "datPublicacion": "2026-10-21"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

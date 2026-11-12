@@ -1,0 +1,64 @@
+{
+ "id": 1133551,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "CANTABRIA",
+  "nivel3": "CONSEJERÍA PRESIDENCIA, JUSTICIA, SEGURIDAD Y SIMPLIFICACIÓN ADMINISTRATIVA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "931990",
+ "fechaRecepcion": "2026-09-28",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 30000,
+ "mrr": false,
+ "descripcion": "CERMI. PLAN DE ACCESIBILIDAD EN LA JUSTICIA. GARANTIA DE LOS DERECHOS DE LAS PERSONAS CON DISCAPACIDAD",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES PROFESIONALES, CIENTÍFICAS Y TÉCNICAS",
+   "codigo": "N"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES130 - Cantabria"
+  }
+ ],
+ "descripcionFinalidad": "Justicia",
+ "descripcionBasesReguladoras": "SUBVENCION NOMINATIVA A CERMI. PLAN DE ACCESIBILIDAD EN LA JUSTICIA. GARANTIA DE LOS DERECHOS DE LAS PERSONAS CON DISCAPACIDAD.",
+ "urlBasesReguladoras": "https://www.boe.es/eli/es-cb/l/2026/04/28/4",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-10-01",
+ "fechaFinSolicitud": "2026-12-01",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1528117,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "LEY 4-2026 PRESUPUESTOS DE CANTABRIA PARA 2026.pdf",
+   "long": 651628,
+   "datMod": "2026-09-28",
+   "datPublicacion": "2026-09-28"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

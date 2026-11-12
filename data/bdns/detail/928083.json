@@ -1,0 +1,64 @@
+{
+ "id": 1129644,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "GALICIA",
+  "nivel3": "CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "928083",
+ "fechaRecepcion": "2026-09-07",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 50464.12,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA ASOCIACIÓN DE PERSONAS CON DISCAPACIDAD DE LA MARIÑA LUCENSE – A MARIÑA COGAMI PARA LA FINANCIACIÓN DE ACTIVIDADES DE INFORMACIÓN, VALORACIÓN, SEGUIMIENTO Y PROMOCIÓN DE LA A",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades de servicios sociales sin alojamiento para personas mayores o con discapacidad",
+   "codigo": "88.1"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES11 - GALICIA"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA ASOCIACIÓN DE PERSONAS CON DISCAPACIDAD DE LA MARIÑA LUCENSE – A MARIÑA COGAMI PARA LA FINANCIACIÓN DE ACTIVIDADES DE INFORMACIÓN, VALORACIÓN, SEGUIMIENTO Y PROMOCIÓN DE LA A",
+ "urlBasesReguladoras": " https://transparencia.xunta.gal/es/tema/informacion-economica-orzamentaria-e-estatistica/convenios/rexistro",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "sin plazo de solicitud",
+ "textFin": "sin plazo de solicitud",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1518188,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "1_Convenio_COGAMI_Actividades_datado_es_20260907_110110.pdf",
+   "long": 717953,
+   "datMod": "2026-09-07",
+   "datPublicacion": "2026-09-07"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

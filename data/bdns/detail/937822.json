@@ -1,0 +1,72 @@
+{
+ "id": 1139383,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "GIJÓN",
+  "nivel3": "AYUNTAMIENTO DE GIJÓN"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "937822",
+ "fechaRecepcion": "2026-10-26",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 10000,
+ "mrr": false,
+ "descripcion": "Convenio de Colaboración entre el Patronato Deportivo Municipal de Gijón y Asociación Asturiana Terapias Ecuestres Programa de terapias ecuestres para personas con discapacidad",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades deportivas",
+   "codigo": "93.1"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES12 - PRINCIPADO DE ASTURIAS"
+  }
+ ],
+ "descripcionFinalidad": "Otras actuaciones de carácter económico",
+ "descripcionBasesReguladoras": "ordenanza reguladora de subvenciones municipales de Gijón",
+ "urlBasesReguladoras": "https://www.gijon.es/es/publicaciones/ordenanza-subvenciones",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1544069,
+   "descripcion": "Resolucion aprobando convenio",
+   "nombreFic": "Resolucion aprobando convenio.pdf",
+   "long": 2362887,
+   "datMod": "2026-10-26",
+   "datPublicacion": "2026-10-26"
+  },
+  {
+   "id": 1544068,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Convenio formalizado.pdf",
+   "long": 2051311,
+   "datMod": "2026-10-26",
+   "datPublicacion": "2026-10-26"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

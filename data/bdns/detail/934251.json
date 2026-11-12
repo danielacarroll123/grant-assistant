@@ -1,0 +1,68 @@
+{
+ "id": 1135812,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "VILLANUEVA DE LA SERENA",
+  "nivel3": "AYUNTAMIENTO DE VILLANUEVA DE LA SERENA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "934251",
+ "fechaRecepcion": "2026-10-08",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 180000,
+ "mrr": false,
+ "descripcion": "SUBVENCIÓN NOMINATIVA 31/2026 ASOCIACIÓN EN FAVOR DE PERSONAS CON DISCAPACIDAD INTELECTUAL Y DEL DESARROLLO DE VILLANUEVA DE LA SERENA Y SU COMARCA (INCLUSIVE, PLENA INCLUSIÓN VILLANUEVA DE LA SERENA)",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  },
+  {
+   "descripcion": "EDUCACIÓN",
+   "codigo": "Q"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES431 - Badajoz"
+  }
+ ],
+ "descripcionFinalidad": "Sanidad",
+ "descripcionBasesReguladoras": "ORDENANZA GENERAL DE SUBVENCIONES DEL AYUNTAMIENTO DE VILLANUEVA DE LA SERENA",
+ "urlBasesReguladoras": "https://www.dip-badajoz.es/bop/2005/08/20050810_4467-4473.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-12-31",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1534187,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "SUBVENCIÓN NOMINATIVA 31_2026 INCLUSIVES.pdf",
+   "long": 1494129,
+   "datMod": "2026-10-08",
+   "datPublicacion": "2026-10-08"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}
