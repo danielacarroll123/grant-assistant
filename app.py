@@ -1,13 +1,15 @@
-"""Grant Finder: Streamlit page for the search step (BDNS).
+"""Grant Finder: Streamlit app. Tabs: Profile, Funding gap, Search (BDNS + EU portal).
 
 Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
-Only keywords and region go to the API, never private NGO data.
+Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
 from datetime import date, timedelta
 
 import streamlit as st
 
+import funding_gap as fg
+import profile_store as ps
 from sources import bdns, eu_portal
 
 st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
@@ -79,9 +81,76 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
                 "check the call conditions before applying.")
 
 
-st.title("🔎 Grant Finder")
-st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
-           "The app only searches and filters; you decide and apply yourself.")
+
+# ----------------------------------------------------------------- profile state
+
+PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal",
+                "staff": "p_staff", "volunteers": "p_volunteers", "annual_budget": "p_budget",
+                "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead"}
+
+
+def apply_profile_to_state(p: dict) -> None:
+    """Put a (validated) profile into the form widgets. Must run before the widgets are drawn."""
+    for field_name, key in PROFILE_KEYS.items():
+        st.session_state[key] = p[field_name]
+    st.session_state["p_focus"] = ", ".join(p["focus_areas"])
+    st.session_state["p_funding_initial"] = funding_columns(p["funding"])
+    st.session_state["p_funding_current"] = list(p["funding"])
+    st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
+    st.session_state["search_keywords"] = ps.focus_keywords(p)
+    if p["region"]:
+        st.session_state["search_regions"] = [p["region"]]
+
+
+def funding_columns(rows: list[dict]) -> dict:
+    """Column-oriented data for the table (keeps the columns even when there are no rows)."""
+    cols = {"name": [], "amount": [], "start": [], "end": []}
+    rows = rows or [{}]   # one blank row: the table needs at least one row to know the column types
+    for r in rows:
+        cols["name"].append(r.get("name") or "")
+        cols["amount"].append(r.get("amount"))
+        for k in ("start", "end"):
+            try:
+                cols[k].append(fg.parse_date(r.get(k)))
+            except fg.FundingGapError:
+                cols[k].append(None)
+    return cols
+
+
+def rows_from_editor(out) -> list[dict]:
+    """The table can come back as a DataFrame, a dict of columns or a list of rows."""
+    if hasattr(out, "to_dict"):
+        return out.to_dict("records")
+    if isinstance(out, dict):
+        n = max((len(v) for v in out.values()), default=0)
+        return [{k: (v[i] if i < len(v) else None) for k, v in out.items()} for i in range(n)]
+    return list(out or [])
+
+
+def current_profile() -> dict:
+    """The profile as currently typed into the form (not yet validated)."""
+    p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
+    p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
+    p["funding"] = [{**r, "start": ps._iso(r.get("start")), "end": ps._iso(r.get("end"))}
+                    for r in st.session_state.get("p_funding_current", [])]
+    return p
+
+
+def load_selected_profile() -> None:
+    try:
+        apply_profile_to_state(ps.load_profile(st.session_state["profile_to_load"]))
+        st.session_state["profile_msg"] = ("success", f"Loaded '{st.session_state['profile_to_load']}'.")
+    except ps.ProfileError as e:
+        st.session_state["profile_msg"] = ("error", str(e))
+
+
+def fill_keywords_from_profile() -> None:
+    st.session_state["search_keywords"] = ps.focus_keywords(current_profile())
+
+
+if "p_name" not in st.session_state:
+    apply_profile_to_state(ps.empty_profile())
+
 
 with st.sidebar:
     st.header("Search")
@@ -93,102 +162,222 @@ with st.sidebar:
         regs = []
         st.error(f"Could not load the region list. {e}")
     reg_names = {r["name"]: r for r in regs}
-    default = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
-    chosen = st.multiselect("Region (national calls are always included)", sorted(reg_names), default=default)
+    if "search_regions" not in st.session_state:
+        st.session_state["search_regions"] = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
+    st.session_state["search_regions"] = [r for r in st.session_state["search_regions"] if r in reg_names]
+    chosen = st.multiselect("Region (national calls are always included)", sorted(reg_names), key="search_regions")
     pages = st.number_input("Pages to search per keyword (50 results each)", min_value=1, max_value=20, value=4)
     theme_map = themes(offline)
     theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
                          help="Narrows every search to one BDNS theme, e.g. social services.")
     months = st.slider("Calls published in the last … months", 1, 12, 6)
 
-keywords = st.text_input("Keywords (comma-separated, one search per keyword)",
-                         placeholder="discapacidad, inclusión social, infancia")
-eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="social inclusion, disability",
-                            help="The EU portal is in English. Leave empty to skip the EU search.")
-st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
 
-if st.button("Search", type="primary"):
-    st.session_state.pop("eu_result", None)
-    st.session_state.pop("eu_error", None)
-    region_ids = [1] + [reg_names[n]["id"] for n in chosen]  # 1 = ES (Spain), always searched
-    region_codes = [reg_names[n]["code"] for n in chosen]
-    bar = st.progress(0.0, text="Searching BDNS…")
+st.title("🔎 Grant Finder")
+st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
+           "The app only searches and filters; you decide and apply yourself.")
 
-    def progress(done, total):
-        bar.progress(done / total, text=f"Checking call details… {done}/{total}")
+tab_profile, tab_gap, tab_search = st.tabs(["1 · Profile", "2 · Funding gap", "3 · Search"])
 
+# ---------------------------------------------------------------------- 1 profile
+with tab_profile:
+    st.caption("Your organisation. Saved only on this computer in data/profiles/ (git-ignored); "
+               "nothing here is sent to any search or API.")
+    saved = ps.list_profiles()
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    c1.selectbox("Load a saved profile", saved, key="profile_to_load",
+                 format_func=lambda s: f"{s} (example)" if s == ps.EXAMPLE_SLUG else s,
+                 index=None, placeholder="Choose a profile")
+    c2.button("Load", on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
+
+    msg = st.session_state.pop("profile_msg", None)
+    if msg:
+        getattr(st, msg[0])(msg[1])
+
+    st.text_input("Organisation name", key="p_name")
+    st.text_area("Mission", key="p_mission", height=90)
+    a, b = st.columns(2)
+    region_options = sorted(reg_names)
+    if st.session_state["p_region"] and st.session_state["p_region"] not in region_options:
+        region_options.append(st.session_state["p_region"])
+    a.selectbox("Region", [""] + region_options, key="p_region",
+                help="Used to pre-select the region in the search. National calls are always included.")
+    b.selectbox("Legal form", ps.LEGAL_FORMS, key="p_legal")
+    a, b, c = st.columns(3)
+    a.number_input("Staff (people)", min_value=0, step=1, key="p_staff")
+    b.number_input("Volunteers (people)", min_value=0, step=1, key="p_volunteers")
+    c.number_input("Annual budget (€)", min_value=0.0, step=1000.0, format="%.0f", key="p_budget")
+    st.text_area("Beneficiaries (who you serve)", key="p_beneficiaries", height=70)
+    st.text_input("Focus areas (comma-separated)", key="p_focus",
+                  help="Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords.")
+    st.text_area("Project idea", key="p_idea", height=90)
+
+    s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
+    save_name = s1.text_input("Save as", key="save_name", placeholder="Leave empty to use the organisation name",
+                              help="The file name in data/profiles/. The example cannot be overwritten.")
+    if s2.button("Save profile", type="primary"):
+        try:
+            path = ps.save_profile(current_profile(), name=save_name.strip() or None)
+            st.success(f"Saved to data/profiles/{path.name}")
+        except ps.ProfileError as e:
+            st.error(str(e))
+
+# ------------------------------------------------------------------ 2 funding gap
+with tab_gap:
+    st.caption(f"Annual budget from your profile: **€{st.session_state['p_budget']:,.0f}**. "
+               "List the grants and other funding you already have confirmed.")
+    st.markdown("**Current funding**")
+    edited = st.data_editor(
+        st.session_state["p_funding_initial"], num_rows="dynamic", width="stretch",
+        key=f"funding_editor_{st.session_state['editor_version']}",
+        column_config={
+            "name": st.column_config.TextColumn("Grant / funding", required=True),
+            "amount": st.column_config.NumberColumn("Amount (€)", min_value=0, format="%.0f", required=True),
+            "start": st.column_config.DateColumn(
+                "Start date (optional)", help="Leave empty if it's a 12-month grant."),
+            "end": st.column_config.DateColumn("End date", required=True),
+        })
+    st.caption("**Start date:** leave it empty if it's a 12-month grant. It is then assumed to run for 12 months "
+               "ending on the end date. If the grant is longer or shorter, enter its start date.")
+    rows = rows_from_editor(edited)
+    st.session_state["p_funding_current"] = rows
+
+    lead = st.number_input("Lead time (months)", min_value=0, max_value=fg.MAX_LEAD_MONTHS, step=1, key="p_lead",
+                           help="Grant money arrives months after the deadline. The apply-by date is the date "
+                                "your money runs out minus this lead time.")
+
+    grants, row_errors = fg.clean_grants(rows)
+    if row_errors:
+        st.warning("These rows are ignored in the calculation until you fix them:\n\n"
+                   + "\n".join(f"- {e}" for e in row_errors))
     try:
-        res = bdns.find_calls(keywords, since=date.today() - timedelta(days=30 * months),
-                              regions=region_codes, pages=int(pages), offline=offline,
-                              region_ids=region_ids, progress=progress,
-                              finalidad=theme_map.get(theme))
-        st.session_state["result"] = (res, bdns.parse_keywords(keywords), chosen)
-    except bdns.BDNSError as e:
-        st.session_state.pop("result", None)
-        st.error(f"Search failed: {e}")
-    finally:
-        bar.empty()
+        result = fg.compute_gap(st.session_state["p_budget"], grants, date.today(), int(lead))
+    except fg.FundingGapError as e:
+        result = None
+        st.error(str(e))
 
-    if eu_keywords.strip():
-        with st.spinner("Searching the EU Funding & Tenders Portal…"):
-            try:
-                st.session_state["eu_result"] = (
-                    eu_portal.find_calls(eu_keywords, offline=offline), eu_portal.parse_keywords(eu_keywords))
-            except eu_portal.EUPortalError as e:
-                st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
+    if result is not None:
+        (st.warning if result.apply_asap else st.info if result.budget == 0 else st.success)(fg.headline(result))
+        if result.budget > 0:
+            m = st.columns(4)
+            m[0].metric("Funding gap (12 months)", f"€{result.gap:,.0f}")
+            m[1].metric("Confirmed funding (12 months)", f"€{result.confirmed:,.0f}")
+            m[2].metric("Money runs out", fg.fmt_date(result.runs_out))
+            m[3].metric("Apply by", "As soon as possible" if result.apply_asap else fg.fmt_date(result.apply_by))
+            st.caption(fg.assumptions_line(result.lead_months))
+            with st.expander("How was this calculated?"):
+                st.markdown(
+                    f"- Budget for the next 12 months ({fg.fmt_date(result.today)} to {fg.fmt_date(result.window_end)}): "
+                    f"**€{result.budget:,.0f}**\n"
+                    f"- Confirmed funding inside that window (table below): **€{result.confirmed:,.0f}**\n"
+                    f"- Gap = budget − confirmed funding = **€{result.gap:,.0f}** (never below 0)\n"
+                    f"- Money runs out on **{fg.fmt_date(result.runs_out)}**: the first day the funding received "
+                    f"since today is lower than the spending since today\n"
+                    f"- Apply by = that date − {result.lead_months} months = "
+                    + ("**already in the past: apply as soon as possible**" if result.apply_asap
+                       else f"**{fg.fmt_date(result.apply_by)}**"))
+                if result.lines:
+                    st.table([{"Grant": ln.name, "Amount": f"€{ln.amount:,.0f}",
+                               "Period used": f"{fg.fmt_date(ln.start)} to {fg.fmt_date(ln.end)}"
+                                              + (" (start assumed)" if ln.start_assumed else ""),
+                               "Counted in the 12 months": f"€{ln.counted:,.0f}", "Note": ln.note}
+                              for ln in result.lines])
+                else:
+                    st.write("No funding listed yet: the whole budget is the gap.")
 
-if "result" in st.session_state:
-    res, kws, chosen_regions = st.session_state["result"]
-    what = ", ".join(kws) if kws else "all topics"
-    st.subheader(f"{len(res.open_calls)} open calls · {what}")
-    st.caption(f"Region: {', '.join(chosen_regions) or 'national only'} + national. "
-               f"{res.searched} calls found by the search, {sum(res.removed.values())} removed by the filters.")
+# ----------------------------------------------------------------------- 3 search
+with tab_search:
+    st.button("Fill keywords from my profile's focus areas", on_click=fill_keywords_from_profile,
+              help="Copies the focus areas into the keyword box. You can still edit them. "
+                   "Only these keywords are sent to the search, never names, budgets or funding.")
+    keywords = st.text_input("Keywords (comma-separated, one search per keyword)", key="search_keywords",
+                             placeholder="discapacidad, inclusión social, infancia")
+    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="social inclusion, disability",
+                                help="The EU portal is in English. Leave empty to skip the EU search.")
+    st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
 
-    if res.queries:
-        with st.expander(f"{len(res.queries)} searches were run (Spanish + Catalan + generic NGO terms)"):
-            st.write(", ".join(res.queries))
+    if st.button("Search", type="primary"):
+        st.session_state.pop("eu_result", None)
+        st.session_state.pop("eu_error", None)
+        region_ids = [1] + [reg_names[n]["id"] for n in chosen]  # 1 = ES (Spain), always searched
+        region_codes = [reg_names[n]["code"] for n in chosen]
+        bar = st.progress(0.0, text="Searching BDNS…")
 
-    if res.searched == 0:
-        st.info("The search found nothing. Try other keywords, more months or more pages.")
-    elif not res.open_calls and not res.verify_calls:
-        st.info("Nothing left after filtering. Try other keywords, a wider region or more pages.")
+        def progress(done, total):
+            bar.progress(done / total, text=f"Checking call details… {done}/{total}")
 
-    for c in res.open_calls:
-        show_call(c, f"{c['end_date']}")
+        try:
+            res = bdns.find_calls(keywords, since=date.today() - timedelta(days=30 * months),
+                                  regions=region_codes, pages=int(pages), offline=offline,
+                                  region_ids=region_ids, progress=progress,
+                                  finalidad=theme_map.get(theme))
+            st.session_state["result"] = (res, bdns.parse_keywords(keywords), chosen)
+        except bdns.BDNSError as e:
+            st.session_state.pop("result", None)
+            st.error(f"Search failed: {e}")
+        finally:
+            bar.empty()
 
-    if res.verify_calls:
-        st.subheader(f"{len(res.verify_calls)} calls without an end date: verify")
-        st.caption("BDNS lists no deadline for these. They may be open or closed: check the call before using them.")
-        for c in res.verify_calls:
-            show_call(c, "none listed: **verify**")
+        if eu_keywords.strip():
+            with st.spinner("Searching the EU Funding & Tenders Portal…"):
+                try:
+                    st.session_state["eu_result"] = (
+                        eu_portal.find_calls(eu_keywords, offline=offline), eu_portal.parse_keywords(eu_keywords))
+                except eu_portal.EUPortalError as e:
+                    st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
 
-    if res.removed:
-        with st.expander("Why were calls removed?"):
-            for reason, n in res.removed.most_common():
-                st.write(f"{n} × {reason}")
+    if "result" in st.session_state:
+        res, kws, chosen_regions = st.session_state["result"]
+        what = ", ".join(kws) if kws else "all topics"
+        st.subheader(f"{len(res.open_calls)} open calls · {what}")
+        st.caption(f"Region: {', '.join(chosen_regions) or 'national only'} + national. "
+                   f"{res.searched} calls found by the search, {sum(res.removed.values())} removed by the filters.")
 
-if "eu_error" in st.session_state:
-    st.divider()
-    st.error(f"EU search failed: {st.session_state['eu_error']}")
+        if res.queries:
+            with st.expander(f"{len(res.queries)} searches were run (Spanish + Catalan + generic NGO terms)"):
+                st.write(", ".join(res.queries))
 
-if "eu_result" in st.session_state:
-    eu_res, eu_kws = st.session_state["eu_result"]
-    st.divider()
-    st.header("🇪🇺 EU funding (EU Funding & Tenders Portal)")
-    st.caption(f"Keywords: {', '.join(eu_kws)}. Only NGO-relevant programmes "
-               f"({', '.join(p.rstrip('-') for p in eu_portal.PROGRAMME_PREFIXES)}); research calls are removed. "
-               f"{eu_res.searched} calls checked, {sum(eu_res.removed.values())} removed by the filters.")
-    if not eu_res.open_calls and not eu_res.verify_calls:
-        st.info("No open EU calls left after filtering. Try other keywords.")
-    st.subheader(f"{len(eu_res.open_calls)} open EU calls")
-    for c in eu_res.open_calls:
-        more = [d for d in c["deadlines"] if d > c["next_deadline"]]
-        show_eu_call(c, c["next_deadline"] + (f" (later stage: {', '.join(more)})" if more else ""))
-    if eu_res.verify_calls:
-        st.subheader(f"{len(eu_res.verify_calls)} EU calls without a deadline: verify")
-        for c in eu_res.verify_calls:
-            show_eu_call(c, "none listed: **verify**")
-    if eu_res.removed:
-        with st.expander("Why were EU calls removed?"):
-            for reason, n in eu_res.removed.most_common():
-                st.write(f"{n} × {reason}")
+        if res.searched == 0:
+            st.info("The search found nothing. Try other keywords, more months or more pages.")
+        elif not res.open_calls and not res.verify_calls:
+            st.info("Nothing left after filtering. Try other keywords, a wider region or more pages.")
+
+        for c in res.open_calls:
+            show_call(c, f"{c['end_date']}")
+
+        if res.verify_calls:
+            st.subheader(f"{len(res.verify_calls)} calls without an end date: verify")
+            st.caption("BDNS lists no deadline for these. They may be open or closed: check the call before using them.")
+            for c in res.verify_calls:
+                show_call(c, "none listed: **verify**")
+
+        if res.removed:
+            with st.expander("Why were calls removed?"):
+                for reason, n in res.removed.most_common():
+                    st.write(f"{n} × {reason}")
+
+    if "eu_error" in st.session_state:
+        st.divider()
+        st.error(f"EU search failed: {st.session_state['eu_error']}")
+
+    if "eu_result" in st.session_state:
+        eu_res, eu_kws = st.session_state["eu_result"]
+        st.divider()
+        st.header("🇪🇺 EU funding (EU Funding & Tenders Portal)")
+        st.caption(f"Keywords: {', '.join(eu_kws)}. Only NGO-relevant programmes "
+                   f"({', '.join(p.rstrip('-') for p in eu_portal.PROGRAMME_PREFIXES)}); research calls are removed. "
+                   f"{eu_res.searched} calls checked, {sum(eu_res.removed.values())} removed by the filters.")
+        if not eu_res.open_calls and not eu_res.verify_calls:
+            st.info("No open EU calls left after filtering. Try other keywords.")
+        st.subheader(f"{len(eu_res.open_calls)} open EU calls")
+        for c in eu_res.open_calls:
+            more = [d for d in c["deadlines"] if d > c["next_deadline"]]
+            show_eu_call(c, c["next_deadline"] + (f" (later stage: {', '.join(more)})" if more else ""))
+        if eu_res.verify_calls:
+            st.subheader(f"{len(eu_res.verify_calls)} EU calls without a deadline: verify")
+            for c in eu_res.verify_calls:
+                show_eu_call(c, "none listed: **verify**")
+        if eu_res.removed:
+            with st.expander("Why were EU calls removed?"):
+                for reason, n in eu_res.removed.most_common():
+                    st.write(f"{n} × {reason}")
