@@ -330,3 +330,11 @@ def test_detail_requests_are_parallel_but_at_most_four(clean_cache, monkeypatch)
     r = bdns.find_calls("x", since=date(2026, 5, 12), today=TODAY, expand=False)
     assert len(r.open_calls) == 20
     assert 2 <= state["max"] <= bdns.MAX_WORKERS
+
+
+def test_period_text_is_kept_as_hint_for_calls_without_end_date():
+    c = bdns.to_call(make(fechaFinSolicitud=None, textInicio="Día siguiente al BOP",
+                          textFin="20 días hábiles desde la publicación"), TODAY)
+    assert c["deadline_status"] == "unknown"
+    assert c["text_end"] == "20 días hábiles desde la publicación" and c["text_start"] == "Día siguiente al BOP"
+    assert bdns.to_call(make(textFin="  "), TODAY)["text_end"] is None

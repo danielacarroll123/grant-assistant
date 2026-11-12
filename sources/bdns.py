@@ -275,6 +275,10 @@ def to_call(detail: dict, today: date) -> dict:
         "budget": detail.get("presupuestoTotal"),
         "start_date": detail.get("fechaInicioSolicitud"),
         "end_date": detail.get("fechaFinSolicitud"),
+        # free text describing how the period is counted ("20 días hábiles desde..."): a hint only,
+        # never parsed into a date. Untrusted call text: display it, nothing else.
+        "text_start": (detail.get("textInicio") or "").strip() or None,
+        "text_end": (detail.get("textFin") or "").strip() or None,
         "deadline_status": deadline_status(detail, today),
         "link": link,
         "link_source": link_source,

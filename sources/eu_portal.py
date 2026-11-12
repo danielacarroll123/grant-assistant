@@ -1,0 +1,269 @@
+"""EU Funding & Tenders Portal: search and filters (see docs/data-sources.md, section 2).
+
+The portal's own website uses a public search endpoint (public key "SEDIA", no registration).
+It is not officially documented, so a saved sample lives in data/eu/.
+
+Rules enforced here, in code and never by an AI or an API flag:
+  * open = at least one deadline today or later; the API status code is only a first pre-filter
+    (calls labelled "open" with 2022-2023 deadlines exist and are dropped).
+  * only calls of the NGO-relevant programmes (CERV-, ERASMUS-, CREA-, LIFE-, AMIF-, SOCPL-, EU4H-).
+  * no deadline listed (e.g. forthcoming calls) -> "verify" list, never silently open.
+  * every call shown has an official ec.europa.eu link.
+  * call texts are untrusted data: only displayed, never interpreted.
+Only keywords are sent to the API, never private NGO data.
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import urlparse
+
+import requests
+
+URL = "https://api.tech.ec.europa.eu/search-api/prod/rest/search"
+API_KEY = "SEDIA"  # public key used by the portal's own website
+TIMEOUT = 40
+PAUSE_SECONDS = 0.2
+SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "eu"
+SAMPLE_FILE = "search_social_inclusion.json"
+SAMPLE_ALL_FILE = "search_all.json"  # text="***": every open + forthcoming topic
+BROWSE_TEXT = "***"
+
+TYPE_TOPIC = "1"  # "topic" = an individual call for proposals
+STATUS_FORTHCOMING = "31094501"
+STATUS_OPEN = "31094502"
+# Programmes that fit NGOs. To confirm with the team (proposed list in docs/data-sources.md).
+PROGRAMME_PREFIXES = ("CERV-", "ERASMUS-", "CREA-", "LIFE-", "AMIF-", "SOCPL-", "EU4H-")
+OFFICIAL_HOST_SUFFIX = "europa.eu"
+
+
+class EUPortalError(Exception):
+    """The EU portal is unreachable, answered with an error, or returned unusable data."""
+
+
+# --------------------------------------------------------------------------- API
+
+
+def _post(text: str, page: int, page_size: int) -> dict:
+    query = {"bool": {"must": [{"terms": {"type": [TYPE_TOPIC]}},
+                               {"terms": {"status": [STATUS_FORTHCOMING, STATUS_OPEN]}}]}}
+    files = {"query": ("blob", json.dumps(query), "application/json"),
+             "languages": ("blob", json.dumps(["en"]), "application/json")}
+    try:
+        r = requests.post(URL, params={"apiKey": API_KEY, "text": text, "pageSize": page_size,
+                                       "pageNumber": page}, files=files, timeout=TIMEOUT)
+        r.raise_for_status()
+        data = r.json()
+    except requests.Timeout as e:
+        raise EUPortalError("The EU portal did not answer in time. Try again in a moment.") from e
+    except requests.HTTPError as e:
+        raise EUPortalError(f"The EU portal returned an error (HTTP {e.response.status_code}).") from e
+    except (requests.RequestException, ValueError) as e:
+        raise EUPortalError("Could not reach the EU portal or read its answer.") from e
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise EUPortalError("The EU portal returned an unexpected search answer.")
+    return data
+
+
+def search(text: str, pages: int = 25, page_size: int = 50, offline: bool = False) -> list[dict]:
+    """Raw results for one keyword text ('***' = browse everything).
+    offline=True returns a saved sample: all calls for '***', otherwise the 'social inclusion' search."""
+    if offline:
+        name = SAMPLE_ALL_FILE if text == BROWSE_TEXT else SAMPLE_FILE
+        try:
+            return json.loads((SAMPLE_DIR / name).read_text(encoding="utf-8"))["results"]
+        except (OSError, ValueError, KeyError) as e:
+            raise EUPortalError(f"Sample data file data/eu/{name} is missing or unreadable.") from e
+    results: list[dict] = []
+    for page in range(1, pages + 1):  # pageNumber starts at 1
+        data = _post(text, page, page_size)
+        results += data["results"]
+        if len(data["results"]) < page_size or len(results) >= (data.get("totalResults") or 0):
+            break
+        time.sleep(PAUSE_SECONDS)
+    return results
+
+
+# ----------------------------------------------------------------------- helpers
+
+
+def first(meta: dict, key: str):
+    """Metadata values come wrapped in lists: unwrap them. Missing or empty -> None."""
+    v = meta.get(key)
+    if isinstance(v, list):
+        return v[0] if v else None
+    return v
+
+
+def parse_date(value) -> date | None:
+    """'2027-09-23T00:00:00.000+0000' or '2027-09-23' -> date; anything else -> None."""
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        return datetime.strptime(value.strip()[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def deadlines(meta: dict) -> list[date]:
+    """All usable deadlines (two-stage calls have two), sorted."""
+    raw = meta.get("deadlineDate") or []
+    raw = raw if isinstance(raw, list) else [raw]
+    return sorted(d for d in (parse_date(v) for v in raw) if d)
+
+
+def deadline_status(dls: list[date], today: date) -> str:
+    """'open' (some deadline today or later), 'closed' (all passed) or 'unknown' (none listed)."""
+    if not dls:
+        return "unknown"
+    return "open" if max(dls) >= today else "closed"
+
+
+def programme_ok(identifier: str | None, prefixes: tuple[str, ...] = PROGRAMME_PREFIXES) -> bool:
+    return bool(identifier) and identifier.upper().startswith(prefixes)
+
+
+def official_link(result: dict, meta: dict) -> str | None:
+    """The portal's topic page, only if it is an https page on an europa.eu host."""
+    for raw in (first(meta, "url"), result.get("url")):
+        if isinstance(raw, str):
+            u = urlparse(raw.strip())
+            host = (u.hostname or "").lower()
+            if u.scheme == "https" and (host == OFFICIAL_HOST_SUFFIX or host.endswith("." + OFFICIAL_HOST_SUFFIX)):
+                return raw.strip()
+    return None
+
+
+def _grant_size(meta: dict) -> dict:
+    """Min/max grant and expected number of grants, if the budget overview is readable."""
+    out = {"min_grant": None, "max_grant": None, "expected_grants": None}
+    try:
+        b = json.loads(first(meta, "budgetOverview") or "{}")
+        actions = [a for lst in b.get("budgetTopicActionMap", {}).values() for a in lst]
+        a = actions[0]
+        # the portal uses 0 for "not stated": report None instead of a misleading €0
+        out["min_grant"] = a.get("minContribution") or None
+        out["max_grant"] = a.get("maxContribution") or None
+        out["expected_grants"] = a.get("expectedGrants") or None
+    except (ValueError, TypeError, IndexError, AttributeError):
+        pass
+    return out
+
+
+# ---------------------------------------------------------------------- pipeline
+
+
+def to_call(result: dict, today: date) -> dict:
+    """Small, display-ready dict for one call (a view of the result, nothing invented)."""
+    meta = result.get("metadata") or {}
+    dls = deadlines(meta)
+    upcoming = [d for d in dls if d >= today]
+    ident = first(meta, "identifier") or ""
+    start = parse_date(first(meta, "startDate"))
+    return {
+        "id": ident,
+        "programme": ident.split("-")[0] if ident else "",
+        "title": (first(meta, "title") or result.get("summary") or "").strip(),
+        "call_title": first(meta, "callTitle"),
+        "type_of_action": first(meta, "typesOfAction"),
+        "start_date": start.isoformat() if start else None,
+        "deadlines": [d.isoformat() for d in dls],
+        "next_deadline": upcoming[0].isoformat() if upcoming else None,
+        "deadline_status": deadline_status(dls, today),
+        "portal_status": {STATUS_OPEN: "open", STATUS_FORTHCOMING: "forthcoming"}.get(first(meta, "status"), "?"),
+        "link": official_link(result, meta),
+        "topics": [t for t in (meta.get("tags") or []) + (meta.get("keywords") or []) if isinstance(t, str)],
+        "keyword_match": None,  # set by find_calls when the user gave keywords
+        **_grant_size(meta),
+    }
+
+
+@dataclass
+class EUResult:
+    open_calls: list[dict] = field(default_factory=list)    # a deadline in the future
+    verify_calls: list[dict] = field(default_factory=list)  # no deadline listed (often forthcoming)
+    removed: Counter = field(default_factory=Counter)
+    searched: int = 0                                       # distinct results returned by the searches
+    queries: list[str] = field(default_factory=list)
+
+
+def filter_results(results: list[dict], today: date,
+                   prefixes: tuple[str, ...] = PROGRAMME_PREFIXES) -> EUResult:
+    """Apply the code filters. Each call is counted under the first filter that removes it."""
+    out = EUResult(searched=len(results))
+    for r in results:
+        meta = r.get("metadata") or {}
+        ident = first(meta, "identifier")
+        if not programme_ok(ident, prefixes):
+            out.removed["other programme (e.g. research)"] += 1
+        elif official_link(r, meta) is None:
+            out.removed["no official link"] += 1
+        else:
+            call = to_call(r, today)
+            if call["deadline_status"] == "closed":
+                out.removed["deadline passed"] += 1
+            elif call["deadline_status"] == "open":
+                out.open_calls.append(call)
+            else:
+                out.verify_calls.append(call)
+    out.open_calls.sort(key=lambda c: c["next_deadline"])  # soonest deadline first
+    return out
+
+
+def parse_keywords(text: str | list[str] | None) -> list[str]:
+    parts = text if isinstance(text, list) else (text or "").split(",")
+    seen: dict[str, str] = {}
+    for p in parts:
+        if p.strip():
+            seen.setdefault(p.strip().lower(), p.strip())
+    return list(seen.values())
+
+
+def _stem(word: str) -> str:
+    return word[:6] if len(word) >= 6 else word  # crude: 'disability' matches 'disabilities'
+
+
+def matches_keywords(call: dict, keywords: list[str]) -> bool:
+    """True if every word of at least one keyword appears (stemmed) in the call's title, call title or topics."""
+    text = " ".join([call["title"], call.get("call_title") or "", *call.get("topics", [])]).lower()
+    for k in keywords:
+        words = [_stem(w) for w in k.lower().split()]
+        if words and all(w in text for w in words):
+            return True
+    return False
+
+
+def find_calls(keywords: str | list[str] | None, today: date | None = None, pages: int = 25,
+               offline: bool = False, browse: bool = True,
+               prefixes: tuple[str, ...] = PROGRAMME_PREFIXES) -> EUResult:
+    """Full pipeline: one search per keyword (+ a browse of all open/forthcoming calls), merged by
+    call identifier, then the code filters.
+
+    Why browse: a keyword search returns mostly Horizon research calls, which the programme filter
+    removes (tested live: 'social inclusion' -> 393 hits, none open in an NGO programme), while
+    browsing everything finds the NGO-programme calls. Each call gets keyword_match (True/False)
+    and matches come first; the AI ranking decides fit later.
+    The portal is in English: keywords should be English too.
+    """
+    today = today or date.today()
+    kws = parse_keywords(keywords)
+    if not kws and not browse:
+        raise EUPortalError("Enter at least one keyword for the EU search.")
+    texts = kws + ([BROWSE_TEXT] if browse else [])
+    merged: dict[str, dict] = {}
+    for t in texts:
+        for r in search(t, pages=pages, offline=offline):
+            ident = first(r.get("metadata") or {}, "identifier") or r.get("reference") or str(len(merged))
+            merged.setdefault(ident, r)
+    out = filter_results(list(merged.values()), today, prefixes)
+    out.queries = texts
+    if kws:
+        for c in out.open_calls + out.verify_calls:
+            c["keyword_match"] = matches_keywords(c, kws)
+        out.open_calls.sort(key=lambda c: (not c["keyword_match"], c["next_deadline"]))
+        out.verify_calls.sort(key=lambda c: not c["keyword_match"])
+    return out

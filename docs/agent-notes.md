@@ -83,9 +83,44 @@ Rule: add an entry after every step and commit it.
 | Removed: deadline passed | 6 | 34 |
 | Time | about 200 s | 123 s first run, 21 s on a rerun (details cached) |
 
-- The 4 new open calls are small municipal calls for non-profits (Blanes x2, Moià, Sant Julià). Recall improved roughly 3x for open and 5x for verify, but the absolute numbers stay small: about 56% of what the search returns are direct grants.
+- The 4 new open calls are small municipal calls for non-profits (Blanes x2, Moià, Sant Julià de Vilatorta). Recall improved roughly 3x for open and 5x for verify, but the absolute numbers stay small: about 56% of what the search returns are direct grants.
 - Theme filter with `finalidad=5` on the same keywords: 726 candidates, only 1 open and 14 verify, so it removes real open calls (some are filed under other themes, e.g. "fiestas" under participation). Keep it optional and off by default.
 
 **How we tested it**
 - `pytest`: 36 pass (expansion, theme parameter, disk cache hit/expiry/corruption, concurrency never above 4, all with faked network).
 - Live run against BDNS as above; Streamlit `AppTest` on offline data shows the new expander and runs without errors.
+
+
+---
+
+## 12 Nov 2026: BDNS hint text, Sant Julià check, EU portal (`sources/eu_portal.py`)
+
+**What we asked**
+- Show `textInicio` / `textFin` for BDNS calls without an end date; check the "Sant Julià" call is really in Catalonia.
+- Build `sources/eu_portal.py` (POST multipart search, open + forthcoming, deadline checked in code, programme prefixes), a saved sample in `data/eu/`, offline tests, a separate EU section in the app, and a live check with "social inclusion" and "disability".
+
+**What the agent did**
+- BDNS: calls now carry `text_start` / `text_end` and the app shows them for calls without an end date ("20 días hábiles desde…"). Live cache check: 345 of 350 competitive calls without an end date have this text. It is shown as a hint only, never parsed into a date.
+- Sant Julià: the call is **Sant Julià de Vilatorta** (Ayuntamiento de Sant Julià de Vilatorta, province of Barcelona, region tag `ES511 - Barcelona`). It is in Catalonia; the region tag is correct.
+- EU module: `search` (pages from 1, stops at `totalResults`), metadata unwrapping, multi-deadline handling (two-stage calls have two; open if any is today or later, next one shown), programme prefix filter, https `europa.eu` link check, min/max grant from the budget overview (the portal's 0 is reported as "not stated"), keyword match flag, EU section in the app with a note on partners/co-financing.
+- Samples: `data/eu/search_social_inclusion.json` (393 results) and `data/eu/search_all.json` (988 results), trimmed to the needed fields (about 1.7 MB).
+- 70 tests in total (33 new: 32 EU and 1 BDNS hint test).
+
+**What went wrong and how it was fixed**
+- In the previous report the agent wrote "Sant Julià de Lòria" (a town in Andorra). The data only said "SANT JULIÀ D…" (the name was cut off in the printout) and the agent guessed the ending. Checking the saved detail gave the real name, Vilatorta. The earlier notes entry was corrected. Lesson: do not complete truncated names.
+- Keyword search does not work for NGO-programme calls: "social inclusion" returns 393 hits, but they are almost all Horizon research calls, so after the programme filter **0 are left** (4 expired NGO-programme calls). "disability" returns 26 hits, 0 left. Fix: the search also browses all open and forthcoming calls (`text=***`, 988 results, 20 requests) and filters by programme; each call gets `keyword_match` so matches sort first. A server-side programme filter (prefix/wildcard query) was tried and the API rejects it (HTTP 400).
+
+**Live numbers** (EU, 12 Nov 2026)
+
+| Search | Checked | Open | Verify | Removed |
+|---|---|---|---|---|
+| "social inclusion", keyword only | 388 | 0 | 0 | 384 other programme, 4 deadline passed |
+| "disability", keyword only | 26 | 0 | 0 | 25 other programme, 1 deadline passed |
+| both keywords + browse | 900 | 26 | 0 | 849 other programme, 25 deadline passed |
+
+- The 26 open calls: 12 CREA (mostly media/film: not for social NGOs), 6 CERV, 1 EU4H operating grants for NGOs, 2 ERASMUS-EDU, others cross-sector. **None matches the keywords** by title/topics. Realistic EU fits for a social NGO today: `EU4H-2027-SANTE-OG` (operating grants to non-governmental organisations, 19 Jan 2027) and `CERV-2026-CITIZENS-VALUES` (24 Feb 2027).
+- Suggestion for the team: CREA- is mostly audiovisual, so it adds noise; consider dropping it from the prefix list, or showing only calls with a keyword match.
+
+**How we tested it**
+- `pytest` (70 pass): deadline decided in code (a 2023 "open" call is dropped), two-stage deadlines, forthcoming without date, every prefix, link must be https on europa.eu, grant size and 0 handling, stemmed keyword match, hidden instruction in a call title has no effect, merge without duplicates, pagination and error handling with a faked network.
+- Streamlit `AppTest` on the offline samples shows the EU section; live run against the real EU API as above.
