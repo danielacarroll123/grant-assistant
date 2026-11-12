@@ -136,7 +136,7 @@ Rule: add an entry after every step and commit it.
 - `PROGRAMME_PREFIXES` now has `CREA-CULT-` and `CREA-CROSS-` instead of `CREA-`; `docs/data-sources.md` updated. Tests cover all three CREA strands.
 
 **What went wrong / findings**
-- Live count changed from 26 to **14 open EU calls** (6 CERV, 5 CREA-CROSS, 1 CREA-CULT, 1 EU4H, 1 ERASMUS), 0 verify. The remaining 12 dropped were CREA-MEDIA only if the portal data had not changed, but it had: one ERASMUS call (`ERASMUS-EDU-2026-EUED`) that was in the earlier live run is no longer returned, so the live result is 14 and the saved sample (12 Nov, earlier) gives 15. Live portal data moves; the sample is a snapshot.
+- Live count changed from 26 to **14 open EU calls** (6 CERV, 5 CREA-CROSS, 1 CREA-CULT, 1 EU4H, 1 ERASMUS), 0 verify. 11 CREA-MEDIA calls were dropped on purpose. The 12th difference is a portal change: one ERASMUS call (`ERASMUS-EDU-2026-EUED`) that was in the earlier live run is no longer returned, so live gives 14 and the saved sample (taken earlier on 12 Nov) gives 15. Live portal data moves; the sample is a snapshot.
 
 **How we tested it**
 - `pytest`: 72 pass. Live run against the EU API.
