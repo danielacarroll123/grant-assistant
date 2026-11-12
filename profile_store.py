@@ -1,0 +1,147 @@
+"""NGO profile: validation and JSON save/load in data/profiles/. No Streamlit, no API calls.
+
+Real profiles hold private data (names, budgets, funding), so everything in data/profiles/ is
+git-ignored except the made-up example. Only `focus_keywords()` output may leave the app (as search
+keywords): never names, budgets or documents.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from pathlib import Path
+
+from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, clean_grants, is_blank
+
+PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
+EXAMPLE_SLUG = "example_ngo_catalonia"  # committed, fictional; never overwritten by the app
+LEGAL_FORMS = ("association", "foundation", "other")
+VERSION = 1
+
+
+class ProfileError(ValueError):
+    """Wrong profile data or an unusable file; the message is meant for the user."""
+
+
+def empty_profile() -> dict:
+    return {"version": VERSION, "name": "", "mission": "", "region": "", "legal_form": "association",
+            "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
+            "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS}
+
+
+def slugify(name: str) -> str:
+    """'Associació Camins Oberts!' -> 'associacio_camins_oberts'. Safe as a file name (no slashes, no dots)."""
+    text = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:60]
+    if not slug:
+        raise ProfileError("Give the profile a name made of letters or numbers.")
+    return slug
+
+
+def parse_list(text) -> list[str]:
+    """'a, b ,, A' -> ['a', 'b'] (also accepts a list)."""
+    parts = text if isinstance(text, list) else str(text or "").replace("\n", ",").split(",")
+    seen: dict[str, str] = {}
+    for p in parts:
+        p = str(p).strip()
+        if p:
+            seen.setdefault(p.lower(), p)
+    return list(seen.values())
+
+
+def _count(v, what: str) -> int:
+    try:
+        n = float(v)
+        if isinstance(v, bool) or n != n or n < 0 or n != int(n):
+            raise ValueError
+        return int(n)
+    except (TypeError, ValueError, OverflowError):
+        raise ProfileError(f"{what} must be a whole number, 0 or more.") from None
+
+
+def normalise(raw: dict) -> dict:
+    """Validate and complete a profile dict (missing fields get defaults). Raises ProfileError."""
+    if not isinstance(raw, dict):
+        raise ProfileError("A profile must be a JSON object.")
+    p = empty_profile()
+    for key in ("name", "mission", "region", "beneficiaries", "project_idea"):
+        p[key] = str(raw.get(key) or "").strip()
+    legal = str(raw.get("legal_form") or "association").strip().lower()
+    p["legal_form"] = legal if legal in LEGAL_FORMS else "other"
+    p["staff"] = _count(raw.get("staff", 0), "Staff")
+    p["volunteers"] = _count(raw.get("volunteers", 0), "Volunteers")
+    try:
+        budget = float(raw.get("annual_budget", 0) or 0)
+        if isinstance(raw.get("annual_budget"), bool) or budget != budget or budget < 0 or budget == float("inf"):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ProfileError("The annual budget must be a number, 0 or more.") from None
+    p["annual_budget"] = budget
+    p["focus_areas"] = parse_list(raw.get("focus_areas"))
+    lead = raw.get("lead_months", DEFAULT_LEAD_MONTHS)
+    if isinstance(lead, bool) or not isinstance(lead, int) or not 0 <= lead <= MAX_LEAD_MONTHS:
+        raise ProfileError(f"The lead time must be a whole number of months between 0 and {MAX_LEAD_MONTHS}.")
+    p["lead_months"] = lead
+    funding = raw.get("funding") or []
+    if not isinstance(funding, list):
+        raise ProfileError("'funding' must be a list of grants.")
+    _, errors = clean_grants(funding)   # same rules as the funding-gap table
+    if errors:
+        raise ProfileError("Funding list: " + " ".join(errors))
+    p["funding"] = [{"name": str(r.get("name") or "").strip(), "amount": r.get("amount"),
+                     "start": _iso(r.get("start")), "end": _iso(r.get("end"))}
+                    for r in funding if isinstance(r, dict) and not all(is_blank(r.get(k)) for k in ("name", "amount", "start", "end"))]
+    return p
+
+
+def _iso(v) -> str | None:
+    if is_blank(v):
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def focus_keywords(profile: dict) -> str:
+    """The only part of the profile that may go into a search: focus areas as comma-separated keywords."""
+    return ", ".join(parse_list(profile.get("focus_areas")))
+
+
+# ---------------------------------------------------------------------------- files
+
+
+def list_profiles(directory: Path | None = None) -> list[str]:
+    d = directory or PROFILE_DIR
+    return sorted(p.stem for p in d.glob("*.json")) if d.is_dir() else []
+
+
+def save_profile(profile: dict, name: str | None = None, directory: Path | None = None) -> Path:
+    """Validate and save under data/profiles/<slug>.json (atomic write). Refuses the example's name."""
+    d = directory or PROFILE_DIR
+    p = normalise(profile)
+    slug = slugify(name or p["name"])
+    if slug == EXAMPLE_SLUG:
+        raise ProfileError("The example profile cannot be overwritten. Save under another name.")
+    p["name"] = p["name"] or name or slug
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"{slug}.json"
+        tmp = d / f"{slug}.{os.getpid()}.tmp"
+        tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        raise ProfileError(f"Could not save the profile ({e.strerror or 'file error'}).") from e
+    return path
+
+
+def load_profile(slug: str, directory: Path | None = None) -> dict:
+    d = directory or PROFILE_DIR
+    if not re.fullmatch(r"[a-z0-9_]+", slug or ""):
+        raise ProfileError("Not a valid profile name.")
+    path = d / f"{slug}.json"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ProfileError(f"Profile '{slug}' was not found.") from None
+    except (OSError, ValueError) as e:
+        raise ProfileError(f"Profile '{slug}' could not be read: the file is damaged.") from e
+    return normalise(raw)
