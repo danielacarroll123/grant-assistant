@@ -178,7 +178,8 @@ def fake_search(monkeypatch, rows_by_key, pages_seen=None):
     """Replace bdns.search; rows_by_key maps (keyword, region_id) -> rows. Details come from make()."""
     calls = []
 
-    def _search(keywords, since, beneficiary=2, region_id=None, pages=2, page_size=50, offline=False):
+    def _search(keywords, since, beneficiary=2, region_id=None, pages=2, page_size=50, offline=False,
+                finalidad=None):
         calls.append((keywords, region_id, pages))
         return rows_by_key[(keywords, region_id)]
     monkeypatch.setattr(bdns, "search", _search)
@@ -190,7 +191,7 @@ def test_several_keywords_one_search_each_merged_without_duplicates(monkeypatch)
     rows = {("a", None): [{"numeroConvocatoria": 1}, {"numeroConvocatoria": 2}],
             ("b", None): [{"numeroConvocatoria": 2}, {"numeroConvocatoria": 3}]}
     calls = fake_search(monkeypatch, rows)
-    r = bdns.find_calls("a, b", since=date(2026, 5, 12), today=TODAY, pages=3)
+    r = bdns.find_calls("a, b", since=date(2026, 5, 12), today=TODAY, pages=3, expand=False)
     assert [c[0] for c in calls] == ["a", "b"] and all(c[2] == 3 for c in calls)
     assert r.searched == 3
     assert sorted(c["bdns_code"] for c in r.open_calls) == ["1", "2", "3"]
@@ -239,3 +240,93 @@ def test_bdns_fallback_link_is_marked_verify():
     fallback = bdns.to_call(make(sedeElectronica=None, urlBasesReguladoras=None), TODAY)
     assert own["verify_link"] is False
     assert fallback["verify_link"] is True and fallback["link_source"] == "bdns"
+
+
+# ---- recall: es/ca expansion, generic searches, theme filter -------------------
+
+def test_expand_adds_catalan_spanish_and_generic_queries():
+    q = bdns.expand_keywords(["discapacidad", "Infància", "mujeres", "inclusión"])
+    for expected in ("discapacidad", "discapacitat", "infancia", "Infància", "mujeres", "dones",
+                     "inclusión", "inclusió"):
+        assert expected in q
+    for g in bdns.GENERIC_QUERIES:
+        assert g in q
+    assert len({x.lower() for x in q}) == len(q)  # no duplicates
+
+
+def test_expand_unknown_word_kept_and_accents_ignored():
+    q = bdns.expand_keywords(["xyzzy", "INFANCIA"])
+    assert "xyzzy" in q and "infància" in q
+
+
+def test_find_calls_runs_the_expanded_queries(monkeypatch):
+    rows = {}
+    for k in bdns.expand_keywords(["discapacidad"]):
+        rows[(k, None)] = [{"numeroConvocatoria": 1}]
+    calls = fake_search(monkeypatch, rows)
+    r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=TODAY)
+    assert {c[0] for c in calls} == set(r.queries)
+    assert "discapacitat" in r.queries and "IRPF" in r.queries
+    assert r.searched == 1
+
+
+def test_theme_filter_sent_as_finalidad(monkeypatch):
+    seen = []
+    monkeypatch.setattr(bdns, "_get", lambda path, **p: seen.append(p) or {"content": []})
+    bdns.search("x", date(2026, 5, 12), finalidad=5)
+    bdns.search("x", date(2026, 5, 12))
+    assert seen[0]["finalidad"] == 5 and "finalidad" not in seen[1]
+
+
+# ---- speed: disk cache and limited parallelism ---------------------------------
+
+@pytest.fixture
+def clean_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(bdns, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(bdns, "MIN_REQUEST_INTERVAL", 0)
+    bdns._detail_cache.clear()
+    yield tmp_path / "cache"
+    bdns._detail_cache.clear()
+
+
+def test_detail_cached_on_disk_and_reused(clean_cache, monkeypatch):
+    n = []
+    monkeypatch.setattr(bdns, "_get", lambda path, **p: n.append(1) or {"codigoBDNS": p["numConv"]})
+    assert bdns.get_detail("777")["codigoBDNS"] == "777"
+    bdns._detail_cache.clear()  # simulate a new session: only the disk is left
+    assert bdns.get_detail("777")["codigoBDNS"] == "777"
+    assert len(n) == 1 and (clean_cache / "777.json").exists()
+
+
+def test_expired_or_corrupt_cache_is_refetched(clean_cache, monkeypatch):
+    import os
+    n = []
+    monkeypatch.setattr(bdns, "_get", lambda path, **p: n.append(1) or {"codigoBDNS": p["numConv"]})
+    clean_cache.mkdir(parents=True)
+    (clean_cache / "1.json").write_text("{not json")
+    assert bdns.get_detail("1")["codigoBDNS"] == "1"
+    old = __import__("time").time() - bdns.CACHE_TTL_SECONDS - 10
+    os.utime(clean_cache / "1.json", (old, old))
+    bdns._detail_cache.clear()
+    bdns.get_detail("1")
+    assert len(n) == 2
+
+
+def test_detail_requests_are_parallel_but_at_most_four(clean_cache, monkeypatch):
+    import threading
+    import time
+    lock, state = threading.Lock(), {"now": 0, "max": 0}
+
+    def slow_get(path, **p):
+        with lock:
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+        time.sleep(0.05)
+        with lock:
+            state["now"] -= 1
+        return make(codigoBDNS=str(p["numConv"]))
+    monkeypatch.setattr(bdns, "_get", slow_get)
+    monkeypatch.setattr(bdns, "search", lambda *a, **k: [{"numeroConvocatoria": i} for i in range(20)])
+    r = bdns.find_calls("x", since=date(2026, 5, 12), today=TODAY, expand=False)
+    assert len(r.open_calls) == 20
+    assert 2 <= state["max"] <= bdns.MAX_WORKERS

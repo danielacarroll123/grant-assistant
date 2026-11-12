@@ -14,9 +14,13 @@ Only keywords and filters are sent to the API, never private NGO data.
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
 import time
+import unicodedata
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -26,7 +30,11 @@ import requests
 BASE = "https://www.infosubvenciones.es/bdnstrans"
 HEADERS = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
 TIMEOUT = 30
-PAUSE_SECONDS = 0.2
+PAUSE_SECONDS = 0.2          # pause between search pages
+MIN_REQUEST_INTERVAL = 0.1   # global gap between detail requests, across all threads
+MAX_WORKERS = 4              # parallel detail requests, at most
+CACHE_DIR = Path(__file__).resolve().parent.parent / "data" / "cache" / "bdns_detail"  # git-ignored
+CACHE_TTL_SECONDS = 24 * 3600
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "bdns"
 NONPROFIT_BENEFICIARY_ID = 2
 NATIONAL_CODE = "ES"
@@ -69,7 +77,7 @@ def format_date(d: date) -> str:
 
 def search(keywords: str, since: date, beneficiary: int = NONPROFIT_BENEFICIARY_ID,
            region_id: int | None = None, pages: int = 2, page_size: int = 50,
-           offline: bool = False) -> list[dict]:
+           offline: bool = False, finalidad: int | None = None) -> list[dict]:
     """Return raw search results (no deadline or call type yet: those need get_detail).
 
     offline=True returns the saved sample search (always the keyword "discapacidad").
@@ -84,6 +92,8 @@ def search(keywords: str, since: date, beneficiary: int = NONPROFIT_BENEFICIARY_
             params["descripcion"] = keywords.strip()
         if region_id is not None:
             params["regiones"] = region_id  # numeric id from /api/regiones, not "ES51"
+        if finalidad is not None:
+            params["finalidad"] = finalidad  # theme id from /api/finalidades (tested: narrows the search)
         data = _get("/api/convocatorias/busqueda", **params)
         if not isinstance(data, dict) or "content" not in data:
             raise BDNSError("BDNS returned an unexpected search answer.")
@@ -94,16 +104,55 @@ def search(keywords: str, since: date, beneficiary: int = NONPROFIT_BENEFICIARY_
     return results
 
 
+_rate_lock = threading.Lock()
+_last_request = 0.0
+
+
+def _wait_turn() -> None:
+    """Global politeness gate: at most one detail request every MIN_REQUEST_INTERVAL, any thread."""
+    global _last_request
+    with _rate_lock:
+        wait = _last_request + MIN_REQUEST_INTERVAL - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last_request = time.monotonic()
+
+
+def _cache_read(num_conv: str) -> dict | None:
+    path = CACHE_DIR / f"{num_conv}.json"
+    try:
+        if time.time() - path.stat().st_mtime > CACHE_TTL_SECONDS:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None  # missing, expired or corrupt: fetch again
+
+
+def _cache_write(num_conv: str, detail: dict) -> None:
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE_DIR / f"{num_conv}.{os.getpid()}.{threading.get_ident()}.tmp"
+        tmp.write_text(json.dumps(detail, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, CACHE_DIR / f"{num_conv}.json")  # atomic
+    except OSError:
+        pass  # the cache is only a speed-up
+
+
 def get_detail(num_conv: str, offline: bool = False) -> dict:
-    """Detail of one call. Cached in memory; a short pause precedes each live request."""
+    """Detail of one call. Cached in memory and on disk (24 h; dates are re-checked in code anyway)."""
     key = ("offline:" if offline else "live:") + str(num_conv)
     if key in _detail_cache:
         return _detail_cache[key]
     if offline:
         detail = _read_sample(f"detail/{num_conv}.json")
     else:
-        time.sleep(PAUSE_SECONDS)
-        detail = _get("/api/convocatorias", numConv=num_conv)
+        detail = _cache_read(str(num_conv))
+        if detail is None:
+            _wait_turn()
+            detail = _get("/api/convocatorias", numConv=num_conv)
+            if isinstance(detail, dict):
+                _cache_write(str(num_conv), detail)
     if not isinstance(detail, dict):
         raise BDNSError(f"BDNS returned an unexpected detail for call {num_conv}.")
     _detail_cache[key] = detail
@@ -242,6 +291,7 @@ class SearchResult:
     verify_calls: list[dict] = field(default_factory=list)  # no usable end date: shown separately
     removed: Counter = field(default_factory=Counter)       # reason -> count
     searched: int = 0                                       # candidates returned by the search
+    queries: list[str] = field(default_factory=list)        # searches actually run (after expansion)
 
 
 def filter_details(details: list[dict], today: date,
@@ -271,6 +321,45 @@ def filter_details(details: list[dict], today: date,
     return out
 
 
+# Spanish <-> Catalan for common social-sector words. Small on purpose; extend when a test shows a gap.
+ES_CA = {
+    "discapacidad": "discapacitat", "infancia": "infància", "mujeres": "dones", "mujer": "dona",
+    "inclusión": "inclusió", "inclusión social": "inclusió social", "juventud": "joventut",
+    "jóvenes": "joves", "mayores": "gent gran", "personas mayores": "persones grans",
+    "pobreza": "pobresa", "migrantes": "migrants", "inmigración": "immigració",
+    "refugiados": "persones refugiades", "salud mental": "salut mental",
+    "violencia machista": "violència masclista", "igualdad": "igualtat", "voluntariado": "voluntariat",
+    "medio ambiente": "medi ambient", "cooperación": "cooperació", "educación": "educació",
+    "vivienda": "habitatge", "empleo": "ocupació", "drogodependencias": "drogodependències",
+    "familias": "famílies", "dependencia": "dependència", "cultura": "cultura", "deporte": "esport",
+    "solidaridad": "solidaritat", "diversidad": "diversitat", "exclusión social": "exclusió social",
+}
+GENERIC_QUERIES = ["entidades sin ánimo de lucro", "entitats sense ànim de lucre", "asociaciones",
+                   "tercer sector", "acción social", "IRPF"]
+
+
+def _norm(text: str) -> str:
+    """lower-case, accents removed: 'Infància' and 'infancia' compare equal."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+
+
+_TO_CA = {_norm(k): v for k, v in ES_CA.items()}
+_TO_ES = {_norm(v): k for k, v in ES_CA.items() if v != k}
+
+
+def expand_keywords(user_keywords: list[str], generic: bool = True) -> list[str]:
+    """User keywords + their Spanish/Catalan counterpart + the generic NGO searches, without duplicates."""
+    out: dict[str, str] = {}
+    for k in user_keywords:
+        for variant in (k, _TO_CA.get(_norm(k)), _TO_ES.get(_norm(k))):
+            if variant:
+                out.setdefault(variant.lower(), variant)
+    if generic and user_keywords:
+        for g in GENERIC_QUERIES:
+            out.setdefault(g.lower(), g)
+    return list(out.values())
+
+
 def parse_keywords(text: str | list[str] | None) -> list[str]:
     """'discapacidad, inclusión ,' -> ['discapacidad', 'inclusión'] (trimmed, no empties, no duplicates)."""
     parts = text if isinstance(text, list) else (text or "").split(",")
@@ -285,38 +374,52 @@ def parse_keywords(text: str | list[str] | None) -> list[str]:
 def find_calls(keywords: str | list[str] | None, since: date, today: date | None = None,
                regions: tuple[str, ...] | list[str] | None = DEFAULT_REGION_CODES,
                pages: int = 4, offline: bool = False,
-               region_ids: list[int] | None = None, progress=None) -> SearchResult:
+               region_ids: list[int] | None = None, progress=None,
+               finalidad: int | None = None, expand: bool = True) -> SearchResult:
     """Full pipeline: search, detail per candidate, filters.
 
-    keywords: comma-separated text or a list; one search per keyword, merged without duplicates.
+    keywords: comma-separated text or a list. With expand=True each keyword also searches its
+    Spanish/Catalan counterpart, and the generic NGO searches are added. One search per query,
+    merged without duplicates.
     No keyword: one search per id in region_ids (region-only browsing); without either, error.
-    pages: pages of 50 to read per search. A failing detail request is counted as
-    'detail unavailable' instead of stopping the whole search. progress(done, total) is optional.
+    finalidad: optional theme id (e.g. 5 = social services) applied to every search.
+    pages: pages of 50 per search. Details are fetched with at most MAX_WORKERS in parallel; a
+    failing detail request is counted as 'detail unavailable' instead of stopping the search.
+    progress(done, total) is optional.
     """
     today = today or date.today()
     kws = parse_keywords(keywords)
     if kws:
-        searches = [dict(keywords=k) for k in kws]
+        queries = expand_keywords(kws) if expand else kws
+        searches = [dict(keywords=k) for k in queries]
     elif region_ids:
+        queries = []
         searches = [dict(keywords="", region_id=r) for r in region_ids]
     else:
         raise BDNSError("Enter at least one keyword or choose a region.")
 
     candidates: dict[str, dict] = {}  # numeroConvocatoria -> search row (merge, no duplicates)
     for sp in searches:
-        for c in search(sp["keywords"], since, region_id=sp.get("region_id"), pages=pages, offline=offline):
+        for c in search(sp["keywords"], since, region_id=sp.get("region_id"), pages=pages,
+                        offline=offline, finalidad=finalidad):
             candidates.setdefault(str(c["numeroConvocatoria"]), c)
 
-    details, failed = [], 0
-    for n, num in enumerate(candidates, 1):
-        try:
-            details.append(get_detail(num, offline=offline))
-        except BDNSError:
-            failed += 1
-        if progress:
-            progress(n, len(candidates))
+    nums = list(candidates)
+    fetched: dict[str, dict] = {}
+    failed = 0
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = {pool.submit(get_detail, n, offline): n for n in nums}
+        for done, fut in enumerate(as_completed(futures), 1):
+            try:
+                fetched[futures[fut]] = fut.result()
+            except BDNSError:
+                failed += 1
+            if progress:
+                progress(done, len(nums))
+    details = [fetched[n] for n in nums if n in fetched]  # keep search order
     result = filter_details(details, today, regions)
     result.searched = len(candidates)
+    result.queries = queries
     if failed:
         result.removed["detail unavailable"] += failed
     return result

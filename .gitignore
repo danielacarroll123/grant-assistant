@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# BDNS detail cache (speed-up only)
+data/cache/

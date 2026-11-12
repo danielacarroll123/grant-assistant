@@ -25,6 +25,16 @@ def communities(offline: bool) -> list[dict]:
     return [r for r in bdns.load_regions(offline=offline) if len(r["code"]) == 4 and r["code"].startswith("ES")]
 
 
+@st.cache_data(show_spinner=False)
+def themes(offline: bool) -> dict[str, int]:
+    """Theme (finalidad) name -> id for the optional theme filter."""
+    try:
+        raw = bdns._read_sample("finalidades.json") if offline else bdns._get("/api/finalidades")
+        return {t["descripcion"].title(): t["id"] for t in raw}
+    except bdns.BDNSError:
+        return {}
+
+
 def money(v) -> str:
     try:
         return f"€{float(v):,.0f}"
@@ -66,6 +76,9 @@ with st.sidebar:
     default = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
     chosen = st.multiselect("Region (national calls are always included)", sorted(reg_names), default=default)
     pages = st.number_input("Pages to search per keyword (50 results each)", min_value=1, max_value=20, value=4)
+    theme_map = themes(offline)
+    theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
+                         help="Narrows every search to one BDNS theme, e.g. social services.")
     months = st.slider("Calls published in the last … months", 1, 12, 6)
 
 keywords = st.text_input("Keywords (comma-separated, one search per keyword)",
@@ -83,7 +96,8 @@ if st.button("Search", type="primary"):
     try:
         res = bdns.find_calls(keywords, since=date.today() - timedelta(days=30 * months),
                               regions=region_codes, pages=int(pages), offline=offline,
-                              region_ids=region_ids, progress=progress)
+                              region_ids=region_ids, progress=progress,
+                              finalidad=theme_map.get(theme))
         st.session_state["result"] = (res, bdns.parse_keywords(keywords), chosen)
     except bdns.BDNSError as e:
         st.session_state.pop("result", None)
@@ -97,6 +111,10 @@ if "result" in st.session_state:
     st.subheader(f"{len(res.open_calls)} open calls · {what}")
     st.caption(f"Region: {', '.join(chosen_regions) or 'national only'} + national. "
                f"{res.searched} calls found by the search, {sum(res.removed.values())} removed by the filters.")
+
+    if res.queries:
+        with st.expander(f"{len(res.queries)} searches were run (Spanish + Catalan + generic NGO terms)"):
+            st.write(", ".join(res.queries))
 
     if res.searched == 0:
         st.info("The search found nothing. Try other keywords, more months or more pages.")
