@@ -165,3 +165,77 @@ def test_http_error_becomes_clear_bdns_error(monkeypatch):
     monkeypatch.setattr(bdns.requests, "get", boom)
     with pytest.raises(bdns.BDNSError):
         bdns.search("discapacidad", date(2026, 5, 12))
+
+
+# ---- multi-keyword, region-only, pages, verify-link ----------------------------
+
+def test_parse_keywords():
+    assert bdns.parse_keywords("discapacidad, inclusión ,, Discapacidad") == ["discapacidad", "inclusión"]
+    assert bdns.parse_keywords("") == [] and bdns.parse_keywords(None) == []
+
+
+def fake_search(monkeypatch, rows_by_key, pages_seen=None):
+    """Replace bdns.search; rows_by_key maps (keyword, region_id) -> rows. Details come from make()."""
+    calls = []
+
+    def _search(keywords, since, beneficiary=2, region_id=None, pages=2, page_size=50, offline=False):
+        calls.append((keywords, region_id, pages))
+        return rows_by_key[(keywords, region_id)]
+    monkeypatch.setattr(bdns, "search", _search)
+    monkeypatch.setattr(bdns, "get_detail", lambda n, offline=False: make(codigoBDNS=str(n)))
+    return calls
+
+
+def test_several_keywords_one_search_each_merged_without_duplicates(monkeypatch):
+    rows = {("a", None): [{"numeroConvocatoria": 1}, {"numeroConvocatoria": 2}],
+            ("b", None): [{"numeroConvocatoria": 2}, {"numeroConvocatoria": 3}]}
+    calls = fake_search(monkeypatch, rows)
+    r = bdns.find_calls("a, b", since=date(2026, 5, 12), today=TODAY, pages=3)
+    assert [c[0] for c in calls] == ["a", "b"] and all(c[2] == 3 for c in calls)
+    assert r.searched == 3
+    assert sorted(c["bdns_code"] for c in r.open_calls) == ["1", "2", "3"]
+
+
+def test_region_only_search_uses_region_ids(monkeypatch):
+    rows = {("", 1): [{"numeroConvocatoria": 1}], ("", 49): [{"numeroConvocatoria": 2}]}
+    calls = fake_search(monkeypatch, rows)
+    r = bdns.find_calls("", since=date(2026, 5, 12), today=TODAY, region_ids=[1, 49])
+    assert [(c[0], c[1]) for c in calls] == [("", 1), ("", 49)]
+    assert r.searched == 2
+
+
+def test_no_keyword_and_no_region_is_a_clear_error():
+    with pytest.raises(bdns.BDNSError):
+        bdns.find_calls("  ,  ", since=date(2026, 5, 12), today=TODAY)
+
+
+def test_search_omits_description_when_no_keyword(monkeypatch):
+    seen = []
+
+    def fake_get(path, **params):
+        seen.append(params)
+        return {"content": []}
+    monkeypatch.setattr(bdns, "_get", fake_get)
+    bdns.search("", date(2026, 5, 12), region_id=49)
+    assert "descripcion" not in seen[0] and seen[0]["regiones"] == 49
+    bdns.search("infancia", date(2026, 5, 12))
+    assert seen[1]["descripcion"] == "infancia"
+
+
+def test_search_reads_requested_number_of_pages(monkeypatch):
+    pages = []
+
+    def fake_get(path, **params):
+        pages.append(params["page"])
+        return {"content": [{"numeroConvocatoria": params["page"] * 100 + i} for i in range(50)]}
+    monkeypatch.setattr(bdns, "_get", fake_get)
+    monkeypatch.setattr(bdns, "PAUSE_SECONDS", 0)
+    assert len(bdns.search("x", date(2026, 5, 12), pages=4)) == 200
+    assert pages == [0, 1, 2, 3]
+
+
+def test_bdns_fallback_link_is_marked_verify():
+    own = bdns.to_call(make(), TODAY)
+    fallback = bdns.to_call(make(sedeElectronica=None, urlBasesReguladoras=None), TODAY)
+    assert own["verify_link"] is False
+    assert fallback["verify_link"] is True and fallback["link_source"] == "bdns"

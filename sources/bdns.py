@@ -78,8 +78,10 @@ def search(keywords: str, since: date, beneficiary: int = NONPROFIT_BENEFICIARY_
         return _read_sample("search_discapacidad.json")["content"]
     results: list[dict] = []
     for page in range(pages):
-        params = {"page": page, "pageSize": page_size, "descripcion": keywords,
+        params = {"page": page, "pageSize": page_size,
                   "fechaDesde": format_date(since), "tiposBeneficiario": beneficiary}
+        if keywords.strip():  # no keyword = browse by region only
+            params["descripcion"] = keywords.strip()
         if region_id is not None:
             params["regiones"] = region_id  # numeric id from /api/regiones, not "ES51"
         data = _get("/api/convocatorias/busqueda", **params)
@@ -227,6 +229,8 @@ def to_call(detail: dict, today: date) -> dict:
         "deadline_status": deadline_status(detail, today),
         "link": link,
         "link_source": link_source,
+        # the BDNS page is official but is not the call's own site: the user must check it
+        "verify_link": link_source == "bdns",
         "type": detail.get("tipoConvocatoria"),
         "theme": detail.get("descripcionFinalidad"),
     }
@@ -267,19 +271,50 @@ def filter_details(details: list[dict], today: date,
     return out
 
 
-def find_calls(keywords: str, since: date, today: date | None = None,
+def parse_keywords(text: str | list[str] | None) -> list[str]:
+    """'discapacidad, inclusión ,' -> ['discapacidad', 'inclusión'] (trimmed, no empties, no duplicates)."""
+    parts = text if isinstance(text, list) else (text or "").split(",")
+    seen: dict[str, str] = {}
+    for p in parts:
+        p = p.strip()
+        if p:
+            seen.setdefault(p.lower(), p)
+    return list(seen.values())
+
+
+def find_calls(keywords: str | list[str] | None, since: date, today: date | None = None,
                regions: tuple[str, ...] | list[str] | None = DEFAULT_REGION_CODES,
-               pages: int = 2, offline: bool = False) -> SearchResult:
-    """Full pipeline: search, detail per candidate, filters. A failing detail request is
-    counted as 'detail unavailable' instead of stopping the whole search."""
+               pages: int = 4, offline: bool = False,
+               region_ids: list[int] | None = None, progress=None) -> SearchResult:
+    """Full pipeline: search, detail per candidate, filters.
+
+    keywords: comma-separated text or a list; one search per keyword, merged without duplicates.
+    No keyword: one search per id in region_ids (region-only browsing); without either, error.
+    pages: pages of 50 to read per search. A failing detail request is counted as
+    'detail unavailable' instead of stopping the whole search. progress(done, total) is optional.
+    """
     today = today or date.today()
-    candidates = search(keywords, since, pages=pages, offline=offline)
+    kws = parse_keywords(keywords)
+    if kws:
+        searches = [dict(keywords=k) for k in kws]
+    elif region_ids:
+        searches = [dict(keywords="", region_id=r) for r in region_ids]
+    else:
+        raise BDNSError("Enter at least one keyword or choose a region.")
+
+    candidates: dict[str, dict] = {}  # numeroConvocatoria -> search row (merge, no duplicates)
+    for sp in searches:
+        for c in search(sp["keywords"], since, region_id=sp.get("region_id"), pages=pages, offline=offline):
+            candidates.setdefault(str(c["numeroConvocatoria"]), c)
+
     details, failed = [], 0
-    for c in candidates:
+    for n, num in enumerate(candidates, 1):
         try:
-            details.append(get_detail(c["numeroConvocatoria"], offline=offline))
+            details.append(get_detail(num, offline=offline))
         except BDNSError:
             failed += 1
+        if progress:
+            progress(n, len(candidates))
     result = filter_details(details, today, regions)
     result.searched = len(candidates)
     if failed:
