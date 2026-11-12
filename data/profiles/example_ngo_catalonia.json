@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": "Associació Camins Oberts (fictional example)",
+  "mission": "Camins Oberts is a made-up small association in Catalonia that supports children and young people with disabilities and their families, through inclusive after-school activities, peer mentoring and family counselling.",
+  "region": "CATALUÑA",
+  "legal_form": "association",
+  "staff": 3,
+  "volunteers": 25,
+  "annual_budget": 90000,
+  "beneficiaries": "Children and young people (6-25) with intellectual or physical disabilities, and their families, in the Vallès Oriental area.",
+  "focus_areas": [
+    "discapacidad",
+    "inclusión social",
+    "infancia",
+    "juventud"
+  ],
+  "project_idea": "A two-year programme of inclusive leisure and peer mentoring for 60 young people with disabilities, run together with local schools and sports clubs.",
+  "funding": [
+    {
+      "name": "Town council subsidy for local associations (fictional)",
+      "amount": 50000,
+      "start": null,
+      "end": "2027-08-31"
+    },
+    {
+      "name": "Provincial social programme (fictional)",
+      "amount": 40000,
+      "start": "2026-09-01",
+      "end": "2027-08-31"
+    },
+    {
+      "name": "Members' fees and donations (fictional)",
+      "amount": 5000,
+      "start": "2026-01-01",
+      "end": "2026-12-31"
+    }
+  ],
+  "lead_months": 6
+}

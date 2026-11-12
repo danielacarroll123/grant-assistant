@@ -221,3 +221,7 @@ __marimo__/
 
 # BDNS detail cache (speed-up only)
 data/cache/
+
+# NGO profiles hold private data: only the made-up example is committed
+data/profiles/*
+!data/profiles/example_ngo_catalonia.json
