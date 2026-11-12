@@ -1,0 +1,72 @@
+{
+ "id": 1130196,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "GALICIA",
+  "nivel3": "CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "928635",
+ "fechaRecepcion": "2026-09-10",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - canónica",
+ "presupuestoTotal": 265480,
+ "mrr": false,
+ "descripcion": "FADEMGA.CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA FEDERACIÓN GALLEGA DE ASOCIACIONES EN FAVOR DE LAs PERSONAS CON DISCAPACIDAD INTELECTUAL O DEL DESARROLLO (FADEMGA PLENA INCLUSIÓN GALICIA) PARA LA FINANCIACIÓN DE LO",
+ "descripcionLeng": "CONVENIO NOMINATIVO CON FADEMGA",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades de servicios sociales sin alojamiento",
+   "codigo": "88"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES11 - GALICIA"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "FADEMGA.CONVENIO DE COLABORACIÓN ENTRE LA CONSELLERÍA DE POLÍTICA SOCIAL E IGUALDAD Y LA FEDERACIÓN GALLEGA DE ASOCIACIONES EN FAVOR DE LAs PERSONAS CON DISCAPACIDAD INTELECTUAL O DEL DESARROLLO (FADEMGA PLENA INCLUSIÓN GALICIA) PARA LA FINANCIACIÓN DE LO",
+ "urlBasesReguladoras": "WWW.XUNTA.ES",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-03-20",
+ "fechaFinSolicitud": "2026-09-04",
+ "textInicio": "20/03/2026",
+ "textFin": "04/09/2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1519613,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "Convenio FADEMGA 2026 galego_20260910_093350.pdf",
+   "long": 273868,
+   "datMod": "2026-09-10",
+   "datPublicacion": null
+  },
+  {
+   "id": 1519612,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "1 Convenio FADEMGA 2026 CASTELAN_20260910_093044.pdf",
+   "long": 267064,
+   "datMod": "2026-09-10",
+   "datPublicacion": null
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

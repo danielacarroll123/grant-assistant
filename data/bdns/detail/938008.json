@@ -1,0 +1,64 @@
+{
+ "id": 1139569,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "PRINCIPADO DE ASTURIAS",
+  "nivel3": "CONSEJERÍA DE HACIENDA, JUSTICIA Y ASUNTOS EUROPEOS"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "938008",
+ "fechaRecepcion": "2026-10-26",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 40000,
+ "mrr": false,
+ "descripcion": "Sub. Nominativa. Fundación Vinjoy. Convenio para el desarrollo del servicio de facilitador judicial de apoyo a personas con discapacidad",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "OTROS SERVICIOS",
+   "codigo": "T"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES120 - Asturias"
+  }
+ ],
+ "descripcionFinalidad": "Justicia",
+ "descripcionBasesReguladoras": "Sub. Nominativa.Fundación Vinjoy. Convenio para el desarrollo del servicio de facilitador judicial de apoyo a personas con discapacidad",
+ "urlBasesReguladoras": "https://miprincipado.asturias.es/bopa-sumario?p_p_id=pa_sede_bopa_web_portlet_SedeBopaSummaryWeb&p_p_lifecycle=0&p_r_p_summaryDate=31/12/2025&p_r_p_summaryIsSearch=false",
+ "sePublicaDiarioOficial": false,
+ "abierto": true,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1544587,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "LEY PRESUPUESTOS 2026 ASTURIAS.pdf",
+   "long": 12576087,
+   "datMod": "2026-10-26",
+   "datPublicacion": "2026-10-26"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

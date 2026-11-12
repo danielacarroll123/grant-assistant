@@ -1,0 +1,72 @@
+{
+ "id": 1129494,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "IRUN",
+  "nivel3": "AYUNTAMIENTO DE IRUN"
+ },
+ "sedeElectronica": "https://www.irun.org/es/sede",
+ "codigoBDNS": "927933",
+ "fechaRecepcion": "2026-09-04",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 12000,
+ "mrr": false,
+ "descripcion": "APROBAR la concesión de una subvención nominativa a favor de la Federación Guipuzcoana de Deporte Adaptado, por importe de 12.000,00 euros, para la extensión del programa de deporte escolar de Irun a niños y niñas con discapacidades, curso 2026-2027",
+ "descripcionLeng": "ONESTEA Gipuzkoako Kirol Egokituaren Federazioari,  2026-2027 ikasturtean, eskola kirola programa desgaitasunen bat duten Irungo umeengana hedatzeko, 12.000,00 €ko diru-laguntza izenduna ematea",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades deportivas, recreativas y de entretenimiento",
+   "codigo": "93"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES212 - Gipuzkoa"
+  }
+ ],
+ "descripcionFinalidad": "Otras actuaciones de carácter económico",
+ "descripcionBasesReguladoras": "ORDENANZA GENERAL REGULADORA DE LAS BASES PARA LA CONCESIÓN DE LAS SUBVENCIONES MEDIANTE CONVOCATORIA DEL AYUNTAMIENTO DE IRUN",
+ "urlBasesReguladoras": "https://www.irun.org/es/sede/normativa/",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "desde el día de su notificación",
+ "textFin": "20 días hábiles desde el de su publicación en el BOG",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1517806,
+   "descripcion": "Solicitud",
+   "nombreFic": "Solicitud Subvencion Federación Guipuzcoana Deporte Adaptado 2026.pdf",
+   "long": 163831,
+   "datMod": "2026-09-04",
+   "datPublicacion": "2026-09-04"
+  },
+  {
+   "id": 1517803,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Resolución subvención nominativa Federación Guipuzcoana Deporte Adaptado 2026.pdf",
+   "long": 513771,
+   "datMod": "2026-09-04",
+   "datPublicacion": "2026-09-04"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

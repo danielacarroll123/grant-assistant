@@ -1,0 +1,128 @@
+{
+ "id": 1128734,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "JACA",
+  "nivel3": "AYUNTAMIENTO DE JACA"
+ },
+ "sedeElectronica": "https://jaca.sedipualba.es/",
+ "codigoBDNS": "927173",
+ "fechaRecepcion": "2026-09-01",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 13000,
+ "mrr": false,
+ "descripcion": "ANULADA Convocatoria de subvenciones para actividades culturales en el año 2026.",
+ "descripcionLeng": "ANULADA ",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Actividades de bibliotecas, archivos, museos y otras actividades culturales",
+   "codigo": "91"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES241 - Huesca"
+  }
+ ],
+ "descripcionFinalidad": "Cultura",
+ "descripcionBasesReguladoras": "Ordenanza General Reguladora de la Concesión de Subvenciones en el Ayuntamiento de Jaca",
+ "urlBasesReguladoras": "https://jaca.sedelectronica.es/preview-document/015f786f-51b2-4565-b78a-7aea3033c8ec/",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "Desde el día siguiente a la publicación del extracto de la convocatoria en el BOP Huesca.",
+ "textFin": "20 días hábiles",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1521934,
+   "descripcion": "Acuerdo desistimiento",
+   "nombreFic": "Certificado de acuerdo JGL 09-09-2026 - Expediente 1869343K - SEFYCU 7193743.pdf",
+   "long": 321441,
+   "datMod": "2026-09-15",
+   "datPublicacion": "2026-09-15"
+  },
+  {
+   "id": 1516678,
+   "descripcion": "Anexo I - Formulario solicitud",
+   "nombreFic": "2026_anexo_I_ formulario solicitud.pdf",
+   "long": 93020,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516679,
+   "descripcion": "Anexo I.1 - Memoria presupuesto financiación",
+   "nombreFic": "2026_anexo_I.1_ memoria_ presupuesto_financiación.pdf",
+   "long": 135249,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516680,
+   "descripcion": "Anexo I.2 - Declaración responsable otras subvenciones",
+   "nombreFic": "2026_anexo_I. 2_declaracion_responsable_otras_subvenciones.pdf",
+   "long": 97416,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516682,
+   "descripcion": "Anexo II.1 - Memoria justificativa",
+   "nombreFic": "2026_anexo_II.1_memoria justificativa.pdf",
+   "long": 64793,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516683,
+   "descripcion": "Anexo II.2 - Facturas justificativas",
+   "nombreFic": "2026_anexo_II.2_facturas justificativas.pdf",
+   "long": 119260,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516684,
+   "descripcion": "Anexo II.3 - Subvenciones recibidas",
+   "nombreFic": "2026_anexo_II.3_subvenciones recibidas.pdf",
+   "long": 68507,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516677,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "CONVOCATORIA DE SUBVENCIONES A ENTIDADES Y ASOCIACIONES SIN ANIMO DE LUCRO DEL MUNICIPIO DE JACA PARA LA REALIZACIÓN DE ACTIVIDADES CULTURALES P.pdf",
+   "long": 240139,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  },
+  {
+   "id": 1516681,
+   "descripcion": "Anexo II - Justificación subvención",
+   "nombreFic": "2026_anexo_II_justificacion-subvención.pdf",
+   "long": 93241,
+   "datMod": "2026-09-02",
+   "datPublicacion": "2026-09-02"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

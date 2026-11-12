@@ -1,0 +1,72 @@
+{
+ "id": 1141703,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "RAFELBUNYOL",
+  "nivel3": "AYUNTAMIENTO DE RAFELBUNYOL"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "940142",
+ "fechaRecepcion": "2026-11-05",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 8500,
+ "mrr": false,
+ "descripcion": "CONVOCATORIA DE AYUDAS PARA LA OBTENCIÓN DE LA TARJETA DE TRANSPORTE PARA PERSONAS JUBILADAS, PENSIONISTAS Y PERSONAS CON DISCAPACIDAD CON GRADO IGUAL O SUPERIOR AL 65%",
+ "descripcionLeng": "CONVOCATÒRIA D'AJUDES PER A L'OBTENCIÓ DE LA TARGETA DE TRANSPORT PER A PERSONES JUBILADES, PENSIONISTES I\nPERSONES AMB DISCAPACITAT AMB GRAU IGUAL O SUPERIOR AL 65%",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Transporte de pasajeros por ferrocarril",
+   "codigo": "49.1"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES523 - Valencia / València"
+  }
+ ],
+ "descripcionFinalidad": "Subvenciones al transporte",
+ "descripcionBasesReguladoras": "Bases Ayuda Bonometro Jubilados y Pensionistas",
+ "urlBasesReguladoras": "https://www.rafelbunyol.es/es/transparencia/normativa-vigor",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-11-23",
+ "fechaFinSolicitud": "2026-12-09",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1550520,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "convocatoria bonometro 2026-2027 valencia.docx",
+   "long": 80859,
+   "datMod": "2026-11-05",
+   "datPublicacion": "2026-11-05"
+  },
+  {
+   "id": 1550519,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "convocatoria bonometro 2026-2027 castellano.docx",
+   "long": 80826,
+   "datMod": "2026-11-05",
+   "datPublicacion": "2026-11-05"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

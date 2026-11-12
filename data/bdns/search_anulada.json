@@ -1,0 +1,41 @@
+{
+ "totalElements": 3,
+ "content": [
+  {
+   "id": 1128734,
+   "mrr": false,
+   "numeroConvocatoria": "927173",
+   "descripcion": "ANULADA Convocatoria de subvenciones para actividades culturales en el año 2026.",
+   "descripcionLeng": "ANULADA ",
+   "fechaRecepcion": "2026-09-01",
+   "nivel1": "LOCAL",
+   "nivel2": "JACA",
+   "nivel3": "AYUNTAMIENTO DE JACA",
+   "codigoInvente": null
+  },
+  {
+   "id": 1128540,
+   "mrr": false,
+   "numeroConvocatoria": "926979",
+   "descripcion": "ANULADA Acuerdo del 20 de agosto de 2026 de la Junta de Gobierno Local por el que se aprueban las bases reguladoras de las subvenciones de concurrencia competitiva para AMPAS de centros escolares del Ayuntamiento de Rianxo.",
+   "descripcionLeng": "ANULADA Acordo do 20 de agosto de 2026 da Xunta de Goberno Local polo que se aproban as bases reguladoras das subvencións de concorrencia competitiva para ANPAS de centros escolares do Concello de Rianxo.",
+   "fechaRecepcion": "2026-08-28",
+   "nivel1": "LOCAL",
+   "nivel2": "RIANXO",
+   "nivel3": "CONCELLO DE RIANXO",
+   "codigoInvente": null
+  },
+  {
+   "id": 1110079,
+   "mrr": false,
+   "numeroConvocatoria": "908518",
+   "descripcion": "ANULADA Convocatoria para la concesión de subvenciones en régimen de concurrencia competitiva para actividades deportivas, educativas, culturales y socioeconómicas para el año 2026",
+   "descripcionLeng": "ANULADA null",
+   "fechaRecepcion": "2026-05-27",
+   "nivel1": "LOCAL",
+   "nivel2": "TONA",
+   "nivel3": "AYUNTAMIENTO DE TONA",
+   "codigoInvente": null
+  }
+ ]
+}

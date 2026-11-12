@@ -1,0 +1,72 @@
+{
+ "id": 1127393,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "VIGO",
+  "nivel3": "AYUNTAMIENTO DE VIGO"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "925832",
+ "fechaRecepcion": "2026-08-20",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 8000,
+ "mrr": false,
+ "descripcion": "CONVENIO DE COLABORACIÓN ENTRE LA CONCEJALÍA DE POLÍTICA SOCIAL DEL AYUNTAMIENTO DE VIGO Y LA ASOCIACIÓN GALLEGA S. FRANCISCO (AGASFRA) PARA LA IMPLEMENTACIÓN DEL PROYECTO: «ENCUENTROS SOCIALES PARA PERSONAS CON DISCAPACIDAD INTELECTUAL DE AGASFRA Y SUS F",
+ "descripcionLeng": "CONVENIO DE COLABORACIÓN ENTRE A CONCELLERÍA DE POLÍTICA SOCIAL DO CONCELLO DE VIGO E A ASOCIACIÓN GALEGA S. FRANCISCO (AGASFRA) PARA A EXECUCIÓN DO PROXECTO: ?XORNADAS DE CONVIVENCIA ENTRE AS PERSOAS CON DISCAPACIDADE INTELECTUAL DE AGASFRA E AS SÚAS FAM",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+   "codigo": "88.9"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES114 - Pontevedra"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "CONVENIO DE COLABORACIÓN ENTRE LA CONCEJALÍA DE POLÍTICA SOCIAL DEL AYUNTAMIENTO DE VIGO Y LA ASOCIACIÓN GALLEGA S. FRANCISCO (AGASFRA) PARA LA IMPLEMENTACIÓN DEL PROYECTO: «ENCUENTROS SOCIALES PARA PERSONAS CON DISCAPACIDAD INTELECTUAL DE AGASFRA Y SUS F",
+ "urlBasesReguladoras": "https://transparencia.vigo.org/?id=30&tipo=DATOS-SUBVENCIONS&ita=0&lang=ga&ano=2026",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": null,
+ "fechaFinSolicitud": null,
+ "textInicio": "sin plazo de solicitud",
+ "textFin": "sin plazo de solicitud",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1511614,
+   "descripcion": "Texto en otra lengua de la convocatoria",
+   "nombreFic": "ACORDO XUNTA GOBERNO LOCA843412348060952017134863133.pdf",
+   "long": 162729,
+   "datMod": "2026-08-21",
+   "datPublicacion": "2026-08-21"
+  },
+  {
+   "id": 1511613,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "ACORDO XUNTA GOBERNO LOCA843412348060952017134863071.pdf",
+   "long": 162729,
+   "datMod": "2026-08-21",
+   "datPublicacion": "2026-08-21"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

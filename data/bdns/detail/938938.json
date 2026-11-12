@@ -1,0 +1,64 @@
+{
+ "id": 1140499,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "DIPUTACIÓN PROV. DE CUENCA",
+  "nivel3": "DIPUTACIÓN PROVINCIAL DE CUENCA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "938938",
+ "fechaRecepcion": "2026-10-30",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 3897.47,
+ "mrr": false,
+ "descripcion": "ASPAYM. SOLICITUD AYUDA EXTRAORDINARIA PARA PROGRAMA  DE NEUROREHABILITACIÓN INNOVADORA PARA LA AUTONOMÍA E INCLUSIÓN DE PERSONAS CON  DISCAPACIDAD FÍSICA Y DEPENDENCIA",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES423 - Cuenca"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "ORDENANZA GENERAL DE SUBVENCIONES",
+ "urlBasesReguladoras": "https://www.dipucuenca.es/documents/12423/560665/ORDENANZA+REGULADORA+DE+SUBVENCIONES.pdf",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-01-01",
+ "fechaFinSolicitud": "2026-12-31",
+ "textInicio": null,
+ "textFin": null,
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1547372,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "Decreto_Nº_9061_de_27_10_2026__DECRETO_DE_CONCESIÓN_SUBVENCIÓN_ASPAYM_CUENCA._PROGRAMA_NEUROREHABILITACIÓN_INNOVADORA__-_SEGRA_1082936.pdf",
+   "long": 465390,
+   "datMod": "2026-10-30",
+   "datPublicacion": "2026-10-30"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

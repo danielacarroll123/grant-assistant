@@ -1,0 +1,72 @@
+{
+ "id": 1137120,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "BARCELONA",
+  "nivel3": "AYUNTAMIENTO DE BARCELONA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "935559",
+ "fechaRecepcion": "2026-10-15",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 1000000,
+ "mrr": false,
+ "descripcion": "Convocatoria para la concesión de subvenciones para llevar a cabo proyectos de inclusión laboral de personas con discapacidad y/o trastorno de salud mental en el mercado ordinario",
+ "descripcionLeng": "Convocatòria per a la concessió de subvencions per adur a terme projectes d'inclusió laboral de persones amb discapacitat i/o trastorn de salut mental en el mercat ordinari",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "EDUCACIÓN",
+   "codigo": "Q"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES51 - CATALUÑA"
+  }
+ ],
+ "descripcionFinalidad": "Fomento del Empleo",
+ "descripcionBasesReguladoras": "Bases reguladoras concesión de subvenciones para realizar proyectos inclusión laboral de personas con discapacidad y/o trastorno de salud mental en el mercado ordinario",
+ "urlBasesReguladoras": "https://ajuntament.barcelona.cat/sites/default/files/2026-04/3886342.pdf",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-05-05",
+ "fechaFinSolicitud": "2026-05-26",
+ "textInicio": "Cinco de mayo de dos mil veintiseis ",
+ "textFin": "Veintiseis de mayo de dos mil veintiseis",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1537616,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "P2026008_AnunciConvo_BOPB_Cat.pdf",
+   "long": 284234,
+   "datMod": "2026-10-15",
+   "datPublicacion": "2026-10-15"
+  },
+  {
+   "id": 1537614,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "P2026008_Convocatoria-ILMO-es-ES_2.pdf",
+   "long": 244724,
+   "datMod": "2026-10-15",
+   "datPublicacion": "2026-10-15"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

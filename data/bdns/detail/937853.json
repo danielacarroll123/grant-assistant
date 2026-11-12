@@ -1,0 +1,72 @@
+{
+ "id": 1139414,
+ "organo": {
+  "nivel1": "AUTONOMICA",
+  "nivel2": "ARAGÓN",
+  "nivel3": "DIRECCIÓN GENERAL DE JUSTICIA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "937853",
+ "fechaRecepcion": "2026-10-26",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concesión directa - instrumental",
+ "presupuestoTotal": 30000,
+ "mrr": false,
+ "descripcion": "CONVENIO GOBIERNO DE ARAGÓN Y ATADES PARA LA REALIZACIÓN DE ACTUACIONES DE AJUSTE Y ADAPTACIÓN DEL PROCEDIMIENTO JUDICIAL A LAS NECESIDADES DE LAS PERSONAS CON DISCAPACIDAD INTELECTUAL Y DE ASISTENCIA PSICOLÓGICA ESPECIALIZADA A VÍCTIMAS DE DELITOS",
+ "descripcionLeng": null,
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES ADMINISTRATIVAS Y SERVICIOS AUXILIARES",
+   "codigo": "O"
+  },
+  {
+   "descripcion": "ACTIVIDADES PROFESIONALES, CIENTÍFICAS Y TÉCNICAS",
+   "codigo": "N"
+  },
+  {
+   "descripcion": "INDUSTRIA MANUFACTURERA",
+   "codigo": "C"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES24 - ARAGON"
+  }
+ ],
+ "descripcionFinalidad": "Justicia",
+ "descripcionBasesReguladoras": "DECRETO LEGISLATIVO 2/2023, DE 3 DE MAYO, DEL GOBIERNO DE ARAGÓN, TEXTO REFUNDIDO DE LA LEY DE SUBVENCIONES DE ARAGÓN",
+ "urlBasesReguladoras": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023- 12919",
+ "sePublicaDiarioOficial": false,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-07-01",
+ "fechaFinSolicitud": null,
+ "textInicio": "01/07/2026",
+ "textFin": "9/12/2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1544185,
+   "descripcion": "Documento de la convocatoria en español",
+   "nombreFic": "Convenio Atades 2026 v2 .pdf",
+   "long": 670712,
+   "datMod": "2026-10-26",
+   "datPublicacion": "2026-10-26"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}

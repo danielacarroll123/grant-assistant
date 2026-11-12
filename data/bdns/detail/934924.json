@@ -1,0 +1,72 @@
+{
+ "id": 1136485,
+ "organo": {
+  "nivel1": "LOCAL",
+  "nivel2": "BARCELONA",
+  "nivel3": "AYUNTAMIENTO DE BARCELONA"
+ },
+ "sedeElectronica": null,
+ "codigoBDNS": "934924",
+ "fechaRecepcion": "2026-10-13",
+ "instrumentos": [
+  {
+   "descripcion": "SUBVENCIÓN Y ENTREGA DINERARIA SIN CONTRAPRESTACIÓN "
+  }
+ ],
+ "tipoConvocatoria": "Concurrencia competitiva - canónica",
+ "presupuestoTotal": 1900000,
+ "mrr": false,
+ "descripcion": "Convocatoria para la concesión de subvenciones a las entidades habilitadas dentro de la “Campaña de Vacaciones de Verano” del Ayuntamiento de Barcelona del año 2026, para promover la inclusión de niños con discapacidad y con necesidad de apoyo intensivo",
+ "descripcionLeng": "Convocatòria per a la concessió de subvencions a les entitats habilitades dins la “Campanya de Vacances d’Estiu” de l’Ajuntament de Barcelona de l’any 2026, per a promoure la inclusió dels infants amb discapacitat i amb necessitat de suport intensiu",
+ "tiposBeneficiarios": [
+  {
+   "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+  }
+ ],
+ "sectores": [
+  {
+   "descripcion": "ACTIVIDADES SANITARIAS Y DE SERVICIOS SOCIALES",
+   "codigo": "R"
+  }
+ ],
+ "regiones": [
+  {
+   "descripcion": "ES51 - CATALUÑA"
+  }
+ ],
+ "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+ "descripcionBasesReguladoras": "Bases reguladoras para la concesión, en régimen de concurrencia no competitiva de las subvenciones para promover la inclusión de la infancia con discapacidades y con necesidad de apoyos intensivos",
+ "urlBasesReguladoras": "http://bop.diba.cat/anunci/3886342/bases-generals-reguladores-de-les-subvencions-per-a-projectes-d-inclusio-laboral-de-persones-amb-discapacitat-i-o-tractament-de-salut-mental-en-el-mercat-ordinari-ajuntament-de-barcelona-institut-municipal-de-persones-am",
+ "sePublicaDiarioOficial": true,
+ "abierto": false,
+ "fechaInicioSolicitud": "2026-07-13",
+ "fechaFinSolicitud": "2026-09-10",
+ "textInicio": "Se inicia el 13 de julio de 2026",
+ "textFin": "Finaliza el 10 de septiembre de 2026",
+ "ayudaEstado": null,
+ "urlAyudaEstado": null,
+ "fondos": [],
+ "reglamento": null,
+ "objetivos": [],
+ "sectoresProductos": [],
+ "documentos": [
+  {
+   "id": 1535852,
+   "descripcion": "Texto en castellano de la convocatoria",
+   "nombreFic": "P2026068_AnunciConvocatoria_2026castella.pdf",
+   "long": 279496,
+   "datMod": "2026-10-13",
+   "datPublicacion": "2026-10-13"
+  },
+  {
+   "id": 1535859,
+   "descripcion": "Documento de la convocatoria en lengua cooficial",
+   "nombreFic": "P2026068_AnunciConvocatoria_2026catala.pdf",
+   "long": 244509,
+   "datMod": "2026-10-13",
+   "datPublicacion": "2026-10-13"
+  }
+ ],
+ "anuncios": [],
+ "advertencia": "La reutilización de los datos del Sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas está sujeta a una serie de restricciones y consideraciones legales. Consulte el aviso legal en https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal.Además, el usuario debe ser consciente que la información presentada es de naturaleza dinámica, y que los datos pueden ser sometidos a correcciones, inserciones, modificaciones y eliminaciones en momentos posteriores a su extracción. Accesos al API del sistema Nacional de Publicidad de Subvenciones y Ayudas Públicas. La Administración Presupuestaria, para salvaguardar la protección del acceso libre e irrestricto de los ciudadanos a este Portal y a su información podrá adoptar medidas restrictivas de acceso al API ante situaciones de manifiesto abuso del servicio, riesgos de seguridad, o uso fraudulento de la información descargada, de acuerdo con las buenas prácticas de gestión de datos abiertos (https://datos.gob.es/es/blog/limitaciones-la-consulta-de-una-api) establecidas por el Ministerio para la Transformación Digital y de la Función Pública."
+}
