@@ -144,8 +144,6 @@ def build_questions(ai_questions: list[str], names: list[str], item: dict, rules
     dl = gr.call_deadline(c)
     q.append(f"Confirm the deadline ({dl.strftime('%d %b %Y') if dl else 'not found'}) and the rules on the official site: "
              "this app does not submit anything.")
-    if c.get("verify_link"):
-        q.append("The link is only the BDNS page, not the call's own website: find the original call.")
     if rules.documents:
         q.append("The call lists these documents; check which ones you must submit: "
                  + "; ".join(gr.untrusted(d, 120) for d in rules.documents[:8]) + ".")

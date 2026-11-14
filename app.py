@@ -18,13 +18,6 @@ from sources import bdns, eu_portal
 
 st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
 
-LINK_LABELS = {
-    "sede": "Official site of the call",
-    "bases": "Official rules (bases reguladoras)",
-    "bdns": "BDNS page",
-}
-
-
 @st.cache_data(show_spinner=False)
 def communities(offline: bool) -> list[dict]:
     """Autonomous communities only (code like ES51); provinces and Spain itself are left out."""
@@ -60,11 +53,7 @@ def show_call(c: dict, deadline_note: str) -> None:
             st.text("Application period (text from the call, not a date):\n"
                     f"  opens:  {c.get('text_start') or 'not stated'}\n"
                     f"  closes: {c.get('text_end') or 'not stated'}")
-        label = LINK_LABELS.get(c["link_source"], "Link")
-        st.markdown(f"[{label}]({c['link']})")
-        if c["verify_link"]:
-            st.warning("**Verify:** this is only the BDNS page; the call's own website was not listed. "
-                       "Check the original call before relying on it.")
+        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c)))
         # Texts below come from the call and are untrusted: shown, never acted on.
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
 
@@ -113,9 +102,7 @@ def show_ranked(row: dict) -> None:
             st.markdown("**Not clear from the short call data (the full rules are read only for the grant you choose):**\n"
                         + "\n".join(f"- {q}" for q in checks))
         if it["source"] == "BDNS":
-            st.markdown(f"[{LINK_LABELS.get(c['link_source'], 'Link')}]({c['link']})")
-            if c.get("verify_link"):
-                st.warning("**Verify:** this is only the BDNS page; check the original call.")
+            st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c)))
             st.caption(f"BDNS {c['bdns_code']} · region {', '.join(r.split(' - ')[-1].strip() for r in c['regions'])}")
         else:
             st.markdown(f"[Official call page (EU Funding & Tenders Portal)]({c['link']})")
@@ -531,8 +518,7 @@ with tab_draft:
         key = it["key"]
         st.subheader(c.get("title") or "(no title)")
         dl = guardrails.call_deadline(c)
-        st.markdown(f"[Official call page]({c['link']}) · deadline (checked in code): "
-                    f"**{dl.strftime('%d %b %Y') if dl else 'not found'}**")
+        st.markdown(f"Deadline (checked in code): **{dl.strftime('%d %b %Y') if dl else 'not found'}**")
         st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
                    "sent to Claude (Anthropic). Your organisation name is not sent. "
                    f"AI model: `{drafting.MODEL}` (development setting). Section: no budget (out of scope).")
@@ -541,6 +527,7 @@ with tab_draft:
                             index=codes.index(drafting.default_language(it["source"])),
                             format_func=lambda k: drafting.LANGUAGE_LABELS[k],
                             help="Spanish by default for Spanish calls, English for EU calls.")
+        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, doc_lang=lang)))
         wkey = lambda sec: f"draft_{key}_{lang}_{sec}"   # noqa: E731
         stored = st.session_state.get("draft")
         has_draft = bool(stored and stored["key"] == key and stored["lang"] == lang)

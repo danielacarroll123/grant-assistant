@@ -18,6 +18,7 @@ from pathlib import Path
 import requests
 
 from sources import bdns, eu_portal
+from sources.bdns import pick_document  # noqa: F401  (kept importable from here)
 
 MAX_CHARS = 40_000            # about 13K tokens: well inside the 50K-token input guard
 MAX_PDF_BYTES = 15 * 1024 * 1024
@@ -38,30 +39,6 @@ class RulesText:
 
 def _html_to_text(raw: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw or ""))).strip()
-
-
-def pick_document(documents: list[dict], language: str = "es") -> dict | None:
-    """The main call document: a PDF described as convocatoria / bases, in the chosen language if possible."""
-    best, best_score = None, -99
-    for d in documents or []:
-        name = str(d.get("nombreFic") or "")
-        if not name.lower().endswith(".pdf") or not d.get("id"):
-            continue
-        desc = f"{d.get('descripcion') or ''} {name}".lower()
-        score = 0
-        if re.search(r"convocatoria|bases|resoluci", desc):
-            score += 2
-        if re.search(r"anexo|modelo|solicitud|formulario|declaraci|justificaci", desc):
-            score -= 3
-        if language == "ca" and re.search(r"catal|valenci|cooficial", desc):
-            score += 1
-        elif language != "ca" and re.search(r"espa|castellano", desc):
-            score += 1
-        elif language != "ca" and "cooficial" in desc:
-            score -= 1
-        if score > best_score:
-            best, best_score = d, score
-    return best
 
 
 def _cache_read(key: str) -> dict | None:

@@ -234,13 +234,68 @@ def bdns_page(detail: dict) -> str | None:
 
 
 def best_link(detail: dict) -> tuple[str | None, str]:
-    """Official link and where it came from: 'sede', 'bases' or 'bdns' (the official BDNS page)."""
-    for field_name, label in (("sedeElectronica", "sede"), ("urlBasesReguladoras", "bases")):
-        url = clean_url(detail.get(field_name))
-        if url:
-            return url, label
+    """The main link of a call is ALWAYS its own page on BDNS (by BDNS number), never a field of the call text.
+    Why: `urlBasesReguladoras` is often a general ordinance of the body (e.g. 'Ordenanza General de
+    Subvenciones'), not this call, and `sedeElectronica` is where applications are filed, not the call.
+    Both are offered as clearly labelled extra links (see links_for)."""
     url = bdns_page(detail)
     return (url, "bdns") if url else (None, "none")
+
+
+def document_url(doc_id) -> str:
+    return f"{BASE}/api/convocatorias/documentos?idDocumento={doc_id}"
+
+
+def pick_document(documents: list[dict], language: str = "es", strict: bool = False) -> dict | None:
+    """The call's main PDF (convocatoria / bases), in the chosen language if possible. Annexes and forms score low.
+    strict=True returns a document only if its name says it is the call's own text (used for links)."""
+    best, best_score = None, -99
+    for d in documents or []:
+        name = str(d.get("nombreFic") or "")
+        if not name.lower().endswith(".pdf") or not d.get("id"):
+            continue
+        desc = f"{d.get('descripcion') or ''} {name}".lower()
+        score = 0
+        if re.search(r"convocatoria|convocat\u00f2ria|bases|resoluci", desc):
+            score += 2
+        if re.search(r"anexo|annex|modelo|model |solicitud|sol\u00b7licitud|formulario|declaraci|justificaci", desc):
+            score -= 3
+        if language == "ca" and re.search(r"catal|valenci|cooficial", desc):
+            score += 1
+        elif language != "ca" and re.search(r"espa|castellano|castell", desc):
+            score += 1
+        elif language != "ca" and "cooficial" in desc:
+            score -= 1
+        if score > best_score:
+            best, best_score = d, score
+    if strict and best_score < 2:
+        return None
+    return best
+
+
+LINK_LABELS = {
+    "en": {"page": "Official BDNS page of this call", "doc": "Call document (PDF, from BDNS)",
+           "sede": "Electronic office (where applications are filed): check it is for this call"},
+    "es": {"page": "Página oficial de la convocatoria en BDNS", "doc": "Documento de la convocatoria (PDF, BDNS)",
+           "sede": "Sede electrónica (presentación de solicitudes): compruebe que corresponde a esta convocatoria"},
+    "ca": {"page": "Pàgina oficial de la convocatòria a BDNS", "doc": "Document de la convocatòria (PDF, BDNS)",
+           "sede": "Seu electrònica (presentació de sol·licituds): comproveu que correspon a aquesta convocatòria"},
+}
+
+
+def links_for(call: dict, doc_lang: str = "es", label_lang: str = "en") -> list[tuple[str, str]]:
+    """[(label, url)]: the BDNS page of the call first; then the call's OWN PDF, only if it is one;
+    then the electronic office, if listed. The general regulations link is deliberately not offered."""
+    lab = LINK_LABELS.get(label_lang, LINK_LABELS["en"])
+    out = []
+    if call.get("link"):
+        out.append((lab["page"], call["link"]))
+    doc = pick_document(call.get("documents") or [], doc_lang, strict=True)
+    if doc:
+        out.append((f"{lab['doc']}: {doc.get('nombreFic')}", document_url(doc["id"])))
+    if call.get("sede_link"):
+        out.append((lab["sede"], call["sede_link"]))
+    return out
 
 
 def region_codes(detail: dict) -> list[str]:
@@ -265,11 +320,11 @@ def region_ok(detail: dict, allowed: tuple[str, ...] | list[str] | None) -> bool
 
 def to_call(detail: dict, today: date) -> dict:
     """Small, display-ready dict for one call (a view of the detail, nothing invented)."""
-    link, link_source = best_link(detail)
+    link, _ = best_link(detail)
     organo = detail.get("organo") or {}
     return {
         "bdns_code": detail.get("codigoBDNS"),
-        "title": (detail.get("descripcion") or "").strip(),
+        "title": " ".join((detail.get("descripcion") or "").split()),   # one line: titles may contain line breaks
         "body": organo.get("nivel3") or organo.get("nivel2") or organo.get("nivel1") or "",
         "regions": [(r.get("descripcion") or "").strip() for r in detail.get("regiones") or []],
         "budget": detail.get("presupuestoTotal"),
@@ -280,10 +335,10 @@ def to_call(detail: dict, today: date) -> dict:
         "text_start": (detail.get("textInicio") or "").strip() or None,
         "text_end": (detail.get("textFin") or "").strip() or None,
         "deadline_status": deadline_status(detail, today),
-        "link": link,
-        "link_source": link_source,
-        # the BDNS page is official but is not the call's own site: the user must check it
-        "verify_link": link_source == "bdns",
+        "link": link,                                           # always the call's own BDNS page
+        "sede_link": clean_url(detail.get("sedeElectronica")),   # electronic office: a labelled extra link
+        "documents": [{"id": d.get("id"), "descripcion": d.get("descripcion"), "nombreFic": d.get("nombreFic")}
+                      for d in detail.get("documentos") or [] if isinstance(d, dict)],
         "type": detail.get("tipoConvocatoria"),
         "theme": detail.get("descripcionFinalidad"),
     }

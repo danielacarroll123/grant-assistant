@@ -30,6 +30,17 @@ def call_deadline(call: dict) -> date | None:
     return parse_iso(call.get("end_date"))
 
 
+def call_links(call: dict, doc_lang: str = "es", label_lang: str = "en") -> list[tuple[str, str]]:
+    """[(label, url)] to show for a call: its own BDNS page (or EU portal page) first, extra links labelled."""
+    if "bdns_code" in call:
+        from sources import bdns
+        return bdns.links_for(call, doc_lang, label_lang)
+    labels = {"en": "Official call page (EU Funding & Tenders Portal)",
+              "es": "Página oficial de la convocatoria (portal de financiación de la UE)",
+              "ca": "Pàgina oficial de la convocatòria (portal de finançament de la UE)"}
+    return [(labels.get(label_lang, labels["en"]), call["link"])] if call.get("link") else []
+
+
 def has_official_link(call: dict) -> bool:
     link = call.get("link")
     return isinstance(link, str) and link.lower().startswith(("http://", "https://"))

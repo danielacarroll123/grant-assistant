@@ -108,10 +108,6 @@ def test_questions_combine_ai_rank_rules_and_fixed_items(tmp_path):
     assert len(res.questions) == len(set(res.questions))
 
 
-def test_bdns_page_only_link_adds_a_question(tmp_path):
-    res, _ = go(it=item(verify_link=True), tmp=tmp_path)
-    assert any("only the BDNS page" in q for q in res.questions)
-
 
 # ---- untrusted text / injection --------------------------------------------------------------
 
