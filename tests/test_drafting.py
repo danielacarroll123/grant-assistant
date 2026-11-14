@@ -132,17 +132,46 @@ def test_near_duplicate_questions_are_merged_and_the_longer_wording_wins():
 
 def test_each_group_is_capped_and_deadline_note_always_survives(tmp_path):
     rules_q = ["Is there a minimum age for beneficiaries?", "May costs of premises be justified?", "Are volunteers' expenses eligible?",
-               "Does the execution period allow two years?", "Is VAT recoverable?", "Which language must forms use?"]
-    org_q = ["Does the NGO hold a quality certificate?", "Who signs for the legal representative?", "Are annual accounts audited?",
-             "Is there a gender equality plan?", "Which bank account will receive payment?", "How many sites does the entity run?"]
+               "Does the execution period allow two years?", "Is VAT recoverable?", "Which language must forms use?",
+               "Are subcontracted activities allowed?", "May the grant fund transport?"]
+    org_q = ["Does the NGO hold a quality certificate for services?", "Who signs for the legal representative?",
+             "Are annual accounts audited?", "Is there a gender equality plan?", "Which bank account will receive payment?",
+             "How many sites does the entity run?", "Is there a volunteer handbook?", "Who coordinates the activities?"]
     many = {"sections": SECS, "questions": [{"group": "rules", "text": q} for q in rules_q]
             + [{"group": "organisation", "text": q} for q in org_q]}
     res, _ = go(client=FakeClient(make_response(json.dumps(many))), tmp=tmp_path,
                 rules=rt.RulesText(text="r" * 300, read_rules=True, notes=["n1", "n2"], documents=["Doc A"]))
     g = res.questions
-    assert len(g["From the call rules"]) == dr.MAX_RULES_Q and len(g["About your organisation"]) == dr.MAX_ORG_Q
+    assert dr.MAX_RULES_Q == dr.MAX_ORG_Q == 6
+    assert len(g["From the call rules"]) == 6
+    assert len(g["About your organisation"]) <= 6 + 2          # legal ones may exceed the cap, never fewer than the cap's worth
     assert any("Confirm the deadline" in q for q in g["Checks before submitting"])
     assert len(g["Checks before submitting"]) <= dr.MAX_CHECKS
+
+
+def test_legal_requirement_questions_are_never_cut():
+    others = [f"Question about topic {w}?" for w in ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel")]
+    legal = ["Is the NGO up to date with tax and Social Security obligations?",
+             "Does the NGO need criminal record certificates for staff working with minors?",
+             "Is the NGO registered in the public register of entities?"]
+    out = dr.cap_keep_legal(others + legal, 6)
+    assert all(q in out for q in legal)                           # all three kept even though they come last
+    assert out[:3] == others[:3] and len(out) == 6               # the rest fill the remaining room, in order
+    assert dr.cap_keep_legal(legal * 1, 2) == legal               # more legal questions than the cap: all kept
+    assert dr.cap_keep_legal(others, 6) == others[:6]
+
+
+def test_tax_and_social_security_question_survives_the_real_world_case():
+    ai = [("organisation", q) for q in ["What are the organisation's past results for the impact section?",
+          "Is the NGO registered in the public register with a registered office in the province of Barcelona?",
+          "Does the NGO need criminal record certificates for staff and volunteers working with minors?",
+          "Is the NGO's annual budget and cost breakdown available for the mandatory budget template?",
+          "Can the NGO obtain a supporting document from the municipalities (optional but scored)?",
+          "Which entity coordinates the volunteers on site?", "Who is the legal representative?",
+          "Does the NGO meet the requirement of being up to date with tax and Social Security obligations?"]]
+    g = dr.build_questions(ai, [], item(), RULES, None)
+    assert any("Social Security" in q for q in g["About your organisation"])
+    assert any("criminal record" in q for q in g["About your organisation"])
 
 
 def test_plain_string_questions_from_older_answers_still_work(tmp_path):
