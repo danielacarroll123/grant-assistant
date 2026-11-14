@@ -367,6 +367,18 @@ class RankingResult:
     stop_reason: str | None = None
 
 
+RULE_CHECKS = {
+    "cofunding_needed": "Check in the call rules: is co-funding required, and how much?",
+    "consortium_needed": "Check in the call rules: do you need partners or a consortium?",
+    "grant_size_vs_budget": "Check in the call rules: how much can one grant be, compared with your annual budget?",
+}
+
+
+def rule_checks(ai: dict) -> list[str]:
+    """Questions for the user for every point the AI could not tell from the short call data (code, not AI)."""
+    return [q for k, q in RULE_CHECKS.items() if ai.get(k) == "unknown"]
+
+
 def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     """Attach AI rows to OUR call data. not_eligible last, then score high to low (stable)."""
     ranked = [{"item": it, "ai": ai_rows[it["id"]]} for it in items if it["id"] in ai_rows]

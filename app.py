@@ -96,11 +96,21 @@ def show_ranked(row: dict) -> None:
             st.markdown("**Questions for you:**\n" + "\n".join(f"- {q}" for q in ai["questions"]))
         if ai["missing_requirements"]:
             st.markdown("**Possibly missing:**\n" + "\n".join(f"- {q}" for q in ai["missing_requirements"]))
-        st.caption(f"Co-funding needed: {YES_NO_LABEL[ai['cofunding_needed']]}"
-                   + (f" ({ai['cofunding_note']})" if ai["cofunding_note"] else "")
-                   + f" · Consortium/partners needed: {YES_NO_LABEL[ai['consortium_needed']]}"
-                   + f" · Grant size vs your budget: {SIZE_LABEL[ai['grant_size_vs_budget']]}"
-                   + (f" ({ai['size_note']})" if ai["size_note"] else ""))
+        known = []
+        if ai["cofunding_needed"] != "unknown":
+            known.append(f"Co-funding needed: {YES_NO_LABEL[ai['cofunding_needed']]}"
+                         + (f" ({ai['cofunding_note']})" if ai["cofunding_note"] else ""))
+        if ai["consortium_needed"] != "unknown":
+            known.append(f"Consortium/partners needed: {YES_NO_LABEL[ai['consortium_needed']]}")
+        if ai["grant_size_vs_budget"] != "unknown":
+            known.append(f"Grant size vs your budget: {SIZE_LABEL[ai['grant_size_vs_budget']]}"
+                         + (f" ({ai['size_note']})" if ai["size_note"] else ""))
+        if known:
+            st.caption(" · ".join(known))
+        checks = ranking.rule_checks(ai)
+        if checks:
+            st.markdown("**Not clear from the short call data (the full rules are read only for the grant you choose):**\n"
+                        + "\n".join(f"- {q}" for q in checks))
         if it["source"] == "BDNS":
             st.markdown(f"[{LINK_LABELS.get(c['link_source'], 'Link')}]({c['link']})")
             if c.get("verify_link"):

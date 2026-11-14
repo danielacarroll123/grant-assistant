@@ -110,3 +110,13 @@ def test_missing_key_is_a_message_not_a_crash(env, monkeypatch):
     at = start()
     rank_button(at).click().run()
     assert not at.exception and any(".env" in e.value for e in at.error)
+
+
+def test_unknown_points_are_shown_as_questions_on_each_card(env):
+    env._reply = lambda req: make_response(ranking_json(
+        ids_in_request(req), cofunding_needed="unknown", consortium_needed="unknown", grant_size_vs_budget="unknown"))
+    at = start()
+    rank_button(at).click().run()
+    text = " ".join(m.value for m in at.markdown)
+    assert text.count("Check in the call rules: is co-funding required") == 3
+    assert text.count("Check in the call rules: do you need partners") == 3

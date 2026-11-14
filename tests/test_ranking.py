@@ -338,3 +338,13 @@ def test_cut_off_before_any_row_is_a_clear_error(tmp_path):
     with pytest.raises(rk.RankingError, match="not in the expected format"):
         run([bdns(1)], reply=lambda req: make_response('{"rankings": [{"id": "c1", "fit_sc', stop_reason="max_tokens"),
             tmp=tmp_path)
+
+
+def test_unknown_points_become_questions_for_the_user():
+    out, _ = v([{"id": "c1", "fit_score": 50, "eligibility": "eligible", "cofunding_needed": "unknown",
+                 "consortium_needed": "no", "grant_size_vs_budget": "unknown"}])
+    checks = rk.rule_checks(out["c1"])
+    assert len(checks) == 2 and "co-funding" in checks[0] and "grant be" in checks[1]
+    known, _ = v([{"id": "c2", "fit_score": 50, "eligibility": "eligible", "cofunding_needed": "yes",
+                   "consortium_needed": "no", "grant_size_vs_budget": "fits"}])
+    assert rk.rule_checks(known["c2"]) == []
