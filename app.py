@@ -4,6 +4,7 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
+import time
 from datetime import date, timedelta
 
 import streamlit as st
@@ -12,11 +13,51 @@ import cost_log
 import drafting
 import funding_gap as fg
 import guardrails
+import online
 import profile_store as ps
 import ranking
 from sources import bdns, eu_portal
 
 st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
+
+online.load_secrets_into_env()
+ONLINE = online.is_online()
+
+
+def password_gate() -> bool:
+    """Online mode only: nothing else is shown until the shared password is entered. Fails closed."""
+    if st.session_state.get("authed"):
+        return True
+    st.title("🔎 Grant Finder")
+    expected = online.setting("APP_PASSWORD")
+    if not expected:
+        st.error("This app is online but no password is configured (APP_PASSWORD), so it stays closed. "
+                 "Please tell the app owner.")
+        return False
+    attempts = st.session_state.get("pw_attempts", 0)
+    if attempts >= online.MAX_ATTEMPTS:
+        st.error("Too many wrong passwords in this session. Reload the page to try again.")
+        return False
+    st.caption("Prototype for testing. Do not enter real personal data: the texts you write (mission, project idea, "
+               "...) are sent to Claude (Anthropic) when you use the AI steps.")
+    with st.form("login"):
+        pw = st.text_input("Password", type="password")
+        entered = st.form_submit_button("Enter")
+    if entered:
+        if online.check_password(pw, expected):
+            st.session_state["authed"] = True
+            st.rerun()
+        st.session_state["pw_attempts"] = attempts + 1
+        time.sleep(1)    # slows down guessing
+        st.error("Wrong password.")
+    return False
+
+
+if ONLINE and not password_gate():
+    st.stop()
+if ONLINE:
+    st.session_state.setdefault("budget", online.make_budget())   # spending limits for this visitor session
+BUDGET = st.session_state.get("budget")
 
 @st.cache_data(show_spinner=False)
 def communities(offline: bool) -> list[dict]:
@@ -469,11 +510,13 @@ with tab_rank:
                 gap_line = fg.headline(result) if result is not None else "Funding gap not calculated."
                 with st.spinner("Asking Claude to rank the calls…"):
                     st.session_state["rank_result"] = ranking.rank(
-                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force)
+                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET)
             except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                 st.session_state.pop("rank_result", None)
                 st.error(str(e))
 
+    if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+        st.caption(online.budget_line(BUDGET))
     rr = st.session_state.get("rank_result")
     if rr is not None:
         st.divider()
@@ -547,7 +590,7 @@ with tab_draft:
                     profile = ps.normalise(current_profile())
                     with st.spinner("Reading the call's rules and asking Claude to write the draft…"):
                         res_ = drafting.write_draft(profile, it, lang, rank_ai=row["ai"], today=date.today(),
-                                                    force=force, offline=offline)
+                                                    force=force, offline=offline, budget=BUDGET)
                     st.session_state["draft"] = {"key": key, "lang": lang, "result": res_, "orig": dict(res_.sections)}
                     for sec in drafting.SECTIONS:
                         st.session_state[wkey(sec)] = res_.sections[sec]
@@ -555,6 +598,8 @@ with tab_draft:
                 except (drafting.DraftError, ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                     st.error(str(e))
 
+        if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+            st.caption(online.budget_line(BUDGET))
         if has_draft:
             res_ = stored["result"]
             st.warning(drafting.DISCLAIMER["en"])

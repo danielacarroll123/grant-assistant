@@ -302,7 +302,8 @@ def make_client():
     except ImportError:
         pass
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise RankingError("No API key found. Put ANTHROPIC_API_KEY in the .env file (see .env.example).")
+        raise RankingError("No API key found. Locally: put ANTHROPIC_API_KEY in the .env file (see .env.example). "
+                           "Online: the app owner must add it to the app's secrets.")
     import anthropic
     return anthropic.Anthropic(max_retries=2, timeout=90.0)
 
