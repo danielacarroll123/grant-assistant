@@ -31,7 +31,7 @@ def login(at, pw=PW):
 
 def test_local_mode_has_no_gate(denv):
     at = gate()
-    assert not at.exception and len(at.tabs) == 5 and not any(t.type == "password" for t in at.text_input)
+    assert not at.exception and len(at.tabs) == 6 and not any(t.type == "password" for t in at.text_input)
 
 
 def test_online_shows_only_the_password_screen(online_env):
@@ -45,7 +45,7 @@ def test_wrong_password_stays_closed_and_correct_one_opens(online_env):
     at = login(gate(), "nope")
     assert any("Wrong password" in e.value for e in at.error) and len(at.tabs) == 0
     at = login(at)
-    assert not at.exception and len(at.tabs) == 5
+    assert not at.exception and len(at.tabs) == 6
 
 
 def test_too_many_wrong_passwords_lock_the_session(online_env):
@@ -113,7 +113,8 @@ def test_online_profile_tab_has_no_server_save_and_nothing_is_written(online_env
         (ps.Path(__file__).resolve().parent.parent / "data" / "profiles" / f"{example}.json").read_text())
     at = login(gate())
     assert not any(b.label == "Save profile" for b in at.button) and not any(t.label == "Save as" for t in at.text_input)
-    assert len(at.get("download_button")) == 1 and len(at.get("file_uploader")) == 1
+    assert [b.proto.label for b in at.get("download_button") if "profile" in b.proto.label] == ["Download my profile (JSON)"]
+    assert len(at.get("file_uploader")) == 1
     sel = next(s for s in at.selectbox if s.key == "profile_to_load")
     assert len(sel.options) == 1 and sel.options[0].startswith(example)   # only the committed example, never other testers' files
     start_online(at)

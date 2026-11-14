@@ -219,6 +219,54 @@ def summary(path: Path | None = None) -> dict:
     }
 
 
+def by_step(path: Path | None = None) -> dict[str, dict]:
+    """Per step (ranking, drafting, ...): runs, cached runs, tokens and billed USD, plus the average per billed run."""
+    out: dict[str, dict] = {}
+    for r in read_log(path):
+        s = out.setdefault(str(r.get("step") or "?"), {"runs": 0, "billed_runs": 0, "cached_runs": 0, "input_tokens": 0,
+                                                       "output_tokens": 0, "billed_usd": 0.0})
+        s["runs"] += 1
+        if r.get("cached"):
+            s["cached_runs"] += 1
+            continue
+        s["billed_runs"] += 1
+        s["input_tokens"] += int(r.get("input_tokens") or 0)
+        s["output_tokens"] += int(r.get("output_tokens") or 0)
+        s["billed_usd"] += float(r["billed_usd"])
+    for s in out.values():
+        n = s["billed_runs"]
+        s["avg_usd"] = s["billed_usd"] / n if n else 0.0
+        s["avg_input_tokens"] = s["input_tokens"] // n if n else 0
+        s["avg_output_tokens"] = s["output_tokens"] // n if n else 0
+    return out
+
+
+CSV_COLUMNS = ("time", "step", "model", "input_tokens", "output_tokens", "billed_usd", "cached", "n_calls", "seconds")
+
+
+def log_as_csv(path: Path | None = None) -> str:
+    """The run log as CSV (counts, model and cost only: no profile or call text is ever logged)."""
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(CSV_COLUMNS)
+    for r in read_log(path):
+        w.writerow([r.get(k, "") for k in CSV_COLUMNS])
+    return buf.getvalue()
+
+
+def price_table() -> list[dict]:
+    """USD per million tokens for every model we know, with the prompt-size tiers spelled out."""
+    rows = []
+    for model, tiers in PRICES.items():
+        for upto, p_in, p_out in tiers:
+            rows.append({"Model": model, "Prompt size": "any" if upto == float("inf") and len(tiers) == 1 else
+                         (f"up to {int(upto):,} tokens" if upto != float("inf") else "over 100,000 tokens"),
+                         "Input $/M tokens": p_in, "Output $/M tokens": p_out})
+    return rows
+
+
 class Timer:
     def __enter__(self):
         self.t0 = time.monotonic()

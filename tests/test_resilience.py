@@ -132,7 +132,7 @@ def test_the_rest_of_the_page_still_works_after_a_tab_failed(env, monkeypatch):
     at = start()
     monkeypatch.setattr(ps, "normalise", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
     rank_button(at).click().run()
-    assert len(at.tabs) == 5 and any(b.label == "Search" for b in at.button)    # the other tabs are intact
+    assert len(at.tabs) == 6 and any(b.label == "Search" for b in at.button)    # the other tabs are intact
     assert any(b.label == "Rank with AI" for b in at.button)                    # and this one is still usable
 
 
@@ -155,3 +155,29 @@ def test_streamlit_rerun_signals_pass_through_the_net(env, monkeypatch):
     at = start()
     rank_button(at).click().run()
     assert not at.exception and not any("Something went wrong" in e.value for e in at.error)
+
+
+# ---- Costs tab -----------------------------------------------------------------------------------------------
+
+def tables_text(at):
+    return " ".join(t.value.to_string() for t in at.table)
+
+
+def test_costs_tab_with_no_runs_is_not_empty_or_broken(env):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception and len(at.tabs) == 6
+    txt = tables_text(at)
+    assert "3 · Search" in txt and "0.0000 (free)" in txt and "4 · Rank" in txt and "5 · Draft" in txt
+    assert not any(m.label.startswith("Average cost") for m in at.metric)
+    assert any(b.proto.label == "Download the run log (CSV)" for b in at.get("download_button"))
+
+
+def test_costs_tab_shows_per_step_totals_and_cost_per_task_after_runs(env):
+    at = start()
+    rank_button(at).click().run()
+    txt = tables_text(at)
+    assert "4 · Rank" in txt and "Billed runs" in txt
+    import cost_log
+    s = cost_log.by_step()["ranking"]
+    assert s["billed_runs"] == 1 and f"{s['avg_usd']:.4f}" in txt
+    assert not at.exception

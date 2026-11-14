@@ -379,8 +379,8 @@ _cb_error = st.session_state.pop("callback_error", None)
 if _cb_error:
     st.error(_cb_error)
 result = None   # set by the Funding gap tab; the Rank tab reads it, even if that tab failed
-tab_profile, tab_gap, tab_search, tab_rank, tab_draft = st.tabs(
-    ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft"])
+tab_profile, tab_gap, tab_search, tab_rank, tab_draft, tab_costs = st.tabs(
+    ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft", "Costs"])
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile, guarded("Profile"):
@@ -775,3 +775,41 @@ with tab_draft, guarded("Draft"):
                                file_name=base + ".md", mime="text/markdown")
             d2.download_button("Download .txt", drafting.export(c, lang, texts, res_.questions, "txt"),
                                file_name=base + ".txt", mime="text/plain")
+
+
+# ---------------------------------------------------------------------- costs
+with tab_costs, guarded("Costs"):
+    st.caption("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
+               "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs.")
+    steps = cost_log.by_step()
+    labels = {"ranking": "4 · Rank (AI ranking of up to 20 calls)", "drafting": "5 · Draft (first application draft)"}
+    rows = [{"Step": "3 · Search (BDNS + EU portal)", "Billed runs": "-", "From cache": "-", "Input tokens": "-",
+             "Output tokens": "-", "Total $": "0.0000 (free)", "Cost per task $": "0.0000"}]
+    for key in ("ranking", "drafting"):
+        s = steps.get(key)
+        if s:
+            rows.append({"Step": labels[key], "Billed runs": s["billed_runs"], "From cache": s["cached_runs"],
+                         "Input tokens": f"{s['input_tokens']:,}", "Output tokens": f"{s['output_tokens']:,}",
+                         "Total $": f"{s['billed_usd']:.4f}", "Cost per task $": f"{s['avg_usd']:.4f}"})
+        else:
+            rows.append({"Step": labels[key], "Billed runs": 0, "From cache": 0, "Input tokens": "0", "Output tokens": "0",
+                         "Total $": "0.0000", "Cost per task $": "-"})
+    total = cost_log.summary()
+    rows.append({"Step": "All steps", "Billed runs": total["billed_runs"], "From cache": total["runs"] - total["billed_runs"],
+                 "Input tokens": f"{total['input_tokens']:,}", "Output tokens": f"{total['output_tokens']:,}",
+                 "Total $": f"{total['billed_usd']:.4f}", "Cost per task $": ""})
+    st.table(rows)
+    if steps.get("ranking", {}).get("billed_runs") and steps.get("drafting", {}).get("billed_runs"):
+        both = steps["ranking"]["avg_usd"] + steps["drafting"]["avg_usd"]
+        st.metric("Average cost to rank and draft one grant", f"${both:.4f}",
+                  help="Average billed Rank run + average billed Draft run. Runs answered from the cache cost nothing.")
+    if BUDGET is not None:
+        st.info(online.budget_line(BUDGET))
+    st.markdown(f"**Model in use:** `{model_label()}`. Prices are USD per million tokens, "
+                f"verified on {cost_log.PRICES_VERIFIED_ON}; Haiku 5.5 charges the higher rate when a prompt is over "
+                "100,000 tokens (the app refuses to send more than about 50,000).")
+    st.table(cost_log.price_table())
+    st.download_button("Download the run log (CSV)", cost_log.log_as_csv(), file_name="grant_finder_costs.csv",
+                       mime="text/csv")
+    if ONLINE:
+        st.caption("Online, this log lives on the server and starts again if the server restarts.")

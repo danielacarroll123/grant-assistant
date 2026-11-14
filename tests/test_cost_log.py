@@ -160,3 +160,45 @@ def test_no_limits_means_no_check(tmp_path):
 
 def test_budget_error_is_a_cost_log_error():
     assert issubclass(cl.BudgetError, cl.CostLogError)
+
+
+# ---- cost summary per step ---------------------------------------------------------------------------
+
+def test_by_step_aggregates_billed_runs_and_averages(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, path=p)
+    cl.log_run("ranking", H, 7_000, 4_000, path=p)
+    cl.log_run("ranking", H, 5_000, 3_000, cached=True, path=p)
+    cl.log_run("drafting", H, 17_000, 1_800, path=p)
+    s = cl.by_step(p)
+    r, d = s["ranking"], s["drafting"]
+    assert (r["runs"], r["billed_runs"], r["cached_runs"]) == (3, 2, 1)
+    assert (r["input_tokens"], r["output_tokens"]) == (12_000, 7_000)            # the cached run adds nothing
+    assert r["billed_usd"] == pytest.approx(12_000 * 0.1e-6 + 7_000 * 0.5e-6)
+    assert r["avg_usd"] == pytest.approx(r["billed_usd"] / 2) and r["avg_input_tokens"] == 6_000
+    assert d["billed_runs"] == 1 and d["avg_usd"] == pytest.approx(d["billed_usd"])
+    assert cl.by_step(tmp_path / "none.jsonl") == {}
+
+
+def test_by_step_with_only_cached_runs_has_zero_averages(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, cached=True, path=p)
+    s = cl.by_step(p)["ranking"]
+    assert s["billed_runs"] == 0 and s["avg_usd"] == 0.0 and s["billed_usd"] == 0.0
+
+
+def test_csv_export_has_counts_and_costs_only(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, seconds=12.3, path=p)
+    lines = cl.log_as_csv(p).splitlines()
+    assert lines[0] == ",".join(cl.CSV_COLUMNS)
+    assert len(lines) == 2 and ",ranking,claude-haiku-5-5,5000,3000," in lines[1]
+    assert cl.log_as_csv(tmp_path / "none").splitlines() == [",".join(cl.CSV_COLUMNS)]
+
+
+def test_price_table_lists_the_haiku_tiers():
+    rows = cl.price_table()
+    haiku = [r for r in rows if r["Model"] == "claude-haiku-5-5"]
+    assert len(haiku) == 2 and haiku[0]["Input $/M tokens"] == 0.1 and haiku[1]["Output $/M tokens"] == 2.5
+    assert "over 100,000" in haiku[1]["Prompt size"]
+    assert [r["Prompt size"] for r in rows if r["Model"] == "claude-sonnet-5-5"] == ["any"]

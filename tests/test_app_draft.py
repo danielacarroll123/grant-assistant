@@ -68,7 +68,7 @@ def test_click_writes_an_editable_draft_with_disclaimer_questions_and_downloads(
     md = " ".join(m.value for m in at.markdown)
     assert "Questions before you submit" in md and "**From the call rules**" in md and "co-funding" in md
     assert "**Checks before submitting**" in md
-    assert len(at.get("download_button")) == 2
+    assert sorted(b.proto.label for b in at.get("download_button") if b.proto.label.startswith("Download .")) == ["Download .md", "Download .txt"]
     at.run()
     assert draft_calls(denv) == 1                                   # rerun only displays
 
