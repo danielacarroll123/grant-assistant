@@ -22,7 +22,6 @@ import guardrails as gr
 import ranking
 from sources import rules_text
 
-MODEL = "claude-haiku-5-5"      # one constant: set to "claude-sonnet-5-5" for the demo (settings are per model)
 PROMPT_VERSION = 3              # part of the cache key
 MAX_TOKENS = 6000               # five sections of at most ~180 words (about 2.5-3.5K tokens in Spanish) plus questions
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "drafting"  # git-ignored
@@ -56,7 +55,7 @@ PLACEHOLDER = {"es": "a completar por la entidad", "ca": "a completar per l'enti
 PLACEHOLDER_EXAMPLE = {"es": "resultados de proyectos anteriores", "ca": "resultats de projectes anteriors",
                        "en": "results of previous projects"}
 GROUPS = ("From the call rules", "About your organisation", "Checks before submitting")
-MAX_RULES_Q, MAX_ORG_Q, MAX_CHECKS = 4, 4, 5
+MAX_RULES_Q, MAX_ORG_Q, MAX_CHECKS = 6, 6, 5
 QUESTIONS_TITLE = {"es": "Preguntas antes de presentar", "ca": "Preguntes abans de presentar",
                    "en": "Questions before you submit"}
 
@@ -204,12 +203,31 @@ def dedupe(questions: list[str]) -> list[str]:
     return out
 
 
+# Questions about legal requirements are never cut by the caps (a missed legal requirement can disqualify an application).
+LEGAL = re.compile(r"\b(tax|taxes|social security|seguridad social|seguretat social|criminal|certificat\w*|regist\w*|legal\w*|"
+                   r"law|statutes?|insurance|data protection|gdpr|complian\w*|obligations?|sanction\w*|debts?|"
+                   r"incompatib\w*|state aid|solvency)\b", re.IGNORECASE)
+
+
+def cap_keep_legal(questions: list[str], n: int) -> list[str]:
+    """At most n questions in order, except that every legal-requirement question is always kept."""
+    legal = sum(1 for q in questions if LEGAL.search(q))
+    room, out = max(0, n - legal), []
+    for q in questions:
+        if LEGAL.search(q):
+            out.append(q)
+        elif room > 0:
+            out.append(q)
+            room -= 1
+    return out
+
+
 def build_questions(ai_questions, names: list[str], item: dict, rules: rules_text.RulesText,
                     rank_ai: dict | None) -> dict[str, list[str]]:
     """'Questions before you submit', in three groups, without repeats and without guesses code can drop.
     - 'Possibly missing' items from the short rank-stage data are dropped when the rules text was read
     - the rank-stage 'check in the call rules' items are dropped when a question already covers the topic
-    - near-duplicates are merged; each group is capped (the checks keep the deadline and the rules-not-read notes)."""
+    - near-duplicates are merged; each group is capped (never the legal-requirement questions; the checks keep the deadline and the rules-not-read notes)."""
     ai = [(g, t) if isinstance(t, str) else ("rules", str(t)) for g, t in
           ([x if isinstance(x, tuple) else (guess_group(x), x) for x in ai_questions])]
     rules_q = [t for g, t in ai if g == "rules"]
@@ -233,7 +251,7 @@ def build_questions(ai_questions, names: list[str], item: dict, rules: rules_tex
     if rules.documents:
         checks.append("The call lists these documents; check which ones you must submit: "
                       + "; ".join(gr.untrusted(x, 120) for x in rules.documents[:8]) + ".")
-    groups = {GROUPS[0]: dedupe(rules_q)[:MAX_RULES_Q], GROUPS[1]: dedupe(org_q)[:MAX_ORG_Q],
+    groups = {GROUPS[0]: cap_keep_legal(dedupe(rules_q), MAX_RULES_Q), GROUPS[1]: cap_keep_legal(dedupe(org_q), MAX_ORG_Q),
               GROUPS[2]: dedupe(checks)[:MAX_CHECKS]}
     seen: set[str] = set()                      # a question already in an earlier group is not repeated in a later one
     for g in GROUPS:
@@ -292,9 +310,9 @@ class DraftResult:
 def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None = None, today: date | None = None,
                 client=None, model: str | None = None, force: bool = False, offline: bool = False,
                 rules: rules_text.RulesText | None = None, cache_dir: Path | None = None,
-                log_path: Path | None = None) -> DraftResult:
+                log_path: Path | None = None, budget: cost_log.Budget | None = None) -> DraftResult:
     """Write the draft. Call this only from a button click."""
-    model = model or MODEL
+    model = model or cost_log.current_model()
     today = today or date.today()
     cache_dir = cache_dir or CACHE_DIR
     if language not in LANGUAGES:
@@ -305,7 +323,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
     rules = rules if rules is not None else rules_text.get_rules(item, language, offline=offline)
 
     system, user = build_messages(profile, item, rules, language)
-    cost_log.check_input_size(cost_log.estimate_tokens(system + user))
+    est_tokens = cost_log.estimate_tokens(system + user)
+    cost_log.check_input_size(est_tokens)
     key = cache_key(model, language, profile, item, rules)
 
     cached = None if force else _cache_read(key, cache_dir)
@@ -316,6 +335,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         sections, warns, stop = cached["sections"], cached.get("warnings", []), cached.get("stop_reason")
         ai_q = _ai_questions(cached.get("questions", []))
     else:
+        if budget:
+            budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
         client = client or ranking.make_client()
         with cost_log.Timer() as t:
             try:
@@ -332,6 +353,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         run = cost_log.log_run("drafting", model, tin, tout, n_calls=1, seconds=t.seconds, path=log_path,
                                cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                                cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
+        if budget:
+            budget.record(run)
         stop = getattr(resp, "stop_reason", None)
         if stop == "refusal":
             raise DraftError("The AI declined to answer this request. Nothing was shown.")

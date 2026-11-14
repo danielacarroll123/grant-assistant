@@ -50,6 +50,26 @@ class EUPortalError(Exception):
 # --------------------------------------------------------------------------- API
 
 
+def ping(timeout: float = 8.0) -> tuple[bool, str, float]:
+    """Is the EU portal's search reachable from here? (ok, readable message, seconds). One tiny request."""
+    t0 = time.monotonic()
+    try:
+        files = {"query": ("blob", json.dumps({"bool": {"must": [{"terms": {"type": [TYPE_TOPIC]}}]}}), "application/json"),
+                 "languages": ("blob", json.dumps(["en"]), "application/json")}
+        r = requests.post(URL, params={"apiKey": API_KEY, "text": "***", "pageSize": 1, "pageNumber": 1},
+                          files=files, timeout=timeout)
+        r.raise_for_status()
+        if not isinstance(r.json().get("results"), list):
+            return False, "The EU portal returned an unexpected answer.", time.monotonic() - t0
+        return True, "The EU portal answers.", time.monotonic() - t0
+    except requests.Timeout:
+        return False, "The EU portal did not answer in time.", time.monotonic() - t0
+    except requests.HTTPError as ex:
+        return False, f"The EU portal returned an error (HTTP {ex.response.status_code}).", time.monotonic() - t0
+    except (requests.RequestException, ValueError, AttributeError):
+        return False, "Could not reach the EU portal or read its answer.", time.monotonic() - t0
+
+
 def _post(text: str, page: int, page_size: int) -> dict:
     query = {"bool": {"must": [{"terms": {"type": [TYPE_TOPIC]}},
                                {"terms": {"status": [STATUS_FORTHCOMING, STATUS_OPEN]}}]}}

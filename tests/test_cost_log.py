@@ -97,3 +97,108 @@ def test_unknown_model_settings_error_and_copy_is_fresh():
         cl.request_settings("claude-mystery")
     cl.request_settings("claude-haiku-5-5")["thinking"]["type"] = "x"
     assert cl.request_settings("claude-haiku-5-5")["thinking"]["type"] == "disabled"
+
+
+def test_default_model_and_ai_model_override(monkeypatch):
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    assert cl.current_model() == cl.DEFAULT_MODEL == "claude-haiku-5-5"
+    monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
+    assert cl.current_model() == "claude-sonnet-5-5"
+    monkeypatch.setenv("AI_MODEL", "  ")
+    assert cl.current_model() == cl.DEFAULT_MODEL
+    monkeypatch.setenv("AI_MODEL", "claude-opus-9")
+    with pytest.raises(cl.CostLogError, match="not supported"):
+        cl.current_model()
+
+
+# ---- spending limits ---------------------------------------------------------------------------
+
+def test_running_total_counts_billed_runs_only_and_survives_an_unwritable_log(tmp_path):
+    p = tmp_path / "log.jsonl"
+    assert cl.total_spent(p) == 0
+    cl.log_run("ranking", H, 10_000, 2_000, path=p)
+    cl.log_run("ranking", H, 10_000, 2_000, cached=True, path=p)
+    assert cl.total_spent(p) == pytest.approx(0.002)
+    blocked = tmp_path / "file"
+    blocked.write_text("x")
+    bad = blocked / "sub" / "log.jsonl"
+    cl.log_run("ranking", H, 10_000, 2_000, path=bad)
+    cl.log_run("ranking", H, 10_000, 2_000, path=bad)
+    assert cl.total_spent(bad) == pytest.approx(0.004)        # still counted although nothing could be written
+
+
+def test_total_starts_from_the_existing_log_file(tmp_path):
+    p = tmp_path / "log.jsonl"
+    p.write_text(json.dumps({"billed_usd": 1.5, "cached": False}) + "\n")
+    assert cl.total_spent(p) == pytest.approx(1.5)
+    cl.log_run("ranking", H, 10_000, 2_000, path=p)
+    assert cl.total_spent(p) == pytest.approx(1.502)           # not counted twice
+
+
+def test_budget_blocks_on_total_with_a_clear_message(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 100_000, 2_000_000, path=p)      # $0.01 + $1.00 = $1.01 (prompt up to 100K: low tier)
+    b = cl.Budget(total_limit=1.012, log_path=p)
+    with pytest.raises(cl.BudgetError, match=r"total AI spending limit.*\$1\.01 used of \$1\.01"):
+        b.check(H, 20_000, 8_000)                              # worst case about $0.006 pushes it over
+    cl.Budget(total_limit=5.0, log_path=p).check(H, 20_000, 8_000)
+
+
+def test_budget_blocks_on_session_and_record_counts_billed_only(tmp_path):
+    b = cl.Budget(session_limit=0.01, log_path=tmp_path / "l.jsonl")
+    b.check(H, 20_000, 8_000)
+    b.record(cl.RunCost(H, 1, 1, 0.006, cached=False))
+    b.record(cl.RunCost(H, 1, 1, 9.0, cached=True))            # cache hits are free
+    assert b.session_spent == pytest.approx(0.006)
+    with pytest.raises(cl.BudgetError, match="session's AI spending limit"):
+        b.check(H, 20_000, 8_000)
+
+
+def test_no_limits_means_no_check(tmp_path):
+    cl.Budget(log_path=tmp_path / "l").check(H, 10**9, 10**9)
+
+
+def test_budget_error_is_a_cost_log_error():
+    assert issubclass(cl.BudgetError, cl.CostLogError)
+
+
+# ---- cost summary per step ---------------------------------------------------------------------------
+
+def test_by_step_aggregates_billed_runs_and_averages(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, path=p)
+    cl.log_run("ranking", H, 7_000, 4_000, path=p)
+    cl.log_run("ranking", H, 5_000, 3_000, cached=True, path=p)
+    cl.log_run("drafting", H, 17_000, 1_800, path=p)
+    s = cl.by_step(p)
+    r, d = s["ranking"], s["drafting"]
+    assert (r["runs"], r["billed_runs"], r["cached_runs"]) == (3, 2, 1)
+    assert (r["input_tokens"], r["output_tokens"]) == (12_000, 7_000)            # the cached run adds nothing
+    assert r["billed_usd"] == pytest.approx(12_000 * 0.1e-6 + 7_000 * 0.5e-6)
+    assert r["avg_usd"] == pytest.approx(r["billed_usd"] / 2) and r["avg_input_tokens"] == 6_000
+    assert d["billed_runs"] == 1 and d["avg_usd"] == pytest.approx(d["billed_usd"])
+    assert cl.by_step(tmp_path / "none.jsonl") == {}
+
+
+def test_by_step_with_only_cached_runs_has_zero_averages(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, cached=True, path=p)
+    s = cl.by_step(p)["ranking"]
+    assert s["billed_runs"] == 0 and s["avg_usd"] == 0.0 and s["billed_usd"] == 0.0
+
+
+def test_csv_export_has_counts_and_costs_only(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 5_000, 3_000, seconds=12.3, path=p)
+    lines = cl.log_as_csv(p).splitlines()
+    assert lines[0] == ",".join(cl.CSV_COLUMNS)
+    assert len(lines) == 2 and ",ranking,claude-haiku-5-5,5000,3000," in lines[1]
+    assert cl.log_as_csv(tmp_path / "none").splitlines() == [",".join(cl.CSV_COLUMNS)]
+
+
+def test_price_table_lists_the_haiku_tiers():
+    rows = cl.price_table()
+    haiku = [r for r in rows if r["Model"] == "claude-haiku-5-5"]
+    assert len(haiku) == 2 and haiku[0]["Input $/M tokens"] == 0.1 and haiku[1]["Output $/M tokens"] == 2.5
+    assert "over 100,000" in haiku[1]["Prompt size"]
+    assert [r["Prompt size"] for r in rows if r["Model"] == "claude-sonnet-5-5"] == ["any"]

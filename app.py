@@ -4,7 +4,15 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
+import logging
+import os
+import re
+import tempfile
+import time
+import traceback
+from contextlib import contextmanager
 from datetime import date, timedelta
+from pathlib import Path
 
 import streamlit as st
 
@@ -12,11 +20,104 @@ import cost_log
 import drafting
 import funding_gap as fg
 import guardrails
+import online
 import profile_store as ps
 import ranking
 from sources import bdns, eu_portal
 
 st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
+
+online.load_secrets_into_env()
+ONLINE = online.is_online()
+
+
+log = logging.getLogger("grant_finder")
+_KEY_PATTERN = re.compile(r"sk-ant-[\w-]+")
+
+
+@contextmanager
+def guarded(step: str):
+    """Safety net around a tab: an unexpected error becomes a plain message (details go to the server log, with any
+    API key pattern removed), never a stack trace or an empty page. Streamlit's own stop/rerun signals pass through."""
+    try:
+        yield
+    except Exception as e:  # noqa: BLE001
+        if type(e).__module__.startswith("streamlit.runtime.scriptrunner"):
+            raise
+        log.error("Unexpected error in the %s step: %s", step, _KEY_PATTERN.sub("[key]", traceback.format_exc()))
+        st.error(f"Something went wrong in the {step} step ({type(e).__name__}). Nothing was lost on this page: try the "
+                 "step again or reload the page. If it keeps happening, tell the app owner.")
+
+
+def safe_callback(fn):
+    """Button callbacks run before the page script, outside the tab guards: same safety net, the message is shown
+    at the top of the page on the next draw."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001
+            if type(e).__module__.startswith("streamlit.runtime.scriptrunner"):
+                raise
+            log.error("Unexpected error in %s: %s", fn.__name__, _KEY_PATTERN.sub("[key]", traceback.format_exc()))
+            st.session_state["callback_error"] = (f"Something went wrong ({type(e).__name__}). Nothing was lost: try "
+                                                  "again or reload the page. If it keeps happening, tell the app owner.")
+    return wrapper
+
+
+def model_label() -> str:
+    try:
+        return cost_log.current_model()
+    except cost_log.CostLogError:
+        return "invalid AI_MODEL setting"
+
+
+@safe_callback
+def use_sample_data() -> None:
+    st.session_state["offline_mode"] = True
+
+
+@safe_callback
+def run_connection_check() -> None:
+    st.session_state["conn"] = {"BDNS (Spanish grants)": bdns.ping(), "EU Funding & Tenders Portal": eu_portal.ping()}
+
+
+def password_gate() -> bool:
+    """Online mode only: nothing else is shown until the shared password is entered. Fails closed."""
+    if st.session_state.get("authed"):
+        return True
+    st.title("🔎 Grant Finder")
+    expected = online.setting("APP_PASSWORD")
+    if not expected:
+        st.error("This app is online but no password is configured (APP_PASSWORD), so it stays closed. "
+                 "Please tell the app owner.")
+        return False
+    attempts = st.session_state.get("pw_attempts", 0)
+    if attempts >= online.MAX_ATTEMPTS:
+        st.error("Too many wrong passwords in this session. Reload the page to try again.")
+        return False
+    st.caption("Prototype for testing. Do not enter real personal data: the texts you write (mission, project idea, "
+               "...) are sent to Claude (Anthropic) when you use the AI steps.")
+    with st.form("login"):
+        pw = st.text_input("Password", type="password")
+        entered = st.form_submit_button("Enter")
+    if entered:
+        if online.check_password(pw, expected):
+            st.session_state["authed"] = True
+            st.rerun()
+        st.session_state["pw_attempts"] = attempts + 1
+        time.sleep(1)    # slows down guessing
+        st.error("Wrong password.")
+    return False
+
+
+if ONLINE and not password_gate():
+    st.stop()
+if ONLINE:
+    st.session_state.setdefault("budget", online.make_budget())   # spending limits for this visitor session
+BUDGET = st.session_state.get("budget")
 
 @st.cache_data(show_spinner=False)
 def communities(offline: bool) -> list[dict]:
@@ -41,6 +142,13 @@ def money(v) -> str:
         return "not stated"
 
 
+def show_closing(c: dict) -> None:
+    """'Closes in X days' under a card; a warning when it is too soon to prepare an application."""
+    note = guardrails.closing_note(c, date.today())
+    if note:
+        (st.warning if note[1] else st.caption)(note[0])
+
+
 def show_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or '(no title)'}**")
@@ -49,6 +157,7 @@ def show_call(c: dict, deadline_note: str) -> None:
         cols[1].markdown(f"**Budget**  \n{money(c['budget'])}")
         cols[2].markdown(f"**Body**  \n{c['body'] or 'not stated'}")
         cols[3].markdown(f"**Region**  \n{', '.join(r.split(' - ')[-1].strip() for r in c['regions']) or 'not stated'}")
+        show_closing(c)
         if c.get("text_end") or c.get("text_start"):
             st.text("Application period (text from the call, not a date):\n"
                     f"  opens:  {c.get('text_start') or 'not stated'}\n"
@@ -65,6 +174,7 @@ SIZE_LABEL = {"too_small": "small for your needs", "fits": "fits your budget", "
               "unknown": "not clear"}
 
 
+@safe_callback
 def choose_grant(key: str, title) -> None:
     """Callback: runs before the page redraws, so the banner above the cards shows the choice at once."""
     st.session_state["chosen_grant"] = key
@@ -81,6 +191,7 @@ def show_ranked(row: dict) -> None:
         a.metric("Fit (AI)", f"{ai['fit_score']}/100")
         b.markdown(f"**Eligibility (AI)**  \n{icon} {label}")
         d.markdown(f"**Deadline (checked in code)**  \n{guardrails.call_deadline(c).strftime('%d %b %Y')}")
+        show_closing(c)
         st.write(ai["reason"])
         if ai["questions"]:
             st.markdown("**Questions for you:**\n" + "\n".join(f"- {q}" for q in ai["questions"]))
@@ -121,7 +232,9 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
         size = ("not stated" if not c["max_grant"] else
                 f"{money(c['min_grant'])} to {money(c['max_grant'])}" if c["min_grant"] else f"up to {money(c['max_grant'])}")
         cols[2].markdown(f"**Grant size**  \n{size}")
-        cols[3].markdown(f"**Keyword match**  \n{ {True: 'yes', False: 'no', None: '-'}[c['keyword_match']] }")
+        # EU calls are chosen by programme (NGO-relevant ones), not by keyword: only say "matches" when it does
+        cols[3].markdown("**Your keywords**  \n" + ("matches" if c["keyword_match"] else "listed by NGO programme"))
+        show_closing(c)
         st.markdown(f"[Official call page (EU Funding & Tenders Portal)]({c['link']})")
         st.caption(f"{c['id']} · {c['type_of_action'] or 'type not stated'} · portal status: {c['portal_status']}")
         st.info("EU calls often need partners from several countries and co-financing: "
@@ -183,6 +296,7 @@ def current_profile() -> dict:
     return p
 
 
+@safe_callback
 def load_selected_profile() -> None:
     try:
         apply_profile_to_state(ps.load_profile(st.session_state["profile_to_load"]))
@@ -191,6 +305,30 @@ def load_selected_profile() -> None:
         st.session_state["profile_msg"] = ("error", str(e))
 
 
+@safe_callback
+def load_uploaded_profile() -> None:
+    """Online: a profile the visitor uploaded (validated, size-capped). Runs as a callback, once per new file."""
+    f = st.session_state.get("profile_upload")
+    if f is None:
+        return
+    try:
+        apply_profile_to_state(ps.loads(f.getvalue()))
+        st.session_state["profile_msg"] = ("success", f"Loaded your profile from '{f.name}'.")
+    except ps.ProfileError as e:
+        st.session_state["profile_msg"] = ("error", str(e))
+
+
+def session_cache_dir(name: str) -> Path | None:
+    """Online: AI answers are cached in a temporary folder of this session only (never shared with other visitors,
+    gone when the session ends). Locally: None = the normal data/cache folders."""
+    if not ONLINE:
+        return None
+    if "session_tmp" not in st.session_state:
+        st.session_state["session_tmp"] = tempfile.TemporaryDirectory(prefix="grant_session_")
+    return Path(st.session_state["session_tmp"].name) / name
+
+
+@safe_callback
 def fill_keywords_from_profile() -> None:
     st.session_state["search_keywords"] = ps.focus_keywords(current_profile())
 
@@ -201,8 +339,9 @@ if "p_name" not in st.session_state:
 
 with st.sidebar:
     st.header("Search")
-    offline = st.checkbox("Use saved sample data (offline)", value=False,
-                          help="Developer mode: always the saved 'discapacidad' sample, no internet needed.")
+    offline = st.checkbox("Use saved sample data (offline)", value=False, key="offline_mode",
+                          help="Always the saved 'discapacidad' sample, no internet needed. Use it if BDNS or the EU "
+                               "portal cannot be reached.")
     try:
         regs = communities(offline)
     except bdns.BDNSError as e:
@@ -218,26 +357,53 @@ with st.sidebar:
     theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
                          help="Narrows every search to one BDNS theme, e.g. social services.")
     months = st.slider("Calls published in the last … months", 1, 12, 6)
+    with st.expander("Connections"):
+        st.button("Check connections", on_click=run_connection_check,
+                  help="Tests, from the place where this app runs, whether BDNS and the EU portal answer.")
+        conn = st.session_state.get("conn")
+        if conn:
+            for name, (ok, msg, secs) in conn.items():
+                (st.success if ok else st.error)(f"{name}: {msg} ({secs:.1f} s)")
+            if not all(ok for ok, _, _ in conn.values()):
+                st.info("Something is not reachable. You can keep working with the saved sample data, or try again later.")
+                st.button("Use the saved sample data", on_click=use_sample_data, key="sample_from_check")
+        st.caption("AI key: " + ("found" if os.environ.get("ANTHROPIC_API_KEY") else "NOT found (AI steps will not work)")
+                   + f" · model: {model_label()}")
 
 
 st.title("🔎 Grant Finder")
 st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
            "The app only searches and filters; you decide and apply yourself.")
 
-tab_profile, tab_gap, tab_search, tab_rank, tab_draft = st.tabs(
-    ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft"])
+_cb_error = st.session_state.pop("callback_error", None)
+if _cb_error:
+    st.error(_cb_error)
+result = None   # set by the Funding gap tab; the Rank tab reads it, even if that tab failed
+tab_profile, tab_gap, tab_search, tab_rank, tab_draft, tab_costs = st.tabs(
+    ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft", "Costs"])
 
 # ---------------------------------------------------------------------- 1 profile
-with tab_profile:
-    st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
-               "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
-               "idea are sent to Claude (Anthropic); your organisation name is not.")
-    saved = ps.list_profiles()
+with tab_profile, guarded("Profile"):
+    if ONLINE:
+        st.caption("Nothing is saved on the server. Your profile lives in this browser session only: download it as a "
+                   "file to keep it and upload it next time. Searches only use your focus-area keywords. When you click "
+                   "Rank with AI, your mission, budget, focus areas and project idea are sent to Claude (Anthropic); "
+                   "your organisation name is not.")
+        saved = [ps.EXAMPLE_SLUG] if (ps.PROFILE_DIR / f"{ps.EXAMPLE_SLUG}.json").is_file() else []
+    else:
+        st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
+                   "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
+                   "idea are sent to Claude (Anthropic); your organisation name is not.")
+        saved = ps.list_profiles()
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    c1.selectbox("Load a saved profile", saved, key="profile_to_load",
+    c1.selectbox("Load the example profile" if ONLINE else "Load a saved profile", saved, key="profile_to_load",
                  format_func=lambda s: f"{s} (example)" if s == ps.EXAMPLE_SLUG else s,
                  index=None, placeholder="Choose a profile")
     c2.button("Load", on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
+    if ONLINE:
+        st.file_uploader("Upload my profile (JSON)", type=["json"], key="profile_upload", on_change=load_uploaded_profile,
+                         help="A file you downloaded here before (max 1 MB). To load the same file again after "
+                              "editing, remove it first.", max_upload_size=1)
 
     msg = st.session_state.pop("profile_msg", None)
     if msg:
@@ -261,18 +427,30 @@ with tab_profile:
                   help="Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords.")
     st.text_area("Project idea", key="p_idea", height=90)
 
-    s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
-    save_name = s1.text_input("Save as", key="save_name", placeholder="Leave empty to use the organisation name",
-                              help="The file name in data/profiles/. The example cannot be overwritten.")
-    if s2.button("Save profile", type="primary"):
+    if ONLINE:
         try:
-            path = ps.save_profile(current_profile(), name=save_name.strip() or None)
-            st.success(f"Saved to data/profiles/{path.name}")
+            profile_json = ps.dumps(current_profile())
+            try:
+                fname = ps.slugify(st.session_state.get("p_name") or "") + ".json"
+            except ps.ProfileError:
+                fname = "profile.json"
+            st.download_button("Download my profile (JSON)", profile_json, file_name=fname, mime="application/json",
+                               type="primary")
         except ps.ProfileError as e:
-            st.error(str(e))
+            st.caption(f"The download is available once the profile is valid: {e}")
+    else:
+        s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
+        save_name = s1.text_input("Save as", key="save_name", placeholder="Leave empty to use the organisation name",
+                                  help="The file name in data/profiles/. The example cannot be overwritten.")
+        if s2.button("Save profile", type="primary"):
+            try:
+                path = ps.save_profile(current_profile(), name=save_name.strip() or None)
+                st.success(f"Saved to data/profiles/{path.name}")
+            except ps.ProfileError as e:
+                st.error(str(e))
 
 # ------------------------------------------------------------------ 2 funding gap
-with tab_gap:
+with tab_gap, guarded("Funding gap"):
     st.caption(f"Annual budget from your profile: **€{st.session_state['p_budget']:,.0f}**. "
                "List the grants and other funding you already have confirmed.")
     st.markdown("**Current funding**")
@@ -335,7 +513,7 @@ with tab_gap:
                     st.write("No funding listed yet: the whole budget is the gap.")
 
 # ----------------------------------------------------------------------- 3 search
-with tab_search:
+with tab_search, guarded("Search"):
     st.button("Fill keywords from my profile's focus areas", on_click=fill_keywords_from_profile,
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
@@ -365,6 +543,8 @@ with tab_search:
         except bdns.BDNSError as e:
             st.session_state.pop("result", None)
             st.error(f"Search failed: {e}")
+            st.info("Try again in a moment, or work with the saved sample data meanwhile.")
+            st.button("Use the saved sample data instead", on_click=use_sample_data, key="sample_from_search")
         finally:
             bar.empty()
 
@@ -414,6 +594,8 @@ with tab_search:
     if "eu_error" in st.session_state:
         st.divider()
         st.error(f"EU search failed: {st.session_state['eu_error']}")
+        st.info("The Spanish results (if any) are still shown. Try the EU search again later, or use the saved sample data.")
+        st.button("Use the saved sample data instead", on_click=use_sample_data, key="sample_from_eu")
 
     if "eu_result" in st.session_state:
         eu_res, eu_kws = st.session_state["eu_result"]
@@ -439,10 +621,10 @@ with tab_search:
 
 
 # ---------------------------------------------------------------------- 4 rank
-with tab_rank:
+with tab_rank, guarded("Rank"):
     st.caption("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
                "Your organisation name is not sent.")
-    st.caption(f"AI model: `{ranking.MODEL}` (development setting). The AI only recommends: you choose the grant. "
+    st.caption(f"AI model: `{model_label()}`. The AI only recommends: you choose the grant. "
                "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.")
 
     bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
@@ -469,11 +651,13 @@ with tab_rank:
                 gap_line = fg.headline(result) if result is not None else "Funding gap not calculated."
                 with st.spinner("Asking Claude to rank the calls…"):
                     st.session_state["rank_result"] = ranking.rank(
-                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force)
+                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET, cache_dir=session_cache_dir("ranking"))
             except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                 st.session_state.pop("rank_result", None)
                 st.error(str(e))
 
+    if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+        st.caption(online.budget_line(BUDGET))
     rr = st.session_state.get("rank_result")
     if rr is not None:
         st.divider()
@@ -509,7 +693,7 @@ def chosen_row():
     return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
 
 
-with tab_draft:
+with tab_draft, guarded("Draft"):
     row = chosen_row()
     if row is None:
         st.info("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back.")
@@ -519,9 +703,10 @@ with tab_draft:
         st.subheader(c.get("title") or "(no title)")
         dl = guardrails.call_deadline(c)
         st.markdown(f"Deadline (checked in code): **{dl.strftime('%d %b %Y') if dl else 'not found'}**")
+        show_closing(c)
         st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
                    "sent to Claude (Anthropic). Your organisation name is not sent. "
-                   f"AI model: `{drafting.MODEL}` (development setting). Section: no budget (out of scope).")
+                   f"AI model: `{model_label()}`. Section: no budget (out of scope).")
         codes = list(drafting.LANGUAGES)
         lang = st.selectbox("Language of the draft", codes, key=f"draft_lang_{key}",
                             index=codes.index(drafting.default_language(it["source"])),
@@ -547,7 +732,8 @@ with tab_draft:
                     profile = ps.normalise(current_profile())
                     with st.spinner("Reading the call's rules and asking Claude to write the draft…"):
                         res_ = drafting.write_draft(profile, it, lang, rank_ai=row["ai"], today=date.today(),
-                                                    force=force, offline=offline)
+                                                    force=force, offline=offline, budget=BUDGET,
+                                                    cache_dir=session_cache_dir("drafting"))
                     st.session_state["draft"] = {"key": key, "lang": lang, "result": res_, "orig": dict(res_.sections)}
                     for sec in drafting.SECTIONS:
                         st.session_state[wkey(sec)] = res_.sections[sec]
@@ -555,13 +741,15 @@ with tab_draft:
                 except (drafting.DraftError, ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                     st.error(str(e))
 
+        if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+            st.caption(online.budget_line(BUDGET))
         if has_draft:
             res_ = stored["result"]
             st.warning(drafting.DISCLAIMER["en"])
             st.info("**This run:** " + res_.cost.line())
             for n in res_.rules.notes:
                 st.warning(n)
-            if res_.rules.read_rules:
+            if res_.rules.read_rules and not res_.rules.notes:      # a note means it was only partly read: no "read" banner
                 st.success("The call's rules text was read for this draft"
                            + (f" ({res_.rules.doc_name})." if res_.rules.doc_name else "."))
             for w in res_.warnings:
@@ -587,3 +775,41 @@ with tab_draft:
                                file_name=base + ".md", mime="text/markdown")
             d2.download_button("Download .txt", drafting.export(c, lang, texts, res_.questions, "txt"),
                                file_name=base + ".txt", mime="text/plain")
+
+
+# ---------------------------------------------------------------------- costs
+with tab_costs, guarded("Costs"):
+    st.caption("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
+               "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs.")
+    steps = cost_log.by_step()
+    labels = {"ranking": "4 · Rank (AI ranking of up to 20 calls)", "drafting": "5 · Draft (first application draft)"}
+    rows = [{"Step": "3 · Search (BDNS + EU portal)", "Billed runs": "-", "From cache": "-", "Input tokens": "-",
+             "Output tokens": "-", "Total $": "0.0000 (free)", "Cost per task $": "0.0000"}]
+    for key in ("ranking", "drafting"):
+        s = steps.get(key)
+        if s:
+            rows.append({"Step": labels[key], "Billed runs": s["billed_runs"], "From cache": s["cached_runs"],
+                         "Input tokens": f"{s['input_tokens']:,}", "Output tokens": f"{s['output_tokens']:,}",
+                         "Total $": f"{s['billed_usd']:.4f}", "Cost per task $": f"{s['avg_usd']:.4f}"})
+        else:
+            rows.append({"Step": labels[key], "Billed runs": 0, "From cache": 0, "Input tokens": "0", "Output tokens": "0",
+                         "Total $": "0.0000", "Cost per task $": "-"})
+    total = cost_log.summary()
+    rows.append({"Step": "All steps", "Billed runs": total["billed_runs"], "From cache": total["runs"] - total["billed_runs"],
+                 "Input tokens": f"{total['input_tokens']:,}", "Output tokens": f"{total['output_tokens']:,}",
+                 "Total $": f"{total['billed_usd']:.4f}", "Cost per task $": ""})
+    st.table(rows)
+    if steps.get("ranking", {}).get("billed_runs") and steps.get("drafting", {}).get("billed_runs"):
+        both = steps["ranking"]["avg_usd"] + steps["drafting"]["avg_usd"]
+        st.metric("Average cost to rank and draft one grant", f"${both:.4f}",
+                  help="Average billed Rank run + average billed Draft run. Runs answered from the cache cost nothing.")
+    if BUDGET is not None:
+        st.info(online.budget_line(BUDGET))
+    st.markdown(f"**Model in use:** `{model_label()}`. Prices are USD per million tokens, "
+                f"verified on {cost_log.PRICES_VERIFIED_ON}; Haiku 5.5 charges the higher rate when a prompt is over "
+                "100,000 tokens (the app refuses to send more than about 50,000).")
+    st.table(cost_log.price_table())
+    st.download_button("Download the run log (CSV)", cost_log.log_as_csv(), file_name="grant_finder_costs.csv",
+                       mime="text/csv")
+    if ONLINE:
+        st.caption("Online, this log lives on the server and starts again if the server restarts.")

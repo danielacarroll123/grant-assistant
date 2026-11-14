@@ -22,7 +22,6 @@ import cost_log
 import guardrails as gr
 from sources import bdns
 
-MODEL = "claude-haiku-5-5"      # development model; change here to use Sonnet later
 PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
@@ -303,7 +302,8 @@ def make_client():
     except ImportError:
         pass
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise RankingError("No API key found. Put ANTHROPIC_API_KEY in the .env file (see .env.example).")
+        raise RankingError("No API key found. Locally: put ANTHROPIC_API_KEY in the .env file (see .env.example). "
+                           "Online: the app owner must add it to the app's secrets.")
     import anthropic
     return anthropic.Anthropic(max_retries=2, timeout=90.0)
 
@@ -400,17 +400,19 @@ def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list
 
 
 def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None = None, client=None,
-         model: str = MODEL, force: bool = False, cache_dir: Path | None = None,
-         log_path: Path | None = None) -> RankingResult:
+         model: str | None = None, force: bool = False, cache_dir: Path | None = None,
+         log_path: Path | None = None, budget: cost_log.Budget | None = None) -> RankingResult:
     """Rank the best MAX_CALLS calls. Call this only from a button click."""
     today = today or date.today()
+    model = model or cost_log.current_model()
     cache_dir = cache_dir or CACHE_DIR
     sel = select_candidates(bdns_calls, eu_calls, profile, today)
     if not sel.items:
         raise RankingError("There are no open calls with an official link to rank. Run a search first.")
 
     system, user = build_messages(profile, gap_line, sel.items)
-    cost_log.check_input_size(cost_log.estimate_tokens(system + user))   # refuses > ~50K tokens
+    est_tokens = cost_log.estimate_tokens(system + user)
+    cost_log.check_input_size(est_tokens)   # refuses > ~50K tokens
     key = cache_key(model, profile, gap_line, sel.items)
     valid_ids = {it["id"] for it in sel.items}
 
@@ -423,6 +425,8 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
         ranked, unranked = merge(sel.items, rows)
         return RankingResult(ranked, unranked, run, cached.get("warnings", []), sel, cached.get("stop_reason"))
 
+    if budget:
+        budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
     client = client or make_client()
     with cost_log.Timer() as t:
         try:
@@ -441,6 +445,8 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
                            path=log_path,
                            cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                            cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
+    if budget:
+        budget.record(run)
     stop = getattr(resp, "stop_reason", None)
     if stop == "refusal":
         raise RankingError("The AI declined to answer this request. Nothing was shown.")

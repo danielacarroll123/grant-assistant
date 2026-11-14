@@ -312,7 +312,7 @@ def test_bad_answers_are_not_cached(tmp_path):
 
 def test_corrupt_cache_file_is_ignored(tmp_path):
     items = rk.select_candidates([bdns(1)], [], PROFILE, TODAY).items
-    key = rk.cache_key(rk.MODEL, PROFILE, GAP, items)
+    key = rk.cache_key(cost_log.DEFAULT_MODEL, PROFILE, GAP, items)
     (tmp_path / "c").mkdir()
     (tmp_path / "c" / f"{key}.json").write_text("{broken")
     res, client = run([bdns(1)], tmp=tmp_path)
@@ -368,3 +368,45 @@ def test_ranking_sends_the_right_thinking_setting_per_model(tmp_path, model, thi
     kw = client.requests[0]
     assert kw["thinking"] == {"type": thinking} and kw["model"] == model
     assert not {"temperature", "top_p", "top_k"} & set(kw)
+
+
+def test_ai_model_secret_switches_ranking_and_drafting_without_code_change(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
+    _, client = run([bdns(1)], tmp=tmp_path)
+    assert client.requests[0]["model"] == "claude-sonnet-5-5" and client.requests[0]["thinking"] == {"type": "between_tools"}
+    monkeypatch.setenv("AI_MODEL", "claude-nonsense")
+    with pytest.raises(cost_log.CostLogError, match="not supported"):
+        run([bdns(1)], tmp=tmp_path / "x")
+
+
+# ---- spending limits ------------------------------------------------------------------------
+
+def test_ranking_is_blocked_before_any_api_call_when_the_budget_is_used_up(tmp_path):
+    log = tmp_path / "log.jsonl"
+    budget = cost_log.Budget(session_limit=0.001, log_path=log)      # worst case of one run is about $0.005
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    with pytest.raises(cost_log.BudgetError, match="session"):
+        rk.rank(PROFILE, GAP, [bdns(1)], [], today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log, budget=budget)
+    assert client.n_calls == 0
+
+
+def test_cache_hits_are_free_even_when_the_budget_is_exhausted(tmp_path):
+    log = tmp_path / "log.jsonl"
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    kw = dict(today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log)
+    rk.rank(PROFILE, GAP, [bdns(1)], [], **kw)
+    exhausted = cost_log.Budget(total_limit=0.0, session_limit=0.0, log_path=log)
+    res = rk.rank(PROFILE, GAP, [bdns(1)], [], budget=exhausted, **kw)
+    assert res.cost.cached and client.n_calls == 1
+    with pytest.raises(cost_log.BudgetError):
+        rk.rank(PROFILE, GAP, [bdns(1)], [], budget=exhausted, force=True, **kw)
+    assert client.n_calls == 1
+
+
+def test_a_paid_run_is_added_to_the_session_spend_and_total(tmp_path):
+    log = tmp_path / "log.jsonl"
+    budget = cost_log.Budget(total_limit=2.0, session_limit=0.5, log_path=log)
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    res = rk.rank(PROFILE, GAP, [bdns(1)], [], today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log, budget=budget)
+    assert budget.session_spent == pytest.approx(res.cost.cost_usd) and res.cost.cost_usd > 0
+    assert cost_log.total_spent(log) == pytest.approx(res.cost.cost_usd)

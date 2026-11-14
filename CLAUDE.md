@@ -44,7 +44,10 @@ profile_store.py       profile validation + JSON save/load in data/profiles/
 ranking.py             AI ranking prompt + JSON parsing
 drafting.py            AI draft prompt, [VERIFY] marking, questions list, md/txt export
 guardrails.py          source/deadline checks, "verify" marking
-cost_log.py            tokens and cost per run
+cost_log.py            tokens and cost per run, model choice (DEFAULT_MODEL / AI_MODEL), spending limits
+online.py              online mode: secrets, password check, spending-limit settings
+.streamlit/            config.toml + secrets.toml.example (real secrets.toml is git-ignored)
+requirements.txt       pinned runtime dependencies (requirements-dev.txt adds pytest)
 data/                  saved sample API responses in data/bdns/ and data/eu/ (offline dev and tests);
                        data/profiles/ = NGO profiles (git-ignored except the made-up example);
                        data/cache/ = API detail cache (git-ignored)

@@ -140,3 +140,46 @@ def test_profile_caption_is_accurate(env):
     text = " ".join(c.value for c in at.caption)
     assert "nothing here is sent" not in text
     assert "your organisation name is not" in text and "sent to Claude (Anthropic)" in text
+
+
+# ---- Step E fixes: closing soon, EU label ---------------------------------------------------------
+
+def _search_state(at, end_dates):
+    from datetime import date
+    calls = [make_call(i, end=d, type="Concurrencia competitiva") for i, d in enumerate(end_dates)]
+    at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=len(calls)), ["x"], ["CATALUÑA"])
+    return at.run()
+
+
+def test_search_cards_say_when_a_call_closes_and_warn_when_it_is_too_soon(env):
+    from datetime import date, timedelta
+    soon = (date.today() + timedelta(days=1)).isoformat()
+    later = (date.today() + timedelta(days=60)).isoformat()
+    at = _search_state(AppTest.from_file(APP, default_timeout=60).run(), [soon, later])
+    assert not at.exception
+    assert any("Closes tomorrow: probably too soon" in w.value for w in at.warning)
+    assert any(c.value == "Closes in 60 days." for c in at.caption)
+
+
+def test_rank_cards_show_the_closing_note_too(env):
+    from datetime import date, timedelta
+    at = start(1)
+    at.session_state["result"][0].open_calls[0]["end_date"] = (date.today() + timedelta(days=3)).isoformat()
+    at.run()
+    rank_button(at).click().run()
+    assert any("Closes in 3 days: probably too soon" in w.value for w in at.warning)
+
+
+def test_eu_cards_do_not_say_keyword_match_no(env):
+    from sources import eu_portal
+    from tests.test_ranking import eu
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    c1, c2 = eu(1), eu(2)
+    c1["keyword_match"], c2["keyword_match"] = False, True
+    for c in (c1, c2):
+        c.update({"portal_status": "open", "type_of_action": "Grants"})
+    at.session_state["eu_result"] = (eu_portal.EUResult(open_calls=[c1, c2], searched=2), ["x"])
+    at.run()
+    text = " ".join(m.value for m in at.markdown)
+    assert not at.exception and "Keyword match" not in text
+    assert "listed by NGO programme" in text and "matches" in text

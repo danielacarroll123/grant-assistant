@@ -1,6 +1,5 @@
-streamlit
-requests
-python-dotenv
-anthropic
-pytest
-pypdf
+streamlit==1.67.0
+requests==2.34.2
+python-dotenv==1.2.4
+anthropic==2.8.0
+pypdf==7.1.0

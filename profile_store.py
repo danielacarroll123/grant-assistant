@@ -114,8 +114,36 @@ def list_profiles(directory: Path | None = None) -> list[str]:
     return sorted(p.stem for p in d.glob("*.json")) if d.is_dir() else []
 
 
+MAX_UPLOAD_BYTES = 1024 * 1024   # 1 MB, the same limit the upload box shows (a profile is a few KB)
+
+
+def dumps(profile: dict) -> str:
+    """The validated profile as JSON text (for the download button). Raises ProfileError if it is not valid yet."""
+    return json.dumps(normalise(profile), ensure_ascii=False, indent=2)
+
+
+def loads(data) -> dict:
+    """A profile from uploaded JSON (bytes or text): size-capped, parsed, validated. Raises ProfileError."""
+    raw = data.encode("utf-8") if isinstance(data, str) else bytes(data or b"")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise ProfileError("That file is too big to be a profile (the limit is 1 MB).")
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise ProfileError("That file is not a valid profile: it is not readable JSON.") from None
+    if not isinstance(parsed, dict):
+        raise ProfileError("That file is not a valid profile: a profile is a JSON object.")
+    return normalise(parsed)
+
+
 def save_profile(profile: dict, name: str | None = None, directory: Path | None = None) -> Path:
-    """Validate and save under data/profiles/<slug>.json (atomic write). Refuses the example's name."""
+    """Validate and save under data/profiles/<slug>.json (atomic write). Refuses the example's name.
+    Online, saving on the server is switched off: other testers share it (use dumps() / the download button)."""
+    if directory is None:
+        from online import is_online
+        if is_online():
+            raise ProfileError("Profiles are not saved on the server when the app runs online. "
+                               "Use 'Download my profile' and upload it next time.")
     d = directory or PROFILE_DIR
     p = normalise(profile)
     slug = slugify(name or p["name"])

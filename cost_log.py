@@ -13,6 +13,7 @@ No profile or call text is ever written to the log: only counts, model name and 
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -27,6 +28,20 @@ PRICES: dict[str, list[tuple[float, float, float]]] = {
     "claude-haiku-5-5": [(100_000, 0.10, 0.50), (float("inf"), 0.50, 2.50)],
     "claude-sonnet-5-5": [(float("inf"), 2.00, 10.00)],
 }
+
+# The one place that decides which model is used. Set the AI_MODEL environment variable / Streamlit secret to
+# override it without a code change (it must be a model in PRICES, which also has its request settings).
+DEFAULT_MODEL = "claude-haiku-5-5"      # for the demo: "claude-sonnet-5-5"
+
+
+def current_model() -> str:
+    name = (os.environ.get("AI_MODEL") or "").strip()
+    if not name:
+        return DEFAULT_MODEL
+    if name not in PRICES or name not in MODEL_SETTINGS:
+        raise CostLogError(f"AI_MODEL '{name}' is not supported. Use one of: {', '.join(sorted(PRICES))}.")
+    return name
+
 
 # Request settings that differ per model. VERIFIED against the official docs on 14 Nov 2026
 # (platform.claude.com/docs/en/models/haiku-5-5/migration-guide, .../sonnet-5-5/migration-guide,
@@ -55,6 +70,10 @@ CHARS_PER_TOKEN = 3.0  # Spanish/Catalan text is about 3.5-4; 3 overestimates on
 
 class CostLogError(Exception):
     """Unknown model, or a prompt that is too large to send."""
+
+
+class BudgetError(CostLogError):
+    """A spending limit would be exceeded: nothing was sent."""
 
 
 def estimate_tokens(text: str) -> int:
@@ -119,13 +138,56 @@ def log_run(step: str, model: str, input_tokens: int, output_tokens: int, n_call
         "prices_verified_on": PRICES_VERIFIED_ON,
     }
     target = path or LOG_FILE
+    base = None if cached else total_spent(target)   # read the file BEFORE appending, so nothing is counted twice
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
     except OSError:
-        pass  # logging must never break the app
+        pass  # logging must never break the app (the running total below still counts the spend)
+    if base is not None:
+        _TOTALS[target] = base + cost
     return RunCost(model, int(input_tokens), int(output_tokens), cost, cached)
+
+
+# Total billed spend per log file, kept in the running process. Starts from the file (if it still exists), then
+# grows with every billed run, so the total survives an unwritable log; it starts again if the server restarts
+# and the file is gone.
+_TOTALS: dict[Path, float] = {}
+
+
+def total_spent(path: Path | None = None) -> float:
+    target = path or LOG_FILE
+    if target not in _TOTALS:
+        _TOTALS[target] = summary(target)["billed_usd"]
+    return _TOTALS[target]
+
+
+@dataclass
+class Budget:
+    """Spending limits for the deployed app: total (all visitors, in this running process) and per session.
+    check() runs before every paid call, with the worst case (full max_tokens of output); cache hits cost
+    nothing and never reach it. No limits (None) = no check, as when running locally."""
+    total_limit: float | None = None
+    session_limit: float | None = None
+    session_spent: float = 0.0
+    log_path: Path | None = None
+
+    def check(self, model: str, est_input_tokens: int, max_tokens: int) -> None:
+        worst = cost_usd(model, est_input_tokens, max_tokens)
+        total = total_spent(self.log_path)
+        if self.total_limit is not None and total + worst > self.total_limit:
+            raise BudgetError(f"The app's total AI spending limit has been reached (${total:.2f} used of "
+                              f"${self.total_limit:.2f}). Ranking and drafting are paused; searching and editing still "
+                              "work. Please tell the app owner.")
+        if self.session_limit is not None and self.session_spent + worst > self.session_limit:
+            raise BudgetError(f"Your session's AI spending limit has been reached (${self.session_spent:.2f} used of "
+                              f"${self.session_limit:.2f}). Ranking and drafting are paused for this session. "
+                              "Please tell the app owner if you need more.")
+
+    def record(self, run: "RunCost") -> None:
+        if not run.cached:
+            self.session_spent += run.cost_usd
 
 
 def read_log(path: Path | None = None) -> list[dict]:
@@ -155,6 +217,54 @@ def summary(path: Path | None = None) -> dict:
         "output_tokens": sum(r.get("output_tokens", 0) for r in rows if not r.get("cached")),
         "billed_usd": round(sum(r["billed_usd"] for r in rows), 6),
     }
+
+
+def by_step(path: Path | None = None) -> dict[str, dict]:
+    """Per step (ranking, drafting, ...): runs, cached runs, tokens and billed USD, plus the average per billed run."""
+    out: dict[str, dict] = {}
+    for r in read_log(path):
+        s = out.setdefault(str(r.get("step") or "?"), {"runs": 0, "billed_runs": 0, "cached_runs": 0, "input_tokens": 0,
+                                                       "output_tokens": 0, "billed_usd": 0.0})
+        s["runs"] += 1
+        if r.get("cached"):
+            s["cached_runs"] += 1
+            continue
+        s["billed_runs"] += 1
+        s["input_tokens"] += int(r.get("input_tokens") or 0)
+        s["output_tokens"] += int(r.get("output_tokens") or 0)
+        s["billed_usd"] += float(r["billed_usd"])
+    for s in out.values():
+        n = s["billed_runs"]
+        s["avg_usd"] = s["billed_usd"] / n if n else 0.0
+        s["avg_input_tokens"] = s["input_tokens"] // n if n else 0
+        s["avg_output_tokens"] = s["output_tokens"] // n if n else 0
+    return out
+
+
+CSV_COLUMNS = ("time", "step", "model", "input_tokens", "output_tokens", "billed_usd", "cached", "n_calls", "seconds")
+
+
+def log_as_csv(path: Path | None = None) -> str:
+    """The run log as CSV (counts, model and cost only: no profile or call text is ever logged)."""
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(CSV_COLUMNS)
+    for r in read_log(path):
+        w.writerow([r.get(k, "") for k in CSV_COLUMNS])
+    return buf.getvalue()
+
+
+def price_table() -> list[dict]:
+    """USD per million tokens for every model we know, with the prompt-size tiers spelled out."""
+    rows = []
+    for model, tiers in PRICES.items():
+        for upto, p_in, p_out in tiers:
+            rows.append({"Model": model, "Prompt size": "any" if upto == float("inf") and len(tiers) == 1 else
+                         (f"up to {int(upto):,} tokens" if upto != float("inf") else "over 100,000 tokens"),
+                         "Input $/M tokens": p_in, "Output $/M tokens": p_out})
+    return rows
 
 
 class Timer:
