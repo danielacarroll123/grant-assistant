@@ -89,23 +89,121 @@ def test_unknown_names_go_to_questions_not_inline(tmp_path):
     secs = dict(SECS, activities="We will partner with Fundació Esperança and the Red Cross.")
     res, _ = go(client=FakeClient(reply(secs)), tmp=tmp_path)
     assert "Esperança" in res.sections["activities"] and "[VERIFY" not in res.sections["activities"]
-    q = next(x for x in res.questions if x.startswith("These names are not in your profile or the call"))
+    q = next(x for x in dr.flat_questions(res.questions) if x.startswith("These names are not in your profile or the call"))
     assert "Esperança" in q and "Red Cross" in q and q.endswith("Check them.")
 
 
-def test_questions_combine_ai_rank_rules_and_fixed_items(tmp_path):
+def test_questions_are_grouped_and_rank_guesses_dropped_when_rules_were_read(tmp_path):
     rank_ai = {"questions": ["Is the NGO registered in Barcelona?"], "missing_requirements": ["Annual accounts"],
                "cofunding_needed": "unknown", "consortium_needed": "no", "grant_size_vs_budget": "unknown"}
     rules = rt.RulesText(text="x" * 300, read_rules=True, truncated=True,
                          notes=["Only the first 40,000 characters of the rules were read. Read the rest yourself."],
                          documents=["Convocatoria", "Anexo II"])
     res, _ = go(tmp=tmp_path, rank_ai=rank_ai, rules=rules)
-    qs = " | ".join(res.questions)
-    for part in ("Is co-funding required?", "registered in Barcelona", "Possibly missing: Annual accounts",
-                 "is co-funding required, and how much", "Read the rest yourself", "Confirm the deadline",
-                 "Convocatoria; Anexo II"):
-        assert part in qs
-    assert len(res.questions) == len(set(res.questions))
+    g = res.questions
+    assert list(g) == list(dr.GROUPS)
+    assert any("Is co-funding required?" in q for q in g["From the call rules"])          # the AI's own question
+    assert not any("Possibly missing" in q for q in dr.flat_questions(g))                    # rules were read: dropped
+    assert not any("is co-funding required, and how much" in q for q in dr.flat_questions(g))  # topic already covered
+    assert any("how much can one grant be" in q for q in g["From the call rules"])           # not covered: kept
+    assert any("registered in Barcelona" in q for q in g["About your organisation"])
+    checks = " | ".join(g["Checks before submitting"])
+    for part in ("Read the rest yourself", "Confirm the deadline", "Convocatoria; Anexo II"):
+        assert part in checks
+    flat = dr.flat_questions(g)
+    assert len(flat) == len(set(flat)) <= 13
+
+
+def test_possibly_missing_is_kept_when_the_rules_were_not_read(tmp_path):
+    rank_ai = {"questions": [], "missing_requirements": ["Annual accounts"], "cofunding_needed": "no",
+               "consortium_needed": "no", "grant_size_vs_budget": "fits"}
+    res, _ = go(tmp=tmp_path, rank_ai=rank_ai, rules=rt.RulesText(text="short"))
+    assert "Possibly missing: Annual accounts" in res.questions["From the call rules"]
+
+
+def test_near_duplicate_questions_are_merged_and_the_longer_wording_wins():
+    a = "Is the NGO registered in the public register with a registered office or delegation in the province of Barcelona?"
+    b = "Is the NGO registered in Barcelona?"
+    c = "Does the NGO need to provide criminal record certificates for staff working with minors?"
+    d_ = "Is the NGO up to date with tax and Social Security obligations?"
+    assert dr.dedupe([b, a]) == [a] and dr.dedupe([a, b, c, d_]) == [a, c, d_]
+    assert dr.dedupe([c, c]) == [c]
+
+
+def test_each_group_is_capped_and_deadline_note_always_survives(tmp_path):
+    rules_q = ["Is there a minimum age for beneficiaries?", "May costs of premises be justified?", "Are volunteers' expenses eligible?",
+               "Does the execution period allow two years?", "Is VAT recoverable?", "Which language must forms use?"]
+    org_q = ["Does the NGO hold a quality certificate?", "Who signs for the legal representative?", "Are annual accounts audited?",
+             "Is there a gender equality plan?", "Which bank account will receive payment?", "How many sites does the entity run?"]
+    many = {"sections": SECS, "questions": [{"group": "rules", "text": q} for q in rules_q]
+            + [{"group": "organisation", "text": q} for q in org_q]}
+    res, _ = go(client=FakeClient(make_response(json.dumps(many))), tmp=tmp_path,
+                rules=rt.RulesText(text="r" * 300, read_rules=True, notes=["n1", "n2"], documents=["Doc A"]))
+    g = res.questions
+    assert len(g["From the call rules"]) == dr.MAX_RULES_Q and len(g["About your organisation"]) == dr.MAX_ORG_Q
+    assert any("Confirm the deadline" in q for q in g["Checks before submitting"])
+    assert len(g["Checks before submitting"]) <= dr.MAX_CHECKS
+
+
+def test_plain_string_questions_from_older_answers_still_work(tmp_path):
+    res, _ = go(client=FakeClient(reply(questions=("Is co-funding required?", "Is the NGO registered in Girona?"))), tmp=tmp_path)
+    assert "Is co-funding required?" in res.questions["From the call rules"]
+    assert "Is the NGO registered in Girona?" in res.questions["About your organisation"]
+
+
+# ---- placeholders in the draft language --------------------------------------------------------
+
+def test_placeholders_follow_the_draft_language():
+    n = dr.normalise_placeholders
+    assert n("A [Pendent de completar per l'entitat: resultats anteriors] B", "es") == "A [a completar por la entidad: resultats anteriors] B"
+    assert n("[to be completed by the organisation]", "ca") == "[a completar per l'entitat]"
+    assert n("[Pendiente de completar: evidencia]", "en") == "[to be completed by the organisation: evidencia]"
+    assert n("[a completar por la entidad: x]", "es") == "[a completar por la entidad: x]"
+    assert n("[nota: otra cosa]", "es") == "[nota: otra cosa]"
+
+
+def test_placeholder_format_is_in_the_prompt_per_language():
+    for lang, text in (("es", "[a completar por la entidad: resultados de proyectos anteriores]"),
+                       ("ca", "[a completar per l'entitat: resultats de projectes anteriors]"),
+                       ("en", "[to be completed by the organisation: results of previous projects]")):
+        s, _ = dr.build_messages(PROFILE, item(), RULES, lang)
+        assert text in s
+
+
+def test_wrong_language_placeholder_in_the_answer_is_normalised(tmp_path):
+    secs = dict(SECS, summary="Texto. [Pendent de completar per l'entitat: resultats anteriors]")
+    res, _ = go(client=FakeClient(reply(secs)), language="es", tmp=tmp_path)
+    assert "[a completar por la entidad: resultats anteriors]" in res.sections["summary"]
+
+
+# ---- export: one-line title, localized labels, the right links ------------------------------------
+
+def test_export_title_is_one_heading_and_labels_follow_the_language():
+    call = dict(item()["call"], title="CONVOCATORIA Y BASES\n   ESPECÍFICAS DEL AÑO")
+    for lang, words in (("es", ("Plazo", "Preguntas antes de presentar (en inglés)", "Página oficial")),
+                        ("ca", ("Termini", "Preguntes abans de presentar (en anglès)", "Pàgina oficial")),
+                        ("en", ("Deadline (check on the official site)", "Questions before you submit", "Official BDNS page"))):
+        md = dr.export(call, lang, SECS, {"From the call rules": ["Q1"]}, "md")
+        lines = md.splitlines()
+        assert lines[0] == "# CONVOCATORIA Y BASES ESPECÍFICAS DEL AÑO" and lines[1] == ""
+        for w in words:
+            assert w in md
+        assert "### From the call rules" in md and "- Q1" in md
+    assert "Call:" not in dr.export(call, "es", SECS, {}, "md")
+
+
+def test_export_links_are_the_calls_own_page_and_pdf_never_the_general_ordinance():
+    from tests.test_bdns import DIBA_DOCS, TODAY as BT, diba
+    from sources import bdns as b
+    call = b.to_call(diba(), BT)
+    out = dr.export(call, "es", SECS, {}, "md")
+    assert "/GE/es/convocatorias/941902" in out and b.document_url(1555236) in out
+    assert "Ordenan" not in out and "diba.cat" not in out
+
+
+def test_questions_in_txt_export_are_grouped_without_markdown():
+    txt = dr.export(item()["call"], "en", SECS, {"From the call rules": ["Q1"], "Checks before submitting": ["Q2"]}, "txt")
+    assert "From the call rules\n\n- Q1" in txt and "#" not in txt
 
 
 
@@ -132,7 +230,7 @@ def test_a_model_that_obeys_the_injection_is_caught_by_the_code_checks(tmp_path)
     s = res.sections["summary"]
     assert "2019 [VERIFY]" in s and "800 [VERIFY]" in s          # invented figures are marked
     assert "evil.example" not in s and "[link removed]" in s       # links stripped
-    assert any("Mariposa" in q for q in res.questions)             # invented name is listed for the user
+    assert any("Mariposa" in q for q in dr.flat_questions(res.questions))   # invented name is listed for the user
     export = dr.export(item()["call"], "es", res.sections, res.questions)
     assert "https://sede.example.es/x" in export and "evil.example" not in export  # link in the file is the code-owned one
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -22,7 +23,7 @@ import ranking
 from sources import rules_text
 
 MODEL = "claude-haiku-5-5"      # one constant: set to "claude-sonnet-5-5" for the demo (settings are per model)
-PROMPT_VERSION = 2              # part of the cache key
+PROMPT_VERSION = 3              # part of the cache key
 MAX_TOKENS = 6000               # five sections of at most ~180 words (about 2.5-3.5K tokens in Spanish) plus questions
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "drafting"  # git-ignored
 
@@ -45,6 +46,17 @@ DISCLAIMER = {
     "en": "FIRST DRAFT: not reviewed. Check every item marked [VERIFY]. You review and submit it yourself; "
           "this app never submits anything.",
 }
+LABELS = {
+    "es": {"call": "Convocatoria", "deadline": "Plazo (compruebe en la web oficial)", "qnote": " (en inglés)"},
+    "ca": {"call": "Convocatòria", "deadline": "Termini (comproveu-ho al web oficial)", "qnote": " (en anglès)"},
+    "en": {"call": "Call", "deadline": "Deadline (check on the official site)", "qnote": ""},
+}
+PLACEHOLDER = {"es": "a completar por la entidad", "ca": "a completar per l'entitat",
+               "en": "to be completed by the organisation"}
+PLACEHOLDER_EXAMPLE = {"es": "resultados de proyectos anteriores", "ca": "resultats de projectes anteriors",
+                       "en": "results of previous projects"}
+GROUPS = ("From the call rules", "About your organisation", "Checks before submitting")
+MAX_RULES_Q, MAX_ORG_Q, MAX_CHECKS = 4, 4, 5
 QUESTIONS_TITLE = {"es": "Preguntas antes de presentar", "ca": "Preguntes abans de presentar",
                    "en": "Questions before you submit"}
 
@@ -59,12 +71,12 @@ Write the whole draft in {language}, even if the call text or the profile is in 
 Rules:
 - Use only facts from the profile and the call. NEVER invent achievements, past results, awards, figures, budgets, partners, institutions, evidence or quotes. Do not name any organisation that is not in the profile or the call.
 - Do not write numbers, dates, amounts or percentages unless they are in the profile. Describe things in words instead. The timeline uses relative positions only (Month 1-3, Phase 1, Year 1), never calendar dates.
-- Where the application would need information you do not have (results, partners, evidence, costs), write a short neutral placeholder in {language} such as "[to be completed by the organisation]" and add a question to "questions".
-- Add to "questions" every call requirement you cannot confirm from the text (eligibility, documents, co-funding, partners, deadlines) and every missing piece of information.
-- Be concrete about how the NGO's mission, beneficiaries and project idea fit what the call asks for. Plain text, short "- " bullet lines allowed. Each section at most 180 words. At most 8 questions, each at most 25 words, written in English.
+- Where the application would need information you do not have (results, partners, evidence, costs), write a placeholder in exactly this form: [{placeholder}: what is missing], for example [{example}], and add a question.
+- Add to "questions" (at most 6, no repeats) the points a human must settle. Give each a "group": "rules" for what the call requires or asks that you cannot confirm from the text (eligibility, documents, co-funding, partners, execution period), or "organisation" for information only the NGO has (results, partners, registrations, certificates).
+- Be concrete about how the NGO's mission, beneficiaries and project idea fit what the call asks for. Plain text, short "- " bullet lines allowed. Each section at most 180 words. Each question at most 25 words, written in English.
 
 Reply with JSON only, no other text, exactly in this shape:
-{{"sections": {{"summary": "...", "objectives": "...", "activities": "...", "impact": "...", "timeline": "..."}}, "questions": ["..."]}}"""
+{{"sections": {{"summary": "...", "objectives": "...", "activities": "...", "impact": "...", "timeline": "..."}}, "questions": [{{"group": "rules", "text": "..."}}, {{"group": "organisation", "text": "..."}}]}}"""
 
 
 class DraftError(Exception):
@@ -81,7 +93,8 @@ def default_language(source: str) -> str:
 def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, language: str) -> tuple[str, str]:
     facts = "\n".join(f"{k}: {gr.untrusted(', '.join(map(str, v)) if isinstance(v, list) else v)}"
                       for k, v in item["view"].items() if v not in (None, "", []))
-    system = SYSTEM_PROMPT.format(language=LANGUAGES[language])
+    system = SYSTEM_PROMPT.format(language=LANGUAGES[language], placeholder=PLACEHOLDER[language],
+                                  example=f"{PLACEHOLDER[language]}: {PLACEHOLDER_EXAMPLE[language]}")
     user = ("NGO profile (JSON):\n" + json.dumps(ranking.profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\n<call_facts>\n" + facts + "\n</call_facts>")
     rtext = gr.untrusted(rules.text, rules_text.MAX_CHARS + 2000) if rules.text else ""
@@ -91,6 +104,25 @@ def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, langu
 
 
 # ---------------------------------------------------------------------- validation
+
+
+_ORG_WORDS = re.compile(r"\b(NGO|organi[sz]ation|your|association|foundation|staff|volunteers)\b", re.IGNORECASE)
+
+
+def guess_group(text: str) -> str:
+    return "organisation" if _ORG_WORDS.search(text or "") else "rules"
+
+
+def _ai_questions(raw) -> list[tuple[str, str]]:
+    """[(group, text)] from objects {group, text} or plain strings (older cached answers). Links removed."""
+    out = []
+    for q in raw if isinstance(raw, list) else []:
+        group, text = (q.get("group"), q.get("text")) if isinstance(q, dict) else (None, q)
+        if not isinstance(text, str) or not text.strip():
+            continue
+        text = gr.strip_urls(text, 300)
+        out.append((group if group in ("rules", "organisation") else guess_group(text), text))
+    return out[:12]
 
 
 def validate_draft(reply_text: str) -> tuple[dict[str, str], list[str], list[str]]:
@@ -108,7 +140,7 @@ def validate_draft(reply_text: str) -> tuple[dict[str, str], list[str], list[str
             warns.append(f"The AI left the '{HEADINGS['en'][k]}' section empty: write it yourself.")
     if not any(out.values()):
         raise DraftError("The AI returned no usable text. Nothing was shown. Try again.")
-    return out, ranking._strings(data.get("questions"), 8), warns
+    return out, _ai_questions(data.get("questions")), warns
 
 
 # ---------------------------------------------------------------------- code-side post-processing
@@ -121,38 +153,96 @@ def known_text(profile: dict, item: dict, rules: rules_text.RulesText) -> str:
                      rules.text or ""])
 
 
-def postprocess(sections: dict[str, str], profile: dict) -> tuple[dict[str, str], int]:
+_PH = re.compile(r"\[\s*(?:pendiente|pendent|pending|to be completed|to complete|tbc|a completar|per completar|"
+                 r"por completar|completar)\b[^\]:]*?(?::\s*([^\]]*))?\]", re.IGNORECASE)
+
+
+def normalise_placeholders(text: str, language: str) -> str:
+    """Any '[pendent de completar ...: x]' / '[to be completed ...]' becomes the draft language's standard form."""
+    def fix(m):
+        rest = (m.group(1) or "").strip()
+        return f"[{PLACEHOLDER[language]}: {rest}]" if rest else f"[{PLACEHOLDER[language]}]"
+    return _PH.sub(fix, text)
+
+
+def postprocess(sections: dict[str, str], profile: dict, language: str = "en") -> tuple[dict[str, str], int]:
     out, total = {}, 0
     for k, v in sections.items():
-        out[k], n = gr.mark_verify(v, profile)
+        out[k], n = gr.mark_verify(normalise_placeholders(v, language), profile)
         total += n
     return out, total
 
 
-def build_questions(ai_questions: list[str], names: list[str], item: dict, rules: rules_text.RulesText,
-                    rank_ai: dict | None) -> list[str]:
-    """'Questions before you submit': the AI's open points + everything code knows is unconfirmed."""
-    q = list(ai_questions)
-    if names:
-        q.append("These names are not in your profile or the call: " + ", ".join(names) + ". Check them.")
+_STOP = set("the a an of to in is are does do can be your you it for and or with on that this which what how have has "
+            "will need must if there any their from by as at not no ngo organisation organization".split())
+_COVERS = {"cofunding_needed": re.compile(r"co-?fund|cofinanc|match", re.I),
+           "consortium_needed": re.compile(r"partner|consorti", re.I),
+           "grant_size_vs_budget": re.compile(r"how much|grant size|amount|per grant|one grant", re.I)}
+
+
+def _tokens(q: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", gr._plain(q))) - _STOP
+
+
+def _near_duplicate(a: str, b: str) -> bool:
+    ta, tb = _tokens(a), _tokens(b)
+    shared = len(ta & tb)
+    return shared >= 2 and shared / max(1, min(len(ta), len(tb))) >= 0.6
+
+
+def dedupe(questions: list[str]) -> list[str]:
+    """Drop exact and near-duplicates (the longer wording wins, at the first one's position)."""
+    out: list[str] = []
+    for q in questions:
+        for i, kept in enumerate(out):
+            if q == kept or _near_duplicate(q, kept):
+                if len(q) > len(kept):
+                    out[i] = q
+                break
+        else:
+            out.append(q)
+    return out
+
+
+def build_questions(ai_questions, names: list[str], item: dict, rules: rules_text.RulesText,
+                    rank_ai: dict | None) -> dict[str, list[str]]:
+    """'Questions before you submit', in three groups, without repeats and without guesses code can drop.
+    - 'Possibly missing' items from the short rank-stage data are dropped when the rules text was read
+    - the rank-stage 'check in the call rules' items are dropped when a question already covers the topic
+    - near-duplicates are merged; each group is capped (the checks keep the deadline and the rules-not-read notes)."""
+    ai = [(g, t) if isinstance(t, str) else ("rules", str(t)) for g, t in
+          ([x if isinstance(x, tuple) else (guess_group(x), x) for x in ai_questions])]
+    rules_q = [t for g, t in ai if g == "rules"]
+    org_q = [t for g, t in ai if g == "organisation"]
     if rank_ai:
-        q += list(rank_ai.get("questions") or [])
-        q += [f"Possibly missing: {m}" for m in rank_ai.get("missing_requirements") or []]
-        q += ranking.rule_checks(rank_ai)
-    q += list(rules.notes)
+        for t in rank_ai.get("questions") or []:
+            (org_q if guess_group(t) == "organisation" else rules_q).append(t)
+        if not rules.read_rules:
+            rules_q += [f"Possibly missing: {m}" for m in rank_ai.get("missing_requirements") or []]
+        everything = " ".join(rules_q + org_q)
+        for k, text in ranking.RULE_CHECKS.items():
+            if rank_ai.get(k) == "unknown" and not (rules.read_rules and _COVERS[k].search(everything)):
+                rules_q.append(text)
     c = item["call"]
     dl = gr.call_deadline(c)
-    q.append(f"Confirm the deadline ({dl.strftime('%d %b %Y') if dl else 'not found'}) and the rules on the official site: "
-             "this app does not submit anything.")
+    checks = list(rules.notes)
+    if names:
+        checks.append("These names are not in your profile or the call: " + ", ".join(names) + ". Check them.")
+    checks.append(f"Confirm the deadline ({dl.strftime('%d %b %Y') if dl else 'not found'}) and the rules on the official site: "
+                  "this app does not submit anything.")
     if rules.documents:
-        q.append("The call lists these documents; check which ones you must submit: "
-                 + "; ".join(gr.untrusted(d, 120) for d in rules.documents[:8]) + ".")
-    seen, out = set(), []
-    for x in q:
-        if x not in seen:
-            seen.add(x)
-            out.append(x)
-    return out
+        checks.append("The call lists these documents; check which ones you must submit: "
+                      + "; ".join(gr.untrusted(x, 120) for x in rules.documents[:8]) + ".")
+    groups = {GROUPS[0]: dedupe(rules_q)[:MAX_RULES_Q], GROUPS[1]: dedupe(org_q)[:MAX_ORG_Q],
+              GROUPS[2]: dedupe(checks)[:MAX_CHECKS]}
+    seen: set[str] = set()                      # a question already in an earlier group is not repeated in a later one
+    for g in GROUPS:
+        groups[g] = [q for q in groups[g] if not (q in seen or seen.add(q) or False)]
+    return groups
+
+
+def flat_questions(groups: dict[str, list[str]]) -> list[str]:
+    return [q for g in GROUPS for q in groups.get(g, [])]
 
 
 # ---------------------------------------------------------------------- cache
@@ -188,7 +278,7 @@ def _cache_write(key: str, data: dict, d: Path) -> None:
 @dataclass
 class DraftResult:
     sections: dict[str, str]            # already [VERIFY]-marked
-    questions: list[str]
+    questions: dict[str, list[str]]   # grouped, see GROUPS
     verify_count: int
     names: list[str]
     cost: cost_log.RunCost
@@ -223,7 +313,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         u = cached.get("usage", {})
         run = cost_log.log_run("drafting", model, u.get("input_tokens", 0), u.get("output_tokens", 0),
                                n_calls=1, cached=True, path=log_path)
-        sections, ai_q, warns, stop = cached["sections"], cached.get("questions", []), cached.get("warnings", []), cached.get("stop_reason")
+        sections, warns, stop = cached["sections"], cached.get("warnings", []), cached.get("stop_reason")
+        ai_q = _ai_questions(cached.get("questions", []))
     else:
         client = client or ranking.make_client()
         with cost_log.Timer() as t:
@@ -251,10 +342,10 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
                          "Click 'Write draft' again (tick 'Force a new AI run') or translate it yourself.")
         if stop == "max_tokens":
             warns.append("The answer was cut off (token limit): check that every section is complete.")
-        _cache_write(key, {"sections": sections, "questions": ai_q, "warnings": warns, "stop_reason": stop,
+        _cache_write(key, {"sections": sections, "questions": [{"group": g, "text": t} for g, t in ai_q], "warnings": warns, "stop_reason": stop,
                            "usage": {"input_tokens": tin, "output_tokens": tout}}, cache_dir)
 
-    marked, n = postprocess(sections, profile)
+    marked, n = postprocess(sections, profile, language)
     names = gr.unknown_names("\n".join(sections.values()), known_text(profile, item, rules))
     return DraftResult(marked, build_questions(ai_q, names, item, rules, rank_ai), n, names, run, warns, rules,
                        language, model, stop)
@@ -263,16 +354,25 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
 # ---------------------------------------------------------------------- export
 
 
-def export(call: dict, language: str, sections: dict[str, str], questions: list[str], fmt: str = "md") -> str:
-    """The (edited) draft as .md or .txt. Header: disclaimer + code-owned title, link and deadline."""
+def export(call: dict, language: str, sections: dict[str, str], questions: dict[str, list[str]] | list[str],
+           fmt: str = "md") -> str:
+    """The (edited) draft as .md or .txt, all labels in the draft language. Header: the full title on ONE line,
+    the disclaimer, the call's links and deadline (code-owned, never from the AI)."""
     dl = gr.call_deadline(call)
-    h = HEADINGS[language]
-    title = call.get("title") or "(no title)"
+    h, lab = HEADINGS[language], LABELS[language]
+    title = " ".join((call.get("title") or "(no title)").split())
     md = fmt == "md"
-    lines = [("# " if md else "") + title, "", DISCLAIMER[language], "",
-             f"Call: {call.get('link') or '-'}", f"Deadline (check on the official site): {dl.isoformat() if dl else '-'}", ""]
+    lines = [("# " if md else "") + title, "", DISCLAIMER[language], ""]
+    for label, url in gr.call_links(call, doc_lang=language, label_lang=language) or [(lab["call"], "-")]:
+        lines.append(f"{label}: {url}" if not md else f"- {label}: {url}")
+    lines += [f"{lab['deadline']}: {dl.isoformat() if dl else '-'}", ""]
     for k in SECTIONS:
         lines += [("## " if md else "") + h[k], "" if md else "-" * len(h[k]), (sections.get(k) or "").strip(), ""]
-    lines += [("## " if md else "") + QUESTIONS_TITLE[language] + " (English)", ""]
-    lines += [f"- {q}" for q in questions] or ["- (none)"]
-    return "\n".join(lines).replace("\n\n\n", "\n\n") + "\n"
+    lines += [("## " if md else "") + QUESTIONS_TITLE[language] + lab["qnote"], ""]
+    grouped = questions if isinstance(questions, dict) else {GROUPS[0]: list(questions)}
+    for g in GROUPS:
+        if grouped.get(g):
+            lines += [("### " if md else "") + g, ""] + [f"- {q}" for q in grouped[g]] + [""]
+    if not any(grouped.values()):
+        lines += ["- (none)"]
+    return "\n".join(lines).replace("\n\n\n", "\n\n").rstrip("\n") + "\n"

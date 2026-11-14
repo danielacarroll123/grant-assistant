@@ -65,7 +65,9 @@ def test_click_writes_an_editable_draft_with_disclaimer_questions_and_downloads(
     assert len(areas) == 5 and areas[0].value == SECS["summary"]
     assert any("never submits" in w.value for w in at.warning)
     assert any("This run:" in i.value for i in at.info)
-    assert any("Questions before you submit" in m.value and "co-funding" in m.value for m in at.markdown)
+    md = " ".join(m.value for m in at.markdown)
+    assert "Questions before you submit" in md and "**From the call rules**" in md and "co-funding" in md
+    assert "**Checks before submitting**" in md
     assert len(at.get("download_button")) == 2
     at.run()
     assert draft_calls(denv) == 1                                   # rerun only displays

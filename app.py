@@ -577,7 +577,10 @@ with tab_draft:
             if n_unmarked:
                 st.warning(f"{n_unmarked} number(s) or date(s) in your edited text are not in your profile and not marked "
                            f"{guardrails.VERIFY}. Check them or add the marker.")
-            st.markdown("### Questions before you submit\n" + "\n".join(f"- {q}" for q in res_.questions))
+            st.markdown("### Questions before you submit")
+            for g in drafting.GROUPS:
+                if res_.questions.get(g):
+                    st.markdown(f"**{g}**\n" + "\n".join(f"- {q}" for q in res_.questions[g]))
             d1, d2 = st.columns(2)
             base = f"draft_{c.get('bdns_code') or c.get('id')}_{lang}"
             d1.download_button("Download .md", drafting.export(c, lang, texts, res_.questions, "md"),
