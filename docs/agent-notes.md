@@ -243,3 +243,38 @@ Rule: add an entry after every step and commit it.
 - **Mixed languages in the file.** Placeholders, the "Call" / "Deadline" labels and the questions heading did not follow the draft language. Now: the prompt gives the exact placeholder form per language, code rewrites any placeholder the model wrote in another language into the draft language's form, labels and links in the export follow the draft language, and the questions heading says they are in English.
 - **18 questions with repeats.** Now built in three groups ("From the call rules", "About your organisation", "Checks before submitting") with code-side clean-up: near-duplicates merged (the longer wording wins), "Possibly missing" guesses from the short rank-stage data dropped when the rules text was read, rank-stage "check in the rules" items dropped when another question already covers the topic, a cap per group (4 / 4 / 5). The model now tags each question as "rules" or "organisation". On the questions from the real run plus rank-stage repeats this goes from 19 items to 12. Trade-off: the cap can drop lower-priority organisation questions (for example the tax and Social Security check was cut in the replay).
 - 18 new tests (279 in total).
+
+---
+
+## 14 Nov 2026: Step E, polish and deployment (branch `step-e-polish`)
+
+**What we asked**
+- Small Step D fix first: question caps 6 / 6 / 5 and legal-requirement questions never cut.
+- Deploy to Streamlit Community Cloud from the GitHub repo for the testing team: password screen (secret), API key in secrets, spending cap (total and per session), profiles not saved on the server (session + download / upload JSON), connection check with the sample data as fallback, clear errors everywhere, a Costs section (runs, tokens, dollars per step), a README, and a one-place model switch with a cost estimate for Sonnet.
+- Decisions after the plan: pin the dependency versions and move pytest to `requirements-dev.txt`; public link plus our password screen; $2 total and $0.50 per session as secrets; `cost_log.DEFAULT_MODEL` plus an optional `AI_MODEL` secret; the Console spending limit "if you have access" (the key sits in the university's workspace).
+
+**What the agent did**
+- Read the Community Cloud docs first (private repos need the extra GitHub "repo" permission, one private app per account, apps sleep after 12 hours, secrets are TOML and root-level secrets are also environment variables, disk persistence is not documented so we assume none) and wrote the deployment steps from them.
+- `online.py` (new, small): settings from environment or secrets, password check with `hmac.compare_digest`, budget from settings. App: password gate that runs before anything else, 5 tries per session, fails closed when online without a password.
+- `cost_log.py`: `DEFAULT_MODEL` / `current_model()` (the `AI_MODEL` secret switches it), `Budget` (total and per-session limits checked with the worst-case cost before every paid call, cache hits free), a running total that survives an unwritable log, `by_step`, CSV and price table.
+- Profiles online: `profile_store.dumps` / `loads` (1 MB cap, validated), no server saves (also refused in code), upload and download in the Profile tab, per-session temporary folder for the AI caches.
+- Resilience: `ping()` for BDNS and the EU portal and a "Check connections" box, "use the saved sample data" buttons on every search failure, a safety net around every tab and every button callback (a plain message in the app, details in the server log with API-key patterns removed; Streamlit's own stop / rerun signals pass through).
+- Costs tab, `README.md`, pinned `requirements.txt`, `.streamlit/` config and secrets example.
+
+**What went wrong and how it was fixed**
+- **Budget caption showed old numbers after a paid run** until the next click: it was drawn above the click handler. Same lesson as the "You chose" banner in Step C; the caption now renders after the handlers.
+- **Test pollution:** one of my tests wrote `AI_MODEL` straight into the process environment, which broke unrelated tests later in the run. Found because the failures depended on test order.
+- **The crash net did not cover button callbacks.** A test showed Streamlit logging an unredacted error from a callback, because callbacks run before the page script, outside the tab guards. Fix: the same net as a decorator for callbacks, shown at the top of the page.
+- **My Haiku price-tier arithmetic in one test was wrong** (a 3M-token example is in the higher tier); the code was right.
+- The README draft contained a limitation I could not support ("calls published as a general ordinance are not detected"); removed before commit.
+
+**Found in human testing online (Streamlit Cloud, branch `step-e-polish`)**
+Password screen, example profile and JSON download, live BDNS (7 open, 32 verify) and EU (14 open) search from the server, Rank with the spending line, an EU draft ($0.0010) and the PDF download all worked from the server. Four small problems:
+- **Two contradicting messages on an EU draft** ("Only the conditions published in the portal were read" and "The call's rules text was read"). The "read" banner is now shown only when nothing was partial.
+- **A call closing the next day looked like any other.** Cards (Search, Rank, Draft) now say "Closes in X days" and warn under 10 days.
+- **EU cards said "Keyword match: no"**, which looks like a failure although EU calls are chosen by programme. Now "matches" or "listed by NGO programme".
+- **Upload box said "200MB per file"** while the app accepted 100 KB. Streamlit only allows whole megabytes, so the app's own limit is now exactly 1 MB and the box shows it.
+
+**How we tested it**
+- `pytest`: 349 pass, none calls the real API. New: password gate (wrong, right, locked, fail-closed, password never on the page), spending limits (blocked before any API call, cache hits free, session and total), `AI_MODEL` switch, profile upload / download / refusal to save online, per-session cache, ping and every failure message, sample-data buttons, the safety nets (tab, callback, key pattern removed from the log, rerun signals pass through), Costs tab and CSV, closing-soon notes, the EU label, the single rules message.
+- A real `streamlit run` in online mode boots without errors in its log. Online test by the team as described above.

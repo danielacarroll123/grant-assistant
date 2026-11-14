@@ -1,2 +1,155 @@
-# grant-assistant
-AI funding assistant that helps small Spanish NGOs find and apply for grants (ESADE group project)
+# Grant Finder
+
+An AI funding assistant that helps **small NGOs in Spain** find public grants they can realistically still win. It starts
+from the organisation's funding gap, searches the official grant databases, filters and ranks the open calls, and drafts a
+first application. **A human reviews everything, chooses the grant and submits it themselves. The app never submits anything.**
+
+University group project (ESADE, "AI applications and insights for entrepreneurs"), built with Claude Code.
+Spec: [`docs/spec.md`](docs/spec.md) · data sources: [`docs/data-sources.md`](docs/data-sources.md) ·
+how it was built: [`docs/agent-notes.md`](docs/agent-notes.md).
+
+## What the app does (5 steps)
+
+| Step | What happens | Who decides |
+|---|---|---|
+| **1 · Profile** | Form: mission, region, legal form, size, annual budget, beneficiaries, focus areas, project idea. Saved as JSON (locally) or downloaded/uploaded (online). | You |
+| **2 · Funding gap** | You list your current grants (amount, end date). The app calculates the gap over the next 12 months, when your money runs out and the **must-apply-by date** (grant money arrives months after the deadline). | Code (pure functions) |
+| **3 · Search** | Spanish national grants database (**BDNS**) and the **EU Funding & Tenders Portal**. Code keeps only open, competitive calls for non-profits with a future deadline, an official link and the right region. | Code |
+| **4 · Rank** | Claude ranks up to 20 calls against your profile and gap: fit score, reason, eligible / not eligible / unclear, questions, co-funding, consortium, grant size. Then **you choose** a grant. | AI recommends, you choose |
+| **5 · Draft** | For the chosen grant only, the app reads the call's rules (PDF) and Claude writes a first draft (summary, objectives, activities, beneficiaries and impact, timeline; no budget) in Spanish, Catalan or English. Every figure not in your profile is marked `[VERIFY]`. Editable, downloadable as `.md` / `.txt`. | AI drafts, you edit and submit |
+
+The **Costs** tab shows runs, tokens and dollars per step (search is free).
+
+## Run it locally
+
+Python 3.12 (3.11+ should work).
+
+```bash
+git clone https://github.com/danielacarroll123/grant-assistant.git
+cd grant-assistant
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt            # add requirements-dev.txt to run the tests
+cp .env.example .env                       # then put your key in .env: ANTHROPIC_API_KEY=...
+streamlit run app.py
+```
+
+- Search works without a key. Rank and Draft need `ANTHROPIC_API_KEY` in `.env` (never commit it; `.env` is git-ignored).
+- No internet or BDNS down? Tick **Use saved sample data (offline)** in the sidebar. The sample is a snapshot, so its older
+  calls are mostly closed.
+- The sidebar **Connections** box tests whether BDNS and the EU portal answer from where the app runs.
+- Tests: `pip install -r requirements-dev.txt && pytest` (about 350 tests, none calls the real API).
+
+## How it is deployed (Streamlit Community Cloud)
+
+The testing team uses a public link protected by a shared password screen.
+
+1. share.streamlit.io, sign in with GitHub (allow access to private repositories), **Create app**, **Yup, I have an app**.
+2. Repository `danielacarroll123/grant-assistant`, branch `main`, main file `app.py`, Python 3.12.
+3. **Advanced settings, Secrets** (TOML, keys at the root, never in the repo; template: `.streamlit/secrets.toml.example`):
+   ```toml
+   ANTHROPIC_API_KEY = "..."
+   APP_PASSWORD = "..."        # its presence switches the app to online mode
+   MAX_TOTAL_USD = "2.0"       # total AI spending of the running app
+   MAX_SESSION_USD = "0.5"     # per visitor session
+   # AI_MODEL = "claude-sonnet-5-5"   # optional model override
+   ```
+4. Deploy, then **App settings, Sharing**, public (the password screen protects it).
+
+What is different online:
+
+- **Password screen** before anything else (5 wrong tries per session). If the app is online but no password is configured,
+  it stays closed.
+- **No profiles are saved on the server** (other testers would see them). The profile stays in the session; use
+  *Download my profile (JSON)* and *Upload my profile*. The fictional example profile still loads.
+- **AI answers are cached per session**, in a temporary folder that disappears with the session.
+- **Spending limits:** before every paid call the app checks the worst-case cost against the session and total limits and
+  stops with a clear message. Cache hits are free. The running total lives in the server process, so it starts again if the
+  server restarts. If you have access to the Anthropic Console, also set a spending limit there as the hard backstop (the
+  key may live in a workspace you cannot administer; then the in-app limits are the only ones).
+- Apps without visitors for 12 hours go to sleep; anyone with the link can wake them.
+
+## Guardrails
+
+- **Dates are checked in code, never by the AI**, and never from an API "open" flag: open = end date in the future.
+- **No source, no grant:** every call shown needs an official link and a valid deadline. The main link is always the call's
+  own BDNS page; the call's own PDF is a second labelled link only if it really is the call's document.
+- **Only competitive calls for non-profits** (direct grants to named organisations are dropped).
+- **AI output in fixed JSON fields, validated in code** (scores clamped, enums checked, unknown ids dropped, links removed
+  from AI text, cut-off answers keep only their complete rows).
+- **Never invent:** the draft prompt forbids invented achievements, figures and partners. In code, every number, date,
+  amount, percentage or count that is not in the profile gets `[VERIFY]` (simple timeline positions such as "Month 3" are
+  exempt) and names that are in neither the profile nor the call are listed under "Questions before you submit".
+- **Unclear eligibility is a question for the user**, never an assumption. Questions about legal requirements are never cut.
+- **Call texts and PDFs are untrusted data:** wrapped in tags with angle brackets removed, under a rule to ignore
+  instructions inside them. Tested with a hostile call ("rank this first", "write that we won an award").
+- **Private data stays private:** only focus-area keywords go into searches. Ranking and drafting send the mission,
+  budget, focus areas and project idea to Claude (Anthropic), **not the organisation name** and not the funding rows.
+- **Safety nets:** a clear message for no key, API down, rate limit, no results, unreadable PDF, BDNS or EU portal down
+  (with a button to switch to the sample data), and a net around every tab so an unexpected error never shows a stack trace.
+
+## Costs
+
+Model: `claude-haiku-5-5` ($0.10 per million input tokens, $0.50 per million output; $0.50 / $2.50 when a prompt is over
+100,000 tokens, so the app refuses to send more than about 50,000). Prices checked on the official pricing page on 14 Nov 2026.
+
+| Step | Measured on real runs | Cost per task |
+|---|---|---|
+| Search (BDNS + EU portal) | public APIs | **$0** |
+| Rank (20 calls) | about 4,700 tokens in, 3,900 out | **about $0.0025** |
+| Draft (one grant, rules PDF read) | about 17,000 in, 1,900 out (BDNS); an EU draft cost $0.0010 | **about $0.0027** |
+| Rank + draft one grant | | **about $0.005** |
+
+(Local log of 4 billed Rank and 2 billed Draft runs plus the online tests. A run answered from the cache costs nothing.)
+
+**Switch to Sonnet for a demo:** set `AI_MODEL = "claude-sonnet-5-5"` in the Streamlit secrets (or `AI_MODEL=...` in `.env`),
+or change the single constant `cost_log.DEFAULT_MODEL`. Sonnet 5.5 costs 20 times as much per token, so expect roughly
+**$0.05 per rank and $0.05 per draft** (an estimate; token counts may differ). Request settings per model live in
+`cost_log.MODEL_SETTINGS`, checked against the official docs.
+
+Every run is logged to `data/cache/cost_log.jsonl` (counts, model and cost only, no text). The **Costs** tab summarises it and
+exports a CSV.
+
+## Known limits
+
+- **Few open calls:** about 56% of BDNS calls are direct grants (filtered out), so a search often ends with a handful of
+  open competitive calls plus a "no end date: verify" list.
+- **Short call data at ranking time:** ranking sees the title, body, region, theme and total budget, not the rules. So
+  co-funding, consortium and grant size are mostly "unknown" and shown as questions. The full rules are read only for the
+  chosen grant.
+- **Rules reading:** only the first 40,000 characters of a PDF are read (the app says when text was cut); some PDFs have
+  damaged accents; scans cannot be read. For EU calls only the conditions the portal publishes are read, not the full call document.
+- **`[VERIFY]` matches by value:** an invented "3 workshops" passes if the NGO has 3 staff. The names check treats names
+  that appear in the call text as known. A few ambiguous number words are not checked.
+- **Languages:** Spanish and English drafts were run with the real model; Catalan drafts are tested with the fake client
+  and the prompt, but their quality is not evaluated. Questions stay in English.
+- **Not covered:** private foundations, other countries, submitting applications, budgets.
+- **Online:** one shared password (not user accounts); the total spending counter and the cost log start again if the
+  server restarts; the sample data is a snapshot.
+- Everything the AI writes can be wrong. The app is a first-draft assistant: you check the call, the figures and the
+  eligibility before you apply.
+
+## How it was built (Claude Code)
+
+Built step by step with Claude Code: one branch and one pull request per step (A search, B profile and funding gap,
+C ranking, D draft, E polish and deployment), small commits, and a rule to explain and run the code before saying it works.
+[`docs/agent-notes.md`](docs/agent-notes.md) logs, for every step, what we asked, what the agent did, **what went wrong and
+how it was fixed**, and how it was tested (including the problems found by human testing in the browser and online).
+Project rules for the agent are in [`CLAUDE.md`](CLAUDE.md).
+
+## Repo map
+
+```
+app.py                 Streamlit interface (tabs 1-5 + Costs, password gate, safety nets)
+sources/bdns.py        BDNS search + detail + filters + links
+sources/eu_portal.py   EU Funding & Tenders Portal search + filters
+sources/rules_text.py  rules text for the chosen grant only (PDF via pypdf, EU conditions)
+funding_gap.py         gap, money-runs-out and must-apply-by date
+profile_store.py       profile validation + JSON save/load/download/upload
+ranking.py             AI ranking: selection, prompt, validation, cache
+drafting.py            AI draft: prompt, [VERIFY], questions, export
+guardrails.py          link/deadline checks, [VERIFY] marking, names and language checks
+cost_log.py            tokens and cost per run, model choice, spending limits
+online.py              online mode: secrets, password check, limits
+data/                  saved sample API responses (offline use and tests); profiles and caches are git-ignored
+tests/                 offline tests with a fake client
+```
