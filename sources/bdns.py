@@ -63,6 +63,22 @@ def _get(path: str, **params) -> dict | list:
         raise BDNSError("Could not reach BDNS or read its answer.") from e
 
 
+def ping(timeout: float = 8.0) -> tuple[bool, str, float]:
+    """Is BDNS reachable from here? (ok, readable message, seconds). One tiny request, no private data."""
+    t0 = time.monotonic()
+    try:
+        r = requests.get(BASE + "/api/finalidades", params={"vpd": "GE"}, headers=HEADERS, timeout=timeout)
+        r.raise_for_status()
+        r.json()
+        return True, "BDNS answers.", time.monotonic() - t0
+    except requests.Timeout:
+        return False, "BDNS did not answer in time.", time.monotonic() - t0
+    except requests.HTTPError as e:
+        return False, f"BDNS returned an error (HTTP {e.response.status_code}).", time.monotonic() - t0
+    except (requests.RequestException, ValueError):
+        return False, "Could not reach BDNS or read its answer.", time.monotonic() - t0
+
+
 def _read_sample(name: str):
     try:
         return json.loads((SAMPLE_DIR / name).read_text(encoding="utf-8"))

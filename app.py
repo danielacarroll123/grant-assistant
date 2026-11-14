@@ -4,8 +4,13 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
+import logging
+import os
+import re
 import tempfile
 import time
+import traceback
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -24,6 +29,59 @@ st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
 
 online.load_secrets_into_env()
 ONLINE = online.is_online()
+
+
+log = logging.getLogger("grant_finder")
+_KEY_PATTERN = re.compile(r"sk-ant-[\w-]+")
+
+
+@contextmanager
+def guarded(step: str):
+    """Safety net around a tab: an unexpected error becomes a plain message (details go to the server log, with any
+    API key pattern removed), never a stack trace or an empty page. Streamlit's own stop/rerun signals pass through."""
+    try:
+        yield
+    except Exception as e:  # noqa: BLE001
+        if type(e).__module__.startswith("streamlit.runtime.scriptrunner"):
+            raise
+        log.error("Unexpected error in the %s step: %s", step, _KEY_PATTERN.sub("[key]", traceback.format_exc()))
+        st.error(f"Something went wrong in the {step} step ({type(e).__name__}). Nothing was lost on this page: try the "
+                 "step again or reload the page. If it keeps happening, tell the app owner.")
+
+
+def safe_callback(fn):
+    """Button callbacks run before the page script, outside the tab guards: same safety net, the message is shown
+    at the top of the page on the next draw."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:  # noqa: BLE001
+            if type(e).__module__.startswith("streamlit.runtime.scriptrunner"):
+                raise
+            log.error("Unexpected error in %s: %s", fn.__name__, _KEY_PATTERN.sub("[key]", traceback.format_exc()))
+            st.session_state["callback_error"] = (f"Something went wrong ({type(e).__name__}). Nothing was lost: try "
+                                                  "again or reload the page. If it keeps happening, tell the app owner.")
+    return wrapper
+
+
+def model_label() -> str:
+    try:
+        return cost_log.current_model()
+    except cost_log.CostLogError:
+        return "invalid AI_MODEL setting"
+
+
+@safe_callback
+def use_sample_data() -> None:
+    st.session_state["offline_mode"] = True
+
+
+@safe_callback
+def run_connection_check() -> None:
+    st.session_state["conn"] = {"BDNS (Spanish grants)": bdns.ping(), "EU Funding & Tenders Portal": eu_portal.ping()}
 
 
 def password_gate() -> bool:
@@ -116,6 +174,7 @@ SIZE_LABEL = {"too_small": "small for your needs", "fits": "fits your budget", "
               "unknown": "not clear"}
 
 
+@safe_callback
 def choose_grant(key: str, title) -> None:
     """Callback: runs before the page redraws, so the banner above the cards shows the choice at once."""
     st.session_state["chosen_grant"] = key
@@ -237,6 +296,7 @@ def current_profile() -> dict:
     return p
 
 
+@safe_callback
 def load_selected_profile() -> None:
     try:
         apply_profile_to_state(ps.load_profile(st.session_state["profile_to_load"]))
@@ -245,6 +305,7 @@ def load_selected_profile() -> None:
         st.session_state["profile_msg"] = ("error", str(e))
 
 
+@safe_callback
 def load_uploaded_profile() -> None:
     """Online: a profile the visitor uploaded (validated, size-capped). Runs as a callback, once per new file."""
     f = st.session_state.get("profile_upload")
@@ -267,6 +328,7 @@ def session_cache_dir(name: str) -> Path | None:
     return Path(st.session_state["session_tmp"].name) / name
 
 
+@safe_callback
 def fill_keywords_from_profile() -> None:
     st.session_state["search_keywords"] = ps.focus_keywords(current_profile())
 
@@ -277,8 +339,9 @@ if "p_name" not in st.session_state:
 
 with st.sidebar:
     st.header("Search")
-    offline = st.checkbox("Use saved sample data (offline)", value=False,
-                          help="Developer mode: always the saved 'discapacidad' sample, no internet needed.")
+    offline = st.checkbox("Use saved sample data (offline)", value=False, key="offline_mode",
+                          help="Always the saved 'discapacidad' sample, no internet needed. Use it if BDNS or the EU "
+                               "portal cannot be reached.")
     try:
         regs = communities(offline)
     except bdns.BDNSError as e:
@@ -294,17 +357,33 @@ with st.sidebar:
     theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
                          help="Narrows every search to one BDNS theme, e.g. social services.")
     months = st.slider("Calls published in the last … months", 1, 12, 6)
+    with st.expander("Connections"):
+        st.button("Check connections", on_click=run_connection_check,
+                  help="Tests, from the place where this app runs, whether BDNS and the EU portal answer.")
+        conn = st.session_state.get("conn")
+        if conn:
+            for name, (ok, msg, secs) in conn.items():
+                (st.success if ok else st.error)(f"{name}: {msg} ({secs:.1f} s)")
+            if not all(ok for ok, _, _ in conn.values()):
+                st.info("Something is not reachable. You can keep working with the saved sample data, or try again later.")
+                st.button("Use the saved sample data", on_click=use_sample_data, key="sample_from_check")
+        st.caption("AI key: " + ("found" if os.environ.get("ANTHROPIC_API_KEY") else "NOT found (AI steps will not work)")
+                   + f" · model: {model_label()}")
 
 
 st.title("🔎 Grant Finder")
 st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
            "The app only searches and filters; you decide and apply yourself.")
 
+_cb_error = st.session_state.pop("callback_error", None)
+if _cb_error:
+    st.error(_cb_error)
+result = None   # set by the Funding gap tab; the Rank tab reads it, even if that tab failed
 tab_profile, tab_gap, tab_search, tab_rank, tab_draft = st.tabs(
     ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft"])
 
 # ---------------------------------------------------------------------- 1 profile
-with tab_profile:
+with tab_profile, guarded("Profile"):
     if ONLINE:
         st.caption("Nothing is saved on the server. Your profile lives in this browser session only: download it as a "
                    "file to keep it and upload it next time. Searches only use your focus-area keywords. When you click "
@@ -371,7 +450,7 @@ with tab_profile:
                 st.error(str(e))
 
 # ------------------------------------------------------------------ 2 funding gap
-with tab_gap:
+with tab_gap, guarded("Funding gap"):
     st.caption(f"Annual budget from your profile: **€{st.session_state['p_budget']:,.0f}**. "
                "List the grants and other funding you already have confirmed.")
     st.markdown("**Current funding**")
@@ -434,7 +513,7 @@ with tab_gap:
                     st.write("No funding listed yet: the whole budget is the gap.")
 
 # ----------------------------------------------------------------------- 3 search
-with tab_search:
+with tab_search, guarded("Search"):
     st.button("Fill keywords from my profile's focus areas", on_click=fill_keywords_from_profile,
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
@@ -464,6 +543,8 @@ with tab_search:
         except bdns.BDNSError as e:
             st.session_state.pop("result", None)
             st.error(f"Search failed: {e}")
+            st.info("Try again in a moment, or work with the saved sample data meanwhile.")
+            st.button("Use the saved sample data instead", on_click=use_sample_data, key="sample_from_search")
         finally:
             bar.empty()
 
@@ -513,6 +594,8 @@ with tab_search:
     if "eu_error" in st.session_state:
         st.divider()
         st.error(f"EU search failed: {st.session_state['eu_error']}")
+        st.info("The Spanish results (if any) are still shown. Try the EU search again later, or use the saved sample data.")
+        st.button("Use the saved sample data instead", on_click=use_sample_data, key="sample_from_eu")
 
     if "eu_result" in st.session_state:
         eu_res, eu_kws = st.session_state["eu_result"]
@@ -538,10 +621,10 @@ with tab_search:
 
 
 # ---------------------------------------------------------------------- 4 rank
-with tab_rank:
+with tab_rank, guarded("Rank"):
     st.caption("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
                "Your organisation name is not sent.")
-    st.caption(f"AI model: `{cost_log.current_model()}`. The AI only recommends: you choose the grant. "
+    st.caption(f"AI model: `{model_label()}`. The AI only recommends: you choose the grant. "
                "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.")
 
     bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
@@ -610,7 +693,7 @@ def chosen_row():
     return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
 
 
-with tab_draft:
+with tab_draft, guarded("Draft"):
     row = chosen_row()
     if row is None:
         st.info("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back.")
@@ -623,7 +706,7 @@ with tab_draft:
         show_closing(c)
         st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
                    "sent to Claude (Anthropic). Your organisation name is not sent. "
-                   f"AI model: `{cost_log.current_model()}`. Section: no budget (out of scope).")
+                   f"AI model: `{model_label()}`. Section: no budget (out of scope).")
         codes = list(drafting.LANGUAGES)
         lang = st.selectbox("Language of the draft", codes, key=f"draft_lang_{key}",
                             index=codes.index(drafting.default_language(it["source"])),
