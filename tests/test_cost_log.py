@@ -1,0 +1,84 @@
+"""Tests for cost_log.py (no network, log goes to a temp folder)."""
+import json
+
+import pytest
+
+import cost_log as cl
+
+H = "claude-haiku-5-5"
+
+
+def test_haiku_price_below_threshold():
+    # 10,000 in * $0.10 + 2,000 out * $0.50 per million
+    assert cl.cost_usd(H, 10_000, 2_000) == pytest.approx(0.001 + 0.001)
+
+
+def test_haiku_threshold_is_inclusive_at_100k():
+    assert cl.cost_usd(H, 100_000, 0) == pytest.approx(0.01)
+    # one token over: the whole prompt AND the output use the higher rate
+    assert cl.cost_usd(H, 100_001, 1_000) == pytest.approx(100_001 * 0.5 / 1e6 + 1_000 * 2.5 / 1e6)
+
+
+def test_cache_tokens_count_towards_the_tier():
+    # 60K fresh + 50K cache read = 110K prompt: higher tier for everything
+    got = cl.cost_usd(H, 60_000, 0, cache_read_tokens=50_000)
+    assert got == pytest.approx(110_000 * 0.5 / 1e6)
+
+
+def test_sonnet_has_no_tier():
+    assert cl.cost_usd("claude-sonnet-5-5", 1_000_000, 0) == pytest.approx(2.0)
+
+
+def test_unknown_model_is_a_clear_error():
+    with pytest.raises(cl.CostLogError, match="No price known"):
+        cl.cost_usd("claude-mystery", 1, 1)
+
+
+def test_guard_refuses_over_50k_and_allows_at_limit():
+    cl.check_input_size(50_000)
+    with pytest.raises(cl.CostLogError, match="too large to send"):
+        cl.check_input_size(50_001)
+
+
+def test_estimate_is_pessimistic():
+    text = "a" * 3_000
+    assert cl.estimate_tokens(text) >= 1_000
+
+
+def test_log_and_summary(tmp_path):
+    p = tmp_path / "log.jsonl"
+    r1 = cl.log_run("ranking", H, 10_000, 2_000, n_calls=20, seconds=3.2, path=p)
+    r2 = cl.log_run("ranking", H, 10_000, 2_000, n_calls=20, cached=True, path=p)
+    assert r1.cost_usd == pytest.approx(0.002) and not r1.cached
+    assert r2.cached and "From cache" in r2.line()
+    s = cl.summary(p)
+    assert s["runs"] == 2 and s["billed_runs"] == 1
+    assert s["billed_usd"] == pytest.approx(0.002)  # the cached run adds nothing
+    assert s["input_tokens"] == 10_000
+
+
+def test_corrupt_log_lines_are_skipped(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 1_000, 100, path=p)
+    with p.open("a") as f:
+        f.write("{not json\n[]\n" + json.dumps({"no": "cost"}) + "\n")
+    assert cl.summary(p)["runs"] == 1
+
+
+def test_missing_log_is_empty(tmp_path):
+    assert cl.summary(tmp_path / "nope.jsonl")["runs"] == 0
+
+
+def test_log_never_contains_text_fields(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 1, 1, path=p)
+    keys = set(json.loads(p.read_text()))
+    assert keys == {"time", "step", "model", "input_tokens", "output_tokens", "cost_usd",
+                    "billed_usd", "n_calls", "cached", "seconds", "prices_verified_on"}
+
+
+def test_unwritable_log_does_not_crash(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    r = cl.log_run("ranking", H, 1_000, 100, path=blocker / "sub" / "log.jsonl")
+    assert r.cost_usd > 0
