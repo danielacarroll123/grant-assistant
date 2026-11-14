@@ -167,3 +167,44 @@ Rule: add an entry after every step and commit it.
 **How we tested it**
 - `pytest`: 130 pass (58 new): 33 for `funding_gap` (no grants, fully funded, grant ending mid-year, grant starting later, longer than the window, ended grant, apply-by in the past, lead time 0/6/12, zero budget, leap-year tolerance, wrong budget / lead time / grant rows, Spanish dates and "2 500", pandas NaN/NaT), 18 for `profile_store` (validation, path tricks, damaged file, round-trip in a temp folder, example protected, only topics become keywords), 7 app tests (Streamlit `AppTest`, network blocked: example loads and shows the sentence, ASAP warning, lead time update, keywords and region pre-filled with topics only, fill button, example not overwritable). All 72 Step A tests still pass.
 - Run by hand with `AppTest`: save from the form writes `data/profiles/<name>.json`; headless `streamlit run` starts and answers the health check. Not clicked through in a real browser by the agent.
+
+---
+
+## 14 Nov 2026: Step C, AI ranking (branch `step-c-ai-ranking`)
+
+**What we asked**
+- Plan first, then build: Haiku 5.5 while developing, API only on a "Rank with AI" click (never on a rerun), responses cached, at most 20 calls (after the code filters), `max_tokens` set, tokens and cost logged per run and shown in the app, fixed JSON fields validated in code, the AI only recommends, call texts untrusted (test with a "rank this first" call), dates and links checked in code, tests with a fake client only.
+- Decisions after the plan: Haiku 5.5 prices as constants marked "verify" and checked on the official page, a refusal to send if the input is estimated over about 50K tokens, a privacy line in the Rank tab, one real Haiku run with tokens and cost reported. After the first real run: accept "unknown" for co-funding / consortium / grant size and show them as questions for the user; the full call text is fetched only for the chosen grant in Step D.
+
+**What the agent did**
+- `cost_log.py`: price table (Haiku 5.5 is $0.10 / $0.50 per million tokens up to 100K prompt tokens and $0.50 / $2.50 above, for input and output; the tier follows prompt size including cache tokens; checked on the official pricing page on 14 Nov), a 50K-token input guard, one JSON line per run in `data/cache/cost_log.jsonl` (counts only, no text).
+- `guardrails.py`: link and deadline re-checked in code from the raw dates, links removed from AI text, angle brackets removed from call text.
+- `ranking.py`: code picks at most 20 calls (keyword match, then region fit, then nearest deadline), the prompt carries the profile without the NGO name or funding rows plus the funding-gap line, calls sit inside `<call>` tags with short ids (`c1`..), the answer is validated field by field and merged into our own call data (title, link and deadline always come from code), cached by hash, cost logged.
+- `app.py`: new "4 · Rank" tab with the privacy line, the button, a force-new-run box, cost shown (this run and total), cards with score, eligibility, reason, questions, "Choose this grant" (the user's click). Unknown co-funding / consortium / size become "Check in the call rules: ..." questions (code).
+- 63 new tests (193 in total), none calls the real API.
+
+**What went wrong and how it was fixed**
+- **First real run failed ($0.0025).** `max_tokens` 4000 was too low: Haiku wrote about 200 tokens per call, so 20 calls were cut off mid-JSON and the answer was rejected. The plan's 150 tokens per call was a guess. Fix: `max_tokens` 8000, brevity rules in the prompt, and the validator now keeps every complete row from a cut-off answer.
+- **My truncation test was too weak.** It used complete JSON with `stop_reason = max_tokens`, so it never exercised real truncation; the real API did. Three tests now use genuinely cut-off JSON.
+- **Pre-sort bug found by a test.** Region fit compared the profile's community name ("CATALUÑA") with BDNS region text, but local calls are tagged by province ("ES511 - Barcelona"), so Catalan local calls sorted behind national ones. Fix: compare region codes (ES51 covers ES511..ES514) using the saved region list.
+- **Injection test was too strict.** It asserted that the text `id="c99"` was absent, but the words survive as harmless plain text once `<` and `>` are removed. The test now asserts that no tag can be formed.
+- **"You chose" banner appeared one click late.** The banner is drawn above the cards, the button set the state after it. Fix: an `on_click` callback.
+- **A second real run was blocked** by the permission system because the approval covered one run. We approved it explicitly and it ran.
+- Haiku 5.5 rejects non-default `temperature`, so none is sent; thinking is switched off to keep the output budget predictable.
+
+**Real run on the saved samples** (example profile, 9 BDNS + 15 EU calls, 20 sent, `today` set to 1 May 2026 because the BDNS sample is a snapshot)
+- 4,871 tokens in, 3,711 out, about $0.0023, 13 s; 20 of 20 validated, no warnings.
+- Top 3 were BDNS calls in the Barcelona area (85, 75, 70), all "unclear". Region mismatches (Teruel, Balearics, Cantabria, Gran Canaria, Valencia) came out "not eligible"; media, journalism and remembrance EU calls scored 2 to 5.
+- Co-funding, consortium and grant size were "unknown" for almost every call: the app holds only title, body, region, theme and total budget, not the call rules. Accepted; they are shown as questions and the full text is read only for the chosen grant (Step D).
+- Both runs together cost about $0.005.
+
+**How we tested it**
+- `pytest`: 193 pass. Fake client for everything: cap of 20, pre-sort order, past deadline / no link / lying "open" flag never sent, NGO and funding names never sent, no link or date in the prompt, injected call text stays inside its tag and a model that obeys it still cannot change link, deadline, title or the set of calls, validation (clamping, bad enums, duplicate and unknown ids, fenced and cut-off JSON, garbage), sorting, refusal, API errors without secrets in the message, missing key, over-size guard, cost maths and log, cache hit / force / corrupt file, no API call without a click across reruns (Streamlit `AppTest`).
+- Not yet done by hand: clicking through the tab in a real browser with a live key.
+
+**Found in human browser testing** (live data: 22 open calls, 7 Spain + 15 EU; ranking worked for $0.0025, the official link opened the real PDF, the second click came from cache, the "Choose this grant" banner showed at once)
+- **Profile caption was wrong.** It said "nothing here is sent to any search or API", which stopped being true once ranking sends the mission, budget, focus areas and project idea to Claude. Now says what is saved, what searches use and what ranking sends (not the organisation name). The agent had added the privacy line to the Rank tab but did not re-read the older caption on another tab.
+- **A card said "fits your budget" while its note said the per-grant amount was not stated.** The AI judged from the total budget of the call. BDNS never gives a per-grant amount, so in code the size comparison is forced to "unknown" (with the "Check in the call rules" question) unless an EU call lists a min or max grant. Lesson: do not rely on the prompt alone for a rule that code can enforce.
+- **Search to Rank flow was unclear.** After a search the Search tab now says "Next: go to 4 · Rank"; if the search found 0 open calls the Rank tab says so and suggests unticking offline mode, more months or pages, or Spanish/Catalan keywords, instead of "run a search first".
+- **Keyword boxes.** The Spanish box says it takes Spanish or Catalan words; the EU placeholder now starts with "e.g." so it does not look pre-filled.
+- 4 new tests (197 in total): size forced to unknown for BDNS and for EU without an amount, the 0-open-calls message, the next-step hint, the profile caption.

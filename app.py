@@ -8,8 +8,11 @@ from datetime import date, timedelta
 
 import streamlit as st
 
+import cost_log
 import funding_gap as fg
+import guardrails
 import profile_store as ps
+import ranking
 from sources import bdns, eu_portal
 
 st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide")
@@ -63,6 +66,62 @@ def show_call(c: dict, deadline_note: str) -> None:
                        "Check the original call before relying on it.")
         # Texts below come from the call and are untrusted: shown, never acted on.
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
+
+
+ELIG_LABEL = {"eligible": ("🟢", "Looks eligible"), "unclear": ("🟡", "Eligibility unclear: check"),
+              "not_eligible": ("🔴", "Probably not eligible")}
+YES_NO_LABEL = {"yes": "yes", "no": "no", "unknown": "not clear from the text"}
+SIZE_LABEL = {"too_small": "small for your needs", "fits": "fits your budget", "too_large": "large for your budget",
+              "unknown": "not clear"}
+
+
+def choose_grant(key: str, title) -> None:
+    """Callback: runs before the page redraws, so the banner above the cards shows the choice at once."""
+    st.session_state["chosen_grant"] = key
+    st.session_state["chosen_title"] = title
+
+
+def show_ranked(row: dict) -> None:
+    """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice."""
+    it, ai, c = row["item"], row["ai"], row["item"]["call"]
+    icon, label = ELIG_LABEL[ai["eligibility"]]
+    with st.container(border=True):
+        st.markdown(f"**{c.get('title') or '(no title)'}**")
+        a, b, d = st.columns([1, 2, 2])
+        a.metric("Fit (AI)", f"{ai['fit_score']}/100")
+        b.markdown(f"**Eligibility (AI)**  \n{icon} {label}")
+        d.markdown(f"**Deadline (checked in code)**  \n{guardrails.call_deadline(c).strftime('%d %b %Y')}")
+        st.write(ai["reason"])
+        if ai["questions"]:
+            st.markdown("**Questions for you:**\n" + "\n".join(f"- {q}" for q in ai["questions"]))
+        if ai["missing_requirements"]:
+            st.markdown("**Possibly missing:**\n" + "\n".join(f"- {q}" for q in ai["missing_requirements"]))
+        known = []
+        if ai["cofunding_needed"] != "unknown":
+            known.append(f"Co-funding needed: {YES_NO_LABEL[ai['cofunding_needed']]}"
+                         + (f" ({ai['cofunding_note']})" if ai["cofunding_note"] else ""))
+        if ai["consortium_needed"] != "unknown":
+            known.append(f"Consortium/partners needed: {YES_NO_LABEL[ai['consortium_needed']]}")
+        if ai["grant_size_vs_budget"] != "unknown":
+            known.append(f"Grant size vs your budget: {SIZE_LABEL[ai['grant_size_vs_budget']]}"
+                         + (f" ({ai['size_note']})" if ai["size_note"] else ""))
+        if known:
+            st.caption(" · ".join(known))
+        checks = ranking.rule_checks(ai)
+        if checks:
+            st.markdown("**Not clear from the short call data (the full rules are read only for the grant you choose):**\n"
+                        + "\n".join(f"- {q}" for q in checks))
+        if it["source"] == "BDNS":
+            st.markdown(f"[{LINK_LABELS.get(c['link_source'], 'Link')}]({c['link']})")
+            if c.get("verify_link"):
+                st.warning("**Verify:** this is only the BDNS page; check the original call.")
+            st.caption(f"BDNS {c['bdns_code']} · region {', '.join(r.split(' - ')[-1].strip() for r in c['regions'])}")
+        else:
+            st.markdown(f"[Official call page (EU Funding & Tenders Portal)]({c['link']})")
+            st.caption(f"{c['id']} · EU calls often need partners and co-financing.")
+        st.button("Choose this grant", key=f"choose_{it['key']}", on_click=choose_grant,
+                  args=(it["key"], c.get("title")),
+                  help="You decide. The AI only recommends. Nothing is submitted.")
 
 
 def show_eu_call(c: dict, deadline_note: str) -> None:
@@ -177,12 +236,13 @@ st.title("🔎 Grant Finder")
 st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
            "The app only searches and filters; you decide and apply yourself.")
 
-tab_profile, tab_gap, tab_search = st.tabs(["1 · Profile", "2 · Funding gap", "3 · Search"])
+tab_profile, tab_gap, tab_search, tab_rank = st.tabs(["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank"])
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile:
-    st.caption("Your organisation. Saved only on this computer in data/profiles/ (git-ignored); "
-               "nothing here is sent to any search or API.")
+    st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
+               "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
+               "idea are sent to Claude (Anthropic); your organisation name is not.")
     saved = ps.list_profiles()
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
     c1.selectbox("Load a saved profile", saved, key="profile_to_load",
@@ -291,8 +351,9 @@ with tab_search:
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
     keywords = st.text_input("Keywords (comma-separated, one search per keyword)", key="search_keywords",
-                             placeholder="discapacidad, inclusión social, infancia")
-    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="social inclusion, disability",
+                             placeholder="e.g. discapacidad, inclusión social, infancia",
+                             help="Spanish or Catalan words (the BDNS database is in Spanish).")
+    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="e.g. social inclusion, disability",
                                 help="The EU portal is in English. Leave empty to skip the EU search.")
     st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
 
@@ -325,6 +386,11 @@ with tab_search:
                         eu_portal.find_calls(eu_keywords, offline=offline), eu_portal.parse_keywords(eu_keywords))
                 except eu_portal.EUPortalError as e:
                     st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
+
+    n_open = (len(st.session_state["result"][0].open_calls) if "result" in st.session_state else 0) \
+        + (len(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else 0)
+    if n_open:
+        st.info("Next: go to **4 · Rank** to let the AI rank these calls.")
 
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
@@ -381,3 +447,64 @@ with tab_search:
             with st.expander("Why were EU calls removed?"):
                 for reason, n in eu_res.removed.most_common():
                     st.write(f"{n} × {reason}")
+
+
+# ---------------------------------------------------------------------- 4 rank
+with tab_rank:
+    st.caption("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
+               "Your organisation name is not sent.")
+    st.caption(f"AI model: `{ranking.MODEL}` (development setting). The AI only recommends: you choose the grant. "
+               "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.")
+
+    bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
+    eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
+    searched = "result" in st.session_state or "eu_result" in st.session_state
+    if not bd_calls and not eu_calls and searched:
+        st.info("Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode "
+                "(sample data has old calls), more months or pages, or Spanish/Catalan keywords. "
+                "Calls without an end date ('verify') are not ranked.")
+    elif not bd_calls and not eu_calls:
+        st.info("No open calls to rank yet. Run a search in the Search tab first. "
+                "Calls without an end date ('verify') are not ranked.")
+    else:
+        n_avail = len(bd_calls) + len(eu_calls)
+        st.write(f"**{n_avail} open calls** from your search "
+                 f"({len(bd_calls)} Spain, {len(eu_calls)} EU). At most **{ranking.MAX_CALLS}** are sent to the AI, "
+                 "chosen by keyword match, region fit and nearest deadline.")
+        force = st.checkbox("Force a new AI run (ignore the saved answer)", value=False,
+                            help="Normally the same input reuses the saved answer and costs nothing.")
+        # The API is called ONLY inside this click handler, never on a rerun.
+        if st.button("Rank with AI", type="primary"):
+            try:
+                profile = ps.normalise(current_profile())
+                gap_line = fg.headline(result) if result is not None else "Funding gap not calculated."
+                with st.spinner("Asking Claude to rank the calls…"):
+                    st.session_state["rank_result"] = ranking.rank(
+                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force)
+            except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
+                st.session_state.pop("rank_result", None)
+                st.error(str(e))
+
+    rr = st.session_state.get("rank_result")
+    if rr is not None:
+        st.divider()
+        st.info("**This run:** " + rr.cost.line())
+        tot = cost_log.summary()
+        st.caption(f"All runs so far: {tot['billed_runs']} billed, {tot['input_tokens']:,} in / "
+                   f"{tot['output_tokens']:,} out tokens, about ${tot['billed_usd']:.4f} in total "
+                   f"(prices verified {cost_log.PRICES_VERIFIED_ON}).")
+        if rr.selection.available > len(rr.selection.items):
+            st.caption(f"Ranked the top {len(rr.selection.items)} of {rr.selection.available} calls.")
+        for w in rr.warnings:
+            st.warning(w)
+        if "chosen_grant" in st.session_state:
+            st.success(f"You chose: **{st.session_state.get('chosen_title')}**. "
+                       "Drafting an application is the next step.")
+        if not rr.rows:
+            st.info("The AI returned no usable ranking. Try again.")
+        for row in rr.rows:
+            show_ranked(row)
+        if rr.unranked:
+            with st.expander(f"{len(rr.unranked)} calls without a usable AI ranking"):
+                for it in rr.unranked:
+                    st.markdown(f"- {it['call'].get('title')} ([link]({it['call']['link']}))")
