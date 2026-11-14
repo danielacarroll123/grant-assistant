@@ -13,6 +13,7 @@ No profile or call text is ever written to the log: only counts, model name and 
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -27,6 +28,20 @@ PRICES: dict[str, list[tuple[float, float, float]]] = {
     "claude-haiku-5-5": [(100_000, 0.10, 0.50), (float("inf"), 0.50, 2.50)],
     "claude-sonnet-5-5": [(float("inf"), 2.00, 10.00)],
 }
+
+# The one place that decides which model is used. Set the AI_MODEL environment variable / Streamlit secret to
+# override it without a code change (it must be a model in PRICES, which also has its request settings).
+DEFAULT_MODEL = "claude-haiku-5-5"      # for the demo: "claude-sonnet-5-5"
+
+
+def current_model() -> str:
+    name = (os.environ.get("AI_MODEL") or "").strip()
+    if not name:
+        return DEFAULT_MODEL
+    if name not in PRICES or name not in MODEL_SETTINGS:
+        raise CostLogError(f"AI_MODEL '{name}' is not supported. Use one of: {', '.join(sorted(PRICES))}.")
+    return name
+
 
 # Request settings that differ per model. VERIFIED against the official docs on 14 Nov 2026
 # (platform.claude.com/docs/en/models/haiku-5-5/migration-guide, .../sonnet-5-5/migration-guide,

@@ -442,7 +442,7 @@ with tab_search:
 with tab_rank:
     st.caption("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
                "Your organisation name is not sent.")
-    st.caption(f"AI model: `{ranking.MODEL}` (development setting). The AI only recommends: you choose the grant. "
+    st.caption(f"AI model: `{cost_log.current_model()}`. The AI only recommends: you choose the grant. "
                "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.")
 
     bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
@@ -521,7 +521,7 @@ with tab_draft:
         st.markdown(f"Deadline (checked in code): **{dl.strftime('%d %b %Y') if dl else 'not found'}**")
         st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
                    "sent to Claude (Anthropic). Your organisation name is not sent. "
-                   f"AI model: `{drafting.MODEL}` (development setting). Section: no budget (out of scope).")
+                   f"AI model: `{cost_log.current_model()}`. Section: no budget (out of scope).")
         codes = list(drafting.LANGUAGES)
         lang = st.selectbox("Language of the draft", codes, key=f"draft_lang_{key}",
                             index=codes.index(drafting.default_language(it["source"])),

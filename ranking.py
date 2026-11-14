@@ -22,7 +22,6 @@ import cost_log
 import guardrails as gr
 from sources import bdns
 
-MODEL = "claude-haiku-5-5"      # development model; change here to use Sonnet later
 PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
@@ -400,10 +399,11 @@ def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list
 
 
 def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None = None, client=None,
-         model: str = MODEL, force: bool = False, cache_dir: Path | None = None,
+         model: str | None = None, force: bool = False, cache_dir: Path | None = None,
          log_path: Path | None = None) -> RankingResult:
     """Rank the best MAX_CALLS calls. Call this only from a button click."""
     today = today or date.today()
+    model = model or cost_log.current_model()
     cache_dir = cache_dir or CACHE_DIR
     sel = select_candidates(bdns_calls, eu_calls, profile, today)
     if not sel.items:

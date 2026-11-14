@@ -22,7 +22,6 @@ import guardrails as gr
 import ranking
 from sources import rules_text
 
-MODEL = "claude-haiku-5-5"      # one constant: set to "claude-sonnet-5-5" for the demo (settings are per model)
 PROMPT_VERSION = 3              # part of the cache key
 MAX_TOKENS = 6000               # five sections of at most ~180 words (about 2.5-3.5K tokens in Spanish) plus questions
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "drafting"  # git-ignored
@@ -313,7 +312,7 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
                 rules: rules_text.RulesText | None = None, cache_dir: Path | None = None,
                 log_path: Path | None = None) -> DraftResult:
     """Write the draft. Call this only from a button click."""
-    model = model or MODEL
+    model = model or cost_log.current_model()
     today = today or date.today()
     cache_dir = cache_dir or CACHE_DIR
     if language not in LANGUAGES:

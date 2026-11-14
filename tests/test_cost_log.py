@@ -97,3 +97,15 @@ def test_unknown_model_settings_error_and_copy_is_fresh():
         cl.request_settings("claude-mystery")
     cl.request_settings("claude-haiku-5-5")["thinking"]["type"] = "x"
     assert cl.request_settings("claude-haiku-5-5")["thinking"]["type"] == "disabled"
+
+
+def test_default_model_and_ai_model_override(monkeypatch):
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    assert cl.current_model() == cl.DEFAULT_MODEL == "claude-haiku-5-5"
+    monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
+    assert cl.current_model() == "claude-sonnet-5-5"
+    monkeypatch.setenv("AI_MODEL", "  ")
+    assert cl.current_model() == cl.DEFAULT_MODEL
+    monkeypatch.setenv("AI_MODEL", "claude-opus-9")
+    with pytest.raises(cl.CostLogError, match="not supported"):
+        cl.current_model()

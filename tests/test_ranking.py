@@ -312,7 +312,7 @@ def test_bad_answers_are_not_cached(tmp_path):
 
 def test_corrupt_cache_file_is_ignored(tmp_path):
     items = rk.select_candidates([bdns(1)], [], PROFILE, TODAY).items
-    key = rk.cache_key(rk.MODEL, PROFILE, GAP, items)
+    key = rk.cache_key(cost_log.DEFAULT_MODEL, PROFILE, GAP, items)
     (tmp_path / "c").mkdir()
     (tmp_path / "c" / f"{key}.json").write_text("{broken")
     res, client = run([bdns(1)], tmp=tmp_path)
@@ -368,3 +368,12 @@ def test_ranking_sends_the_right_thinking_setting_per_model(tmp_path, model, thi
     kw = client.requests[0]
     assert kw["thinking"] == {"type": thinking} and kw["model"] == model
     assert not {"temperature", "top_p", "top_k"} & set(kw)
+
+
+def test_ai_model_secret_switches_ranking_and_drafting_without_code_change(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_MODEL", "claude-sonnet-5-5")
+    _, client = run([bdns(1)], tmp=tmp_path)
+    assert client.requests[0]["model"] == "claude-sonnet-5-5" and client.requests[0]["thinking"] == {"type": "between_tools"}
+    monkeypatch.setenv("AI_MODEL", "claude-nonsense")
+    with pytest.raises(cost_log.CostLogError, match="not supported"):
+        run([bdns(1)], tmp=tmp_path / "x")
