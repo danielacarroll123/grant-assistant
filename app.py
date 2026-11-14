@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import streamlit as st
 
 import cost_log
+import drafting
 import funding_gap as fg
 import guardrails
 import profile_store as ps
@@ -236,7 +237,8 @@ st.title("🔎 Grant Finder")
 st.caption("Open, competitive public grants for non-profits in Spain (source: BDNS). "
            "The app only searches and filters; you decide and apply yourself.")
 
-tab_profile, tab_gap, tab_search, tab_rank = st.tabs(["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank"])
+tab_profile, tab_gap, tab_search, tab_rank, tab_draft = st.tabs(
+    ["1 · Profile", "2 · Funding gap", "3 · Search", "4 · Rank", "5 · Draft"])
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile:
@@ -499,7 +501,7 @@ with tab_rank:
             st.warning(w)
         if "chosen_grant" in st.session_state:
             st.success(f"You chose: **{st.session_state.get('chosen_title')}**. "
-                       "Drafting an application is the next step.")
+                       "Go to **5 · Draft** to write a first draft.")
         if not rr.rows:
             st.info("The AI returned no usable ranking. Try again.")
         for row in rr.rows:
@@ -508,3 +510,90 @@ with tab_rank:
             with st.expander(f"{len(rr.unranked)} calls without a usable AI ranking"):
                 for it in rr.unranked:
                     st.markdown(f"- {it['call'].get('title')} ([link]({it['call']['link']}))")
+
+
+# ---------------------------------------------------------------------- 5 draft
+def chosen_row():
+    """The ranked row of the grant the user chose in the Rank tab (None if nothing is chosen)."""
+    rr_ = st.session_state.get("rank_result")
+    key_ = st.session_state.get("chosen_grant")
+    if rr_ is None or key_ is None:
+        return None
+    return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
+
+
+with tab_draft:
+    row = chosen_row()
+    if row is None:
+        st.info("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back.")
+    else:
+        it, c = row["item"], row["item"]["call"]
+        key = it["key"]
+        st.subheader(c.get("title") or "(no title)")
+        dl = guardrails.call_deadline(c)
+        st.markdown(f"[Official call page]({c['link']}) · deadline (checked in code): "
+                    f"**{dl.strftime('%d %b %Y') if dl else 'not found'}**")
+        st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
+                   "sent to Claude (Anthropic). Your organisation name is not sent. "
+                   f"AI model: `{drafting.MODEL}` (development setting). Section: no budget (out of scope).")
+        codes = list(drafting.LANGUAGES)
+        lang = st.selectbox("Language of the draft", codes, key=f"draft_lang_{key}",
+                            index=codes.index(drafting.default_language(it["source"])),
+                            format_func=lambda k: drafting.LANGUAGE_LABELS[k],
+                            help="Spanish by default for Spanish calls, English for EU calls.")
+        wkey = lambda sec: f"draft_{key}_{lang}_{sec}"   # noqa: E731
+        stored = st.session_state.get("draft")
+        has_draft = bool(stored and stored["key"] == key and stored["lang"] == lang)
+        edited = has_draft and any(st.session_state.get(wkey(sec), "") != stored["orig"][sec] for sec in drafting.SECTIONS)
+        replace = False
+        if edited:
+            replace = st.checkbox("Replace my edits with a new draft", value=False,
+                                  help="You have edited this draft. Writing a new one would overwrite your text.")
+        force = st.checkbox("Force a new AI run (ignore the saved answer)", value=False, key="draft_force")
+
+        # The API is called ONLY inside this click handler, never on a rerun.
+        if st.button("Write draft", type="primary"):
+            if edited and not replace:
+                st.warning("You have edited this draft. Tick 'Replace my edits with a new draft' first, or keep editing.")
+            else:
+                try:
+                    profile = ps.normalise(current_profile())
+                    with st.spinner("Reading the call's rules and asking Claude to write the draft…"):
+                        res_ = drafting.write_draft(profile, it, lang, rank_ai=row["ai"], today=date.today(),
+                                                    force=force, offline=offline)
+                    st.session_state["draft"] = {"key": key, "lang": lang, "result": res_, "orig": dict(res_.sections)}
+                    for sec in drafting.SECTIONS:
+                        st.session_state[wkey(sec)] = res_.sections[sec]
+                    stored, has_draft = st.session_state["draft"], True
+                except (drafting.DraftError, ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
+                    st.error(str(e))
+
+        if has_draft:
+            res_ = stored["result"]
+            st.warning(drafting.DISCLAIMER["en"])
+            st.info("**This run:** " + res_.cost.line())
+            for n in res_.rules.notes:
+                st.warning(n)
+            if res_.rules.read_rules:
+                st.success("The call's rules text was read for this draft"
+                           + (f" ({res_.rules.doc_name})." if res_.rules.doc_name else "."))
+            for w in res_.warnings:
+                st.warning(w)
+            heads = drafting.HEADINGS[lang]
+            texts = {}
+            for sec in drafting.SECTIONS:
+                texts[sec] = st.text_area(heads[sec], key=wkey(sec), height=220)
+            n_mark = sum(t.count(guardrails.VERIFY) for t in texts.values())
+            n_unmarked = sum(guardrails.count_unmarked(t, current_profile()) for t in texts.values())
+            st.caption(f"**{n_mark}** item(s) marked {guardrails.VERIFY}: numbers, dates or amounts that are not in "
+                       "your profile. Check each one before you use the text.")
+            if n_unmarked:
+                st.warning(f"{n_unmarked} number(s) or date(s) in your edited text are not in your profile and not marked "
+                           f"{guardrails.VERIFY}. Check them or add the marker.")
+            st.markdown("### Questions before you submit\n" + "\n".join(f"- {q}" for q in res_.questions))
+            d1, d2 = st.columns(2)
+            base = f"draft_{c.get('bdns_code') or c.get('id')}_{lang}"
+            d1.download_button("Download .md", drafting.export(c, lang, texts, res_.questions, "md"),
+                               file_name=base + ".md", mime="text/markdown")
+            d2.download_button("Download .txt", drafting.export(c, lang, texts, res_.questions, "txt"),
+                               file_name=base + ".txt", mime="text/plain")
