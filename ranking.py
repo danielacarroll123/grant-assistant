@@ -23,9 +23,9 @@ import guardrails as gr
 from sources import bdns
 
 MODEL = "claude-haiku-5-5"      # development model; change here to use Sonnet later
-PROMPT_VERSION = 1              # part of the cache key: bump when the prompt changes
+PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
-MAX_TOKENS = 4000               # about 150 tokens per call plus margin
+MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "ranking"  # git-ignored
 
 ELIGIBILITY = ("eligible", "not_eligible", "unclear")
@@ -56,7 +56,7 @@ Reply with JSON only, no other text, in exactly this shape:
   "cofunding_needed": "yes" | "no" | "unknown", "cofunding_note": "short or empty",
   "consortium_needed": "yes" | "no" | "unknown",
   "grant_size_vs_budget": "too_small" | "fits" | "too_large" | "unknown", "size_note": "short or empty"}]}
-Include every call exactly once."""
+Include every call exactly once. Be brief: "reason" at most 35 words; at most 3 questions and 3 missing requirements, each at most 20 words; notes at most 12 words; use empty lists and empty strings when there is nothing to say."""
 
 
 class RankingError(Exception):
@@ -223,11 +223,37 @@ def parse_json_block(text: str):
     return None
 
 
+def salvage_rows(text: str) -> list[dict]:
+    """Complete row objects from an answer that was cut off in the middle (e.g. token limit)."""
+    t = text or ""
+    start = t.find("[", t.find('"rankings"')) if '"rankings"' in t else t.find("[")
+    if start == -1:
+        return []
+    dec, i, rows = json.JSONDecoder(), start + 1, []
+    while i < len(t):
+        while i < len(t) and t[i] in " \n\r\t,":
+            i += 1
+        if i >= len(t) or t[i] != "{":
+            break
+        try:
+            obj, i = dec.raw_decode(t, i)
+        except ValueError:
+            break
+        if isinstance(obj, dict):
+            rows.append(obj)
+    return rows
+
+
 def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], list[str]]:
-    """-> ({id: validated row}, warnings). Unknown ids dropped; a call with a bad score is left out."""
+    """-> ({id: validated row}, warnings). Unknown ids dropped; a call with a bad score is left out.
+    A cut-off answer keeps its complete rows."""
     warns: list[str] = []
     data = parse_json_block(reply_text)
     rows = data.get("rankings") if isinstance(data, dict) else data if isinstance(data, list) else None
+    if not isinstance(rows, list):
+        rows = salvage_rows(reply_text) or None
+        if rows:
+            warns.append("The answer was incomplete: only the complete rankings are shown.")
     if not isinstance(rows, list):
         raise RankingError("The AI answer was not in the expected format. Nothing was shown. Try again.")
     out: dict[str, dict] = {}

@@ -317,3 +317,24 @@ def test_corrupt_cache_file_is_ignored(tmp_path):
     (tmp_path / "c" / f"{key}.json").write_text("{broken")
     res, client = run([bdns(1)], tmp=tmp_path)
     assert client.n_calls == 1 and len(res.rows) == 1
+
+
+def test_cut_off_json_keeps_the_complete_rows():
+    full = ranking_json(["c1", "c2"])
+    cut = full[: full.rindex('{"id": "c2"') + 40]          # c2 is cut in the middle
+    out, warns = rk.validate(cut, IDS)
+    assert set(out) == {"c1"} and any("incomplete" in w for w in warns)
+
+
+def test_cut_off_run_end_to_end(tmp_path):
+    full = ranking_json(["c1", "c2"])
+    cut = full[: full.rindex('{"id": "c2"') + 40]
+    res, _ = run([bdns(1), bdns(2)], reply=lambda req: make_response(cut, stop_reason="max_tokens"), tmp=tmp_path)
+    assert len(res.rows) == 1 and [i["id"] for i in res.unranked] == ["c2"]
+    assert any("cut off" in w for w in res.warnings)
+
+
+def test_cut_off_before_any_row_is_a_clear_error(tmp_path):
+    with pytest.raises(rk.RankingError, match="not in the expected format"):
+        run([bdns(1)], reply=lambda req: make_response('{"rankings": [{"id": "c1", "fit_sc', stop_reason="max_tokens"),
+            tmp=tmp_path)
