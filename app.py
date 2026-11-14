@@ -84,6 +84,13 @@ def money(v) -> str:
         return "not stated"
 
 
+def show_closing(c: dict) -> None:
+    """'Closes in X days' under a card; a warning when it is too soon to prepare an application."""
+    note = guardrails.closing_note(c, date.today())
+    if note:
+        (st.warning if note[1] else st.caption)(note[0])
+
+
 def show_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or '(no title)'}**")
@@ -92,6 +99,7 @@ def show_call(c: dict, deadline_note: str) -> None:
         cols[1].markdown(f"**Budget**  \n{money(c['budget'])}")
         cols[2].markdown(f"**Body**  \n{c['body'] or 'not stated'}")
         cols[3].markdown(f"**Region**  \n{', '.join(r.split(' - ')[-1].strip() for r in c['regions']) or 'not stated'}")
+        show_closing(c)
         if c.get("text_end") or c.get("text_start"):
             st.text("Application period (text from the call, not a date):\n"
                     f"  opens:  {c.get('text_start') or 'not stated'}\n"
@@ -124,6 +132,7 @@ def show_ranked(row: dict) -> None:
         a.metric("Fit (AI)", f"{ai['fit_score']}/100")
         b.markdown(f"**Eligibility (AI)**  \n{icon} {label}")
         d.markdown(f"**Deadline (checked in code)**  \n{guardrails.call_deadline(c).strftime('%d %b %Y')}")
+        show_closing(c)
         st.write(ai["reason"])
         if ai["questions"]:
             st.markdown("**Questions for you:**\n" + "\n".join(f"- {q}" for q in ai["questions"]))
@@ -164,7 +173,9 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
         size = ("not stated" if not c["max_grant"] else
                 f"{money(c['min_grant'])} to {money(c['max_grant'])}" if c["min_grant"] else f"up to {money(c['max_grant'])}")
         cols[2].markdown(f"**Grant size**  \n{size}")
-        cols[3].markdown(f"**Keyword match**  \n{ {True: 'yes', False: 'no', None: '-'}[c['keyword_match']] }")
+        # EU calls are chosen by programme (NGO-relevant ones), not by keyword: only say "matches" when it does
+        cols[3].markdown("**Your keywords**  \n" + ("matches" if c["keyword_match"] else "listed by NGO programme"))
+        show_closing(c)
         st.markdown(f"[Official call page (EU Funding & Tenders Portal)]({c['link']})")
         st.caption(f"{c['id']} · {c['type_of_action'] or 'type not stated'} · portal status: {c['portal_status']}")
         st.info("EU calls often need partners from several countries and co-financing: "
@@ -312,8 +323,8 @@ with tab_profile:
     c2.button("Load", on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
     if ONLINE:
         st.file_uploader("Upload my profile (JSON)", type=["json"], key="profile_upload", on_change=load_uploaded_profile,
-                         help="A file you downloaded here before. Max 100 KB. To load the same file again after "
-                              "editing, remove it first.")
+                         help="A file you downloaded here before (max 1 MB). To load the same file again after "
+                              "editing, remove it first.", max_upload_size=1)
 
     msg = st.session_state.pop("profile_msg", None)
     if msg:
@@ -609,6 +620,7 @@ with tab_draft:
         st.subheader(c.get("title") or "(no title)")
         dl = guardrails.call_deadline(c)
         st.markdown(f"Deadline (checked in code): **{dl.strftime('%d %b %Y') if dl else 'not found'}**")
+        show_closing(c)
         st.caption("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
                    "sent to Claude (Anthropic). Your organisation name is not sent. "
                    f"AI model: `{cost_log.current_model()}`. Section: no budget (out of scope).")
@@ -654,7 +666,7 @@ with tab_draft:
             st.info("**This run:** " + res_.cost.line())
             for n in res_.rules.notes:
                 st.warning(n)
-            if res_.rules.read_rules:
+            if res_.rules.read_rules and not res_.rules.notes:      # a note means it was only partly read: no "read" banner
                 st.success("The call's rules text was read for this draft"
                            + (f" ({res_.rules.doc_name})." if res_.rules.doc_name else "."))
             for w in res_.warnings:

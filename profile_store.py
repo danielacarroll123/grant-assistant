@@ -114,7 +114,7 @@ def list_profiles(directory: Path | None = None) -> list[str]:
     return sorted(p.stem for p in d.glob("*.json")) if d.is_dir() else []
 
 
-MAX_UPLOAD_BYTES = 100_000   # a profile is a few KB; anything bigger is not a profile
+MAX_UPLOAD_BYTES = 1024 * 1024   # 1 MB, the same limit the upload box shows (a profile is a few KB)
 
 
 def dumps(profile: dict) -> str:
@@ -126,7 +126,7 @@ def loads(data) -> dict:
     """A profile from uploaded JSON (bytes or text): size-capped, parsed, validated. Raises ProfileError."""
     raw = data.encode("utf-8") if isinstance(data, str) else bytes(data or b"")
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise ProfileError("That file is too big to be a profile (the limit is 100 KB).")
+        raise ProfileError("That file is too big to be a profile (the limit is 1 MB).")
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):

@@ -112,3 +112,20 @@ def test_error_is_shown_not_raised(denv):
     denv._reply = Boom("x")
     draft_button(at).click().run()
     assert not at.exception and any("rate limit" in e.value for e in at.error)
+
+
+def test_partial_rules_show_only_the_note_not_a_contradicting_success_banner(denv, monkeypatch):
+    partial = rt.RulesText(text="Conditions: NGOs.", read_rules=True,
+                           notes=["Only the conditions published in the portal were read, not the full call document."])
+    monkeypatch.setattr(rt, "get_rules", lambda item, language="es", offline=False: partial)
+    at = chosen(start())
+    draft_button(at).click().run()
+    assert any("Only the conditions published in the portal were read" in w.value for w in at.warning)
+    assert not any("rules text was read for this draft" in s.value for s in at.success)
+
+
+def test_fully_read_rules_show_the_success_banner_and_no_note(denv):
+    at = chosen(start())
+    draft_button(at).click().run()
+    assert any("rules text was read for this draft" in s.value for s in at.success)
+    assert not any("Only the" in w.value for w in at.warning)

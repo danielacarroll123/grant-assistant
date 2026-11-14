@@ -41,6 +41,25 @@ def call_links(call: dict, doc_lang: str = "es", label_lang: str = "en") -> list
     return [(labels.get(label_lang, labels["en"]), call["link"])] if call.get("link") else []
 
 
+SOON_DAYS = 10     # a call closing in fewer days than this is too soon to prepare a good application
+
+
+def days_left(call: dict, today: date) -> int | None:
+    dl = call_deadline(call)
+    return None if dl is None else (dl - today).days
+
+
+def closing_note(call: dict, today: date) -> tuple[str, bool] | None:
+    """('closes in 4 days', True) - the bool is True when it closes too soon. None if there is no valid deadline."""
+    n = days_left(call, today)
+    if n is None or n < 0:
+        return None
+    when = "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
+    if n < SOON_DAYS:
+        return f"Closes {when}: probably too soon to prepare a good application.", True
+    return f"Closes {when}.", False
+
+
 def has_official_link(call: dict) -> bool:
     link = call.get("link")
     return isinstance(link, str) and link.lower().startswith(("http://", "https://"))

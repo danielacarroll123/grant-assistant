@@ -141,3 +141,10 @@ def test_online_ai_answers_are_cached_per_session_not_on_the_shared_disk(online_
     assert not ranking.CACHE_DIR.exists()                          # the shared cache folder was not used
     rank_button(at).click().run()
     assert online_env.n_calls == 1                                 # but the session still gets its own cache hit
+
+
+def test_upload_box_limit_matches_what_the_app_accepts(online_env):
+    from profile_store import MAX_UPLOAD_BYTES
+    at = login(gate())
+    assert at.get("file_uploader")[0].proto.max_upload_size_mb == 1 and MAX_UPLOAD_BYTES == 1024 * 1024
+    assert any("max 1 MB" in str(h) for h in [at.get("file_uploader")[0].proto.help])

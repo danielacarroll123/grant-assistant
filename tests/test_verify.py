@@ -105,3 +105,33 @@ def test_guess_language():
     en = "The families and the young people with disabilities take part in the activities and the schools will work with their teams."
     assert gr.guess_language(es) == "es" and gr.guess_language(ca) == "ca" and gr.guess_language(en) == "en"
     assert gr.guess_language("Short text") is None
+
+
+# ---- closing soon (Step E) ---------------------------------------------------------------------
+
+from datetime import date, timedelta
+
+
+def _call(days, today=date(2026, 11, 14)):
+    return {"end_date": (today + timedelta(days=days)).isoformat()}
+
+
+def test_closing_note_texts_and_the_soon_warning():
+    t = date(2026, 11, 14)
+    assert gr.closing_note(_call(0), t) == ("Closes today: probably too soon to prepare a good application.", True)
+    assert gr.closing_note(_call(1), t)[0].startswith("Closes tomorrow") and gr.closing_note(_call(1), t)[1]
+    assert gr.closing_note(_call(9), t) == ("Closes in 9 days: probably too soon to prepare a good application.", True)
+    assert gr.closing_note(_call(10), t) == ("Closes in 10 days.", False)
+    assert gr.closing_note(_call(120), t) == ("Closes in 120 days.", False)
+
+
+def test_closing_note_is_none_without_a_valid_or_future_deadline():
+    t = date(2026, 11, 14)
+    assert gr.closing_note({"end_date": None}, t) is None and gr.closing_note(_call(-1), t) is None
+    assert gr.closing_note({}, t) is None
+
+
+def test_closing_note_for_eu_calls_uses_the_next_deadline():
+    t = date(2026, 11, 14)
+    eu_call = {"deadlines": ["2026-11-20", "2027-03-01"], "next_deadline": "2026-11-20"}
+    assert gr.closing_note(eu_call, t) == ("Closes in 6 days: probably too soon to prepare a good application.", True)
