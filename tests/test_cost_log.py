@@ -82,3 +82,18 @@ def test_unwritable_log_does_not_crash(tmp_path):
     blocker.write_text("x")
     r = cl.log_run("ranking", H, 1_000, 100, path=blocker / "sub" / "log.jsonl")
     assert r.cost_usd > 0
+
+
+def test_every_priced_model_has_request_settings_and_no_sampling_params():
+    for model in cl.PRICES:
+        s = cl.request_settings(model)
+        assert "temperature" not in s and "top_p" not in s and "top_k" not in s
+    assert cl.request_settings("claude-haiku-5-5")["thinking"] == {"type": "disabled"}
+    assert cl.request_settings("claude-sonnet-5-5")["thinking"] == {"type": "between_tools"}  # "disabled" is a 400 there
+
+
+def test_unknown_model_settings_error_and_copy_is_fresh():
+    with pytest.raises(cl.CostLogError):
+        cl.request_settings("claude-mystery")
+    cl.request_settings("claude-haiku-5-5")["thinking"]["type"] = "x"
+    assert cl.request_settings("claude-haiku-5-5")["thinking"]["type"] == "disabled"

@@ -28,6 +28,26 @@ PRICES: dict[str, list[tuple[float, float, float]]] = {
     "claude-sonnet-5-5": [(float("inf"), 2.00, 10.00)],
 }
 
+# Request settings that differ per model. VERIFIED against the official docs on 14 Nov 2026
+# (platform.claude.com/docs/en/models/haiku-5-5/migration-guide, .../sonnet-5-5/migration-guide,
+#  .../build-with-claude/thinking):
+#  - Haiku 5.5 accepts thinking {"type": "disabled"} (at effort high or below); "between_tools" is a 400.
+#  - Sonnet 5.5 rejects thinking {"type": "disabled"} (400); {"type": "between_tools"} is the way to keep
+#    thinking minimal (accepted at effort high or below, no other fields with it).
+#  - Both reject temperature / top_p / top_k: never send them.
+MODEL_SETTINGS: dict[str, dict] = {
+    "claude-haiku-5-5": {"thinking": {"type": "disabled"}},
+    "claude-sonnet-5-5": {"thinking": {"type": "between_tools"}},
+}
+
+
+def request_settings(model: str) -> dict:
+    """Extra keyword arguments for messages.create for this model (a fresh copy)."""
+    if model not in MODEL_SETTINGS:
+        raise CostLogError(f"No request settings known for model '{model}'. Add it to MODEL_SETTINGS in cost_log.py.")
+    return {k: dict(v) for k, v in MODEL_SETTINGS[model].items()}
+
+
 # Safety guard: we refuse to send a prompt estimated above this (well under Haiku's 100K price step).
 MAX_INPUT_TOKENS = 50_000
 CHARS_PER_TOKEN = 3.0  # Spanish/Catalan text is about 3.5-4; 3 overestimates on purpose

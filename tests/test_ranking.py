@@ -360,3 +360,11 @@ def test_grant_size_is_unknown_without_a_per_grant_amount(tmp_path):
     noamt = eu(2); noamt["max_grant"] = None
     res2, _ = run([], [noamt], reply=reply, tmp=tmp_path / "b")
     assert res2.rows[0]["ai"]["grant_size_vs_budget"] == "unknown"
+
+
+@pytest.mark.parametrize("model,thinking", [("claude-haiku-5-5", "disabled"), ("claude-sonnet-5-5", "between_tools")])
+def test_ranking_sends_the_right_thinking_setting_per_model(tmp_path, model, thinking):
+    _, client = run([bdns(1)], tmp=tmp_path, model=model)
+    kw = client.requests[0]
+    assert kw["thinking"] == {"type": thinking} and kw["model"] == model
+    assert not {"temperature", "top_p", "top_k"} & set(kw)
