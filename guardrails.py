@@ -57,7 +57,9 @@ def untrusted(text, limit: int = 1200) -> str:
 def strip_urls(text, limit: int = 600) -> str:
     """AI text for display: links removed (the only links shown come from code)."""
     s = _URL.sub("[link removed]", str(text or ""))
-    return re.sub(r"\s+", " ", s).strip()[:limit]
+    s = re.sub(r"[ \t]+", " ", s)                    # keep line breaks: drafts use paragraphs and "- " bullets
+    s = re.sub(r"[ \t]*\n[ \t]*", "\n", s)
+    return re.sub(r"\n{3,}", "\n\n", s).strip()[:limit]
 
 
 # ---------------------------------------------------------------------- [VERIFY] marking (Step D)
@@ -166,7 +168,9 @@ _NAME = re.compile(r"(?<![\w'’-])([A-ZÁÉÍÓÚÀÈÒÏÜÇÑ][\wáéíóúà
                    r"(?:\s+(?:(?:de|del|la|las|los|el|i|d'|of|the|and|y|for)\s+)?[A-ZÁÉÍÓÚÀÈÒÏÜÇÑ][\wáéíóúàèòïüçñ'’·-]+)*)")
 _COMMON = set(_MONTHS.split("|")) | {"lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo",
           "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "verify", "espana", "spain",
-          "europa", "europe", "catalunya", "cataluna", "union", "european", "europea", "europeu", "ue", "eu"}
+          "europa", "europe", "catalunya", "cataluna", "union", "european", "europea", "europeu", "ue", "eu",
+          "mes", "meses", "mesos", "fase", "fases", "trimestre", "trimestres", "any", "anys", "ano", "anos", "month",
+          "months", "phase", "phases", "quarter", "year", "years", "etapa", "stage", "semana", "setmana", "week"}
 
 
 def unknown_names(text: str, known_text: str, limit: int = 12) -> list[str]:
@@ -180,10 +184,27 @@ def unknown_names(text: str, known_text: str, limit: int = 12) -> list[str]:
         before = text[:m.start()].rstrip(" \t")
         sentence_start = (not before) or before[-1] in ".!?:\n-*•#>" or before.endswith(VERIFY)
         words = re.findall(r"\w+", _plain(name))
-        if len(words) == 1 and sentence_start:
+        if len(name.split()) == 1 and sentence_start:
             continue
         if all(w in known or w in _COMMON or len(w) < 3 for w in words):
             continue
         if name not in found:
             found.append(name)
     return found[:limit]
+
+
+# ---------------------------------------------------------------------- language check (Step D)
+_LANG_WORDS = {  # words that clearly belong to one language (ambiguous ones such as el/la/que/del are left out)
+    "es": {"los", "las", "y", "con", "para", "por", "una", "está", "están", "son", "sus", "como", "más", "también"},
+    "ca": {"els", "les", "i", "amb", "és", "són", "per", "dels", "també", "aquest", "aquesta", "seu", "seva", "més", "als"},
+    "en": {"the", "and", "with", "for", "of", "is", "are", "to", "their", "that", "this", "will"},
+}
+
+
+def guess_language(text: str) -> str | None:
+    """'es' / 'ca' / 'en' by distinctive words, or None if the text is too short or unclear. A safety net only."""
+    words = re.findall(r"[a-zàèéíòóúïüç·]+", str(text or "").lower())
+    score = {k: sum(w in ws for w in words) for k, ws in _LANG_WORDS.items()}
+    best = max(score, key=score.get)
+    others = sorted(score.values())[-2]
+    return best if score[best] >= 6 and score[best] >= 2 * max(others, 1) else None

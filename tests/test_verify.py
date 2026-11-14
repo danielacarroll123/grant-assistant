@@ -87,3 +87,21 @@ def test_sentence_start_word_is_not_a_name():
 def test_names_are_capped():
     text = " and ".join(f"Partner Alpha{i}x Beta{i}y" for i in range(30))
     assert len(gr.unknown_names(text, KNOWN)) <= 12
+
+
+def test_timeline_position_words_and_bullets_are_not_names():
+    text = "Mes 1-3: preparar.\n- Pendent de definir\n- Col·laboració con escuelas"
+    assert gr.unknown_names(text, KNOWN) == []
+
+
+def test_strip_urls_keeps_paragraphs_and_bullets():
+    out = gr.strip_urls("- One  point\n- Two points\n\n\n\nNext   paragraph https://x.y")
+    assert out == "- One point\n- Two points\n\nNext paragraph [link removed]"
+
+
+def test_guess_language():
+    es = "Las familias y los jóvenes con discapacidad participan en las actividades para su inclusión y también con las escuelas."
+    ca = "Les famílies i els joves amb discapacitat participen en les activitats per a la seva inclusió i també amb les escoles dels barris."
+    en = "The families and the young people with disabilities take part in the activities and the schools will work with their teams."
+    assert gr.guess_language(es) == "es" and gr.guess_language(ca) == "ca" and gr.guess_language(en) == "en"
+    assert gr.guess_language("Short text") is None

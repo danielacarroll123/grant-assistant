@@ -78,7 +78,7 @@ def test_language_defaults_and_choice(denv):
     sel.select("ca").run()
     draft_button(at).click().run()
     sys_prompt = next(r["system"] for r in denv.requests if "<call_facts>" in r["messages"][0]["content"])
-    assert "Write in Catalan" in sys_prompt
+    assert "Write the whole draft in Catalan" in sys_prompt
 
 
 def test_editing_then_writing_again_needs_confirmation(denv):

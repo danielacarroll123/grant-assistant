@@ -52,7 +52,7 @@ def test_happy_path_sections_cost_and_disclaimer_text(tmp_path):
 def test_language_goes_into_the_prompt_and_defaults():
     assert dr.default_language("BDNS") == "es" and dr.default_language("EU") == "en"
     s, _ = dr.build_messages(PROFILE, item(), RULES, "ca")
-    assert "Write in Catalan" in s
+    assert "Write the whole draft in Catalan" in s
 
 
 def test_unknown_language_is_refused(tmp_path):
@@ -221,7 +221,7 @@ def test_sonnet_switch_uses_its_own_thinking_setting(tmp_path):
 
 def test_eu_item_works(tmp_path):
     res, client = go(it=item("EU"), language="en", tmp=tmp_path)
-    assert res.language == "en" and "Write in English" in client.requests[0]["system"]
+    assert res.language == "en" and "Write the whole draft in English" in client.requests[0]["system"]
 
 
 # ---- export -------------------------------------------------------------------------------------
@@ -236,3 +236,24 @@ def test_export_md_and_txt_contain_disclaimer_edited_text_questions_and_code_own
         assert "2027-03-01" in out
     assert md.startswith("# ") and "## Project summary" in md and "never submits" in md
     assert "#" not in txt and "Resumen del proyecto" in txt and "no presenta nada" in txt
+
+
+def test_wrong_language_is_warned_about(tmp_path):
+    ca = {k: "Les famílies i els joves amb discapacitat participen en les activitats per a la seva inclusió i també amb les escoles."
+          for k in dr.SECTIONS}
+    res, _ = go(client=FakeClient(reply(ca)), language="es", tmp=tmp_path)
+    assert any("written in Catalan, not Spanish" in w for w in res.warnings)
+    ok, _ = go(client=FakeClient(reply(ca)), language="ca", tmp=tmp_path / "b")
+    assert not any("seems to be written" in w for w in ok.warnings)
+
+
+def test_language_is_repeated_at_the_end_of_the_prompt():
+    s, u = dr.build_messages(PROFILE, item(), RULES, "es")
+    assert u.rstrip().endswith("The questions stay in English.") and "Reminder: write all five sections in Spanish" in u
+    assert "even if the call text or the profile is in another language" in s
+
+
+def test_bullets_and_paragraphs_survive(tmp_path):
+    secs = dict(SECS, objectives="- Alfa\n- Beta\n\nGamma")
+    res, _ = go(client=FakeClient(reply(secs)), tmp=tmp_path)
+    assert res.sections["objectives"].count("\n") == 3
