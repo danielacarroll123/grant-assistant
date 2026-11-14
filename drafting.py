@@ -310,7 +310,7 @@ class DraftResult:
 def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None = None, today: date | None = None,
                 client=None, model: str | None = None, force: bool = False, offline: bool = False,
                 rules: rules_text.RulesText | None = None, cache_dir: Path | None = None,
-                log_path: Path | None = None) -> DraftResult:
+                log_path: Path | None = None, budget: cost_log.Budget | None = None) -> DraftResult:
     """Write the draft. Call this only from a button click."""
     model = model or cost_log.current_model()
     today = today or date.today()
@@ -323,7 +323,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
     rules = rules if rules is not None else rules_text.get_rules(item, language, offline=offline)
 
     system, user = build_messages(profile, item, rules, language)
-    cost_log.check_input_size(cost_log.estimate_tokens(system + user))
+    est_tokens = cost_log.estimate_tokens(system + user)
+    cost_log.check_input_size(est_tokens)
     key = cache_key(model, language, profile, item, rules)
 
     cached = None if force else _cache_read(key, cache_dir)
@@ -334,6 +335,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         sections, warns, stop = cached["sections"], cached.get("warnings", []), cached.get("stop_reason")
         ai_q = _ai_questions(cached.get("questions", []))
     else:
+        if budget:
+            budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
         client = client or ranking.make_client()
         with cost_log.Timer() as t:
             try:
@@ -350,6 +353,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         run = cost_log.log_run("drafting", model, tin, tout, n_calls=1, seconds=t.seconds, path=log_path,
                                cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                                cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
+        if budget:
+            budget.record(run)
         stop = getattr(resp, "stop_reason", None)
         if stop == "refusal":
             raise DraftError("The AI declined to answer this request. Nothing was shown.")

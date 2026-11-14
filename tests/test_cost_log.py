@@ -109,3 +109,54 @@ def test_default_model_and_ai_model_override(monkeypatch):
     monkeypatch.setenv("AI_MODEL", "claude-opus-9")
     with pytest.raises(cl.CostLogError, match="not supported"):
         cl.current_model()
+
+
+# ---- spending limits ---------------------------------------------------------------------------
+
+def test_running_total_counts_billed_runs_only_and_survives_an_unwritable_log(tmp_path):
+    p = tmp_path / "log.jsonl"
+    assert cl.total_spent(p) == 0
+    cl.log_run("ranking", H, 10_000, 2_000, path=p)
+    cl.log_run("ranking", H, 10_000, 2_000, cached=True, path=p)
+    assert cl.total_spent(p) == pytest.approx(0.002)
+    blocked = tmp_path / "file"
+    blocked.write_text("x")
+    bad = blocked / "sub" / "log.jsonl"
+    cl.log_run("ranking", H, 10_000, 2_000, path=bad)
+    cl.log_run("ranking", H, 10_000, 2_000, path=bad)
+    assert cl.total_spent(bad) == pytest.approx(0.004)        # still counted although nothing could be written
+
+
+def test_total_starts_from_the_existing_log_file(tmp_path):
+    p = tmp_path / "log.jsonl"
+    p.write_text(json.dumps({"billed_usd": 1.5, "cached": False}) + "\n")
+    assert cl.total_spent(p) == pytest.approx(1.5)
+    cl.log_run("ranking", H, 10_000, 2_000, path=p)
+    assert cl.total_spent(p) == pytest.approx(1.502)           # not counted twice
+
+
+def test_budget_blocks_on_total_with_a_clear_message(tmp_path):
+    p = tmp_path / "log.jsonl"
+    cl.log_run("ranking", H, 100_000, 2_000_000, path=p)      # $0.01 + $1.00 = $1.01 (prompt up to 100K: low tier)
+    b = cl.Budget(total_limit=1.012, log_path=p)
+    with pytest.raises(cl.BudgetError, match=r"total AI spending limit.*\$1\.01 used of \$1\.01"):
+        b.check(H, 20_000, 8_000)                              # worst case about $0.006 pushes it over
+    cl.Budget(total_limit=5.0, log_path=p).check(H, 20_000, 8_000)
+
+
+def test_budget_blocks_on_session_and_record_counts_billed_only(tmp_path):
+    b = cl.Budget(session_limit=0.01, log_path=tmp_path / "l.jsonl")
+    b.check(H, 20_000, 8_000)
+    b.record(cl.RunCost(H, 1, 1, 0.006, cached=False))
+    b.record(cl.RunCost(H, 1, 1, 9.0, cached=True))            # cache hits are free
+    assert b.session_spent == pytest.approx(0.006)
+    with pytest.raises(cl.BudgetError, match="session's AI spending limit"):
+        b.check(H, 20_000, 8_000)
+
+
+def test_no_limits_means_no_check(tmp_path):
+    cl.Budget(log_path=tmp_path / "l").check(H, 10**9, 10**9)
+
+
+def test_budget_error_is_a_cost_log_error():
+    assert issubclass(cl.BudgetError, cl.CostLogError)

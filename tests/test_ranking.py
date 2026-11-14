@@ -377,3 +377,36 @@ def test_ai_model_secret_switches_ranking_and_drafting_without_code_change(tmp_p
     monkeypatch.setenv("AI_MODEL", "claude-nonsense")
     with pytest.raises(cost_log.CostLogError, match="not supported"):
         run([bdns(1)], tmp=tmp_path / "x")
+
+
+# ---- spending limits ------------------------------------------------------------------------
+
+def test_ranking_is_blocked_before_any_api_call_when_the_budget_is_used_up(tmp_path):
+    log = tmp_path / "log.jsonl"
+    budget = cost_log.Budget(session_limit=0.001, log_path=log)      # worst case of one run is about $0.005
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    with pytest.raises(cost_log.BudgetError, match="session"):
+        rk.rank(PROFILE, GAP, [bdns(1)], [], today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log, budget=budget)
+    assert client.n_calls == 0
+
+
+def test_cache_hits_are_free_even_when_the_budget_is_exhausted(tmp_path):
+    log = tmp_path / "log.jsonl"
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    kw = dict(today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log)
+    rk.rank(PROFILE, GAP, [bdns(1)], [], **kw)
+    exhausted = cost_log.Budget(total_limit=0.0, session_limit=0.0, log_path=log)
+    res = rk.rank(PROFILE, GAP, [bdns(1)], [], budget=exhausted, **kw)
+    assert res.cost.cached and client.n_calls == 1
+    with pytest.raises(cost_log.BudgetError):
+        rk.rank(PROFILE, GAP, [bdns(1)], [], budget=exhausted, force=True, **kw)
+    assert client.n_calls == 1
+
+
+def test_a_paid_run_is_added_to_the_session_spend_and_total(tmp_path):
+    log = tmp_path / "log.jsonl"
+    budget = cost_log.Budget(total_limit=2.0, session_limit=0.5, log_path=log)
+    client = FakeClient(lambda req: make_response(ranking_json(ids_in_request(req))))
+    res = rk.rank(PROFILE, GAP, [bdns(1)], [], today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log, budget=budget)
+    assert budget.session_spent == pytest.approx(res.cost.cost_usd) and res.cost.cost_usd > 0
+    assert cost_log.total_spent(log) == pytest.approx(res.cost.cost_usd)

@@ -380,3 +380,26 @@ def test_bullets_and_paragraphs_survive(tmp_path):
     secs = dict(SECS, objectives="- Alfa\n- Beta\n\nGamma")
     res, _ = go(client=FakeClient(reply(secs)), tmp=tmp_path)
     assert res.sections["objectives"].count("\n") == 3
+
+
+# ---- spending limits ---------------------------------------------------------------------------
+
+def test_draft_is_blocked_before_any_api_call_when_over_budget(tmp_path):
+    log = tmp_path / "l.jsonl"
+    client = FakeClient(reply())
+    with pytest.raises(cost_log.BudgetError, match="total AI spending limit"):
+        dr.write_draft(PROFILE, item(), "es", today=TODAY, client=client, rules=RULES, cache_dir=tmp_path / "c",
+                       log_path=log, budget=cost_log.Budget(total_limit=0.0, log_path=log))
+    assert client.n_calls == 0
+
+
+def test_draft_counts_towards_the_session_and_cached_draft_is_free(tmp_path):
+    log = tmp_path / "l.jsonl"
+    budget = cost_log.Budget(session_limit=0.5, log_path=log)
+    client = FakeClient(reply())
+    kw = dict(today=TODAY, client=client, rules=RULES, cache_dir=tmp_path / "c", log_path=log, budget=budget)
+    a = dr.write_draft(PROFILE, item(), "es", **kw)
+    spent = budget.session_spent
+    assert spent == pytest.approx(a.cost.cost_usd) and spent > 0
+    b = dr.write_draft(PROFILE, item(), "es", **kw)
+    assert b.cost.cached and budget.session_spent == spent and client.n_calls == 1

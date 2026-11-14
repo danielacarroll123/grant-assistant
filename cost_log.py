@@ -72,6 +72,10 @@ class CostLogError(Exception):
     """Unknown model, or a prompt that is too large to send."""
 
 
+class BudgetError(CostLogError):
+    """A spending limit would be exceeded: nothing was sent."""
+
+
 def estimate_tokens(text: str) -> int:
     """Cheap, deliberately pessimistic estimate (no API call)."""
     return int(len(text) / CHARS_PER_TOKEN) + 1
@@ -134,13 +138,56 @@ def log_run(step: str, model: str, input_tokens: int, output_tokens: int, n_call
         "prices_verified_on": PRICES_VERIFIED_ON,
     }
     target = path or LOG_FILE
+    base = None if cached else total_spent(target)   # read the file BEFORE appending, so nothing is counted twice
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
     except OSError:
-        pass  # logging must never break the app
+        pass  # logging must never break the app (the running total below still counts the spend)
+    if base is not None:
+        _TOTALS[target] = base + cost
     return RunCost(model, int(input_tokens), int(output_tokens), cost, cached)
+
+
+# Total billed spend per log file, kept in the running process. Starts from the file (if it still exists), then
+# grows with every billed run, so the total survives an unwritable log; it starts again if the server restarts
+# and the file is gone.
+_TOTALS: dict[Path, float] = {}
+
+
+def total_spent(path: Path | None = None) -> float:
+    target = path or LOG_FILE
+    if target not in _TOTALS:
+        _TOTALS[target] = summary(target)["billed_usd"]
+    return _TOTALS[target]
+
+
+@dataclass
+class Budget:
+    """Spending limits for the deployed app: total (all visitors, in this running process) and per session.
+    check() runs before every paid call, with the worst case (full max_tokens of output); cache hits cost
+    nothing and never reach it. No limits (None) = no check, as when running locally."""
+    total_limit: float | None = None
+    session_limit: float | None = None
+    session_spent: float = 0.0
+    log_path: Path | None = None
+
+    def check(self, model: str, est_input_tokens: int, max_tokens: int) -> None:
+        worst = cost_usd(model, est_input_tokens, max_tokens)
+        total = total_spent(self.log_path)
+        if self.total_limit is not None and total + worst > self.total_limit:
+            raise BudgetError(f"The app's total AI spending limit has been reached (${total:.2f} used of "
+                              f"${self.total_limit:.2f}). Ranking and drafting are paused; searching and editing still "
+                              "work. Please tell the app owner.")
+        if self.session_limit is not None and self.session_spent + worst > self.session_limit:
+            raise BudgetError(f"Your session's AI spending limit has been reached (${self.session_spent:.2f} used of "
+                              f"${self.session_limit:.2f}). Ranking and drafting are paused for this session. "
+                              "Please tell the app owner if you need more.")
+
+    def record(self, run: "RunCost") -> None:
+        if not run.cached:
+            self.session_spent += run.cost_usd
 
 
 def read_log(path: Path | None = None) -> list[dict]:
