@@ -348,3 +348,15 @@ def test_unknown_points_become_questions_for_the_user():
     known, _ = v([{"id": "c2", "fit_score": 50, "eligibility": "eligible", "cofunding_needed": "yes",
                    "consortium_needed": "no", "grant_size_vs_budget": "fits"}])
     assert rk.rule_checks(known["c2"]) == []
+
+
+def test_grant_size_is_unknown_without_a_per_grant_amount(tmp_path):
+    reply = lambda req: make_response(ranking_json(ids_in_request(req), grant_size_vs_budget="fits", size_note="ok"))
+    res, _ = run([bdns(1)], [eu(1)], reply=reply, tmp=tmp_path)   # eu(1) has max_grant 200000
+    by = {r["item"]["source"]: r["ai"] for r in res.rows}
+    assert by["BDNS"]["grant_size_vs_budget"] == "unknown" and by["BDNS"]["size_note"] == ""
+    assert any("how much can one grant be" in q for q in rk.rule_checks(by["BDNS"]))
+    assert by["EU"]["grant_size_vs_budget"] == "fits"
+    noamt = eu(2); noamt["max_grant"] = None
+    res2, _ = run([], [noamt], reply=reply, tmp=tmp_path / "b")
+    assert res2.rows[0]["ai"]["grant_size_vs_budget"] == "unknown"

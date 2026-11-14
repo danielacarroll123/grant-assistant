@@ -120,3 +120,23 @@ def test_unknown_points_are_shown_as_questions_on_each_card(env):
     text = " ".join(m.value for m in at.markdown)
     assert text.count("Check in the call rules: is co-funding required") == 3
     assert text.count("Check in the call rules: do you need partners") == 3
+
+
+def test_search_without_open_calls_says_so_on_the_rank_tab(env):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.session_state["result"] = (bdns.SearchResult(open_calls=[], searched=5), ["x"], ["CATALUÑA"])
+    at.run()
+    assert any("0 open calls" in i.value and "offline" in i.value for i in at.info)
+    assert not any("Run a search in the Search tab first" in i.value for i in at.info)
+
+
+def test_next_step_hint_appears_after_a_search_with_open_calls(env):
+    at = start()
+    assert any("go to **4 · Rank**" in i.value for i in at.info)
+
+
+def test_profile_caption_is_accurate(env):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    text = " ".join(c.value for c in at.caption)
+    assert "nothing here is sent" not in text
+    assert "your organisation name is not" in text and "sent to Claude (Anthropic)" in text

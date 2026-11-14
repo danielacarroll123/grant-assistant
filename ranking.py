@@ -379,9 +379,22 @@ def rule_checks(ai: dict) -> list[str]:
     return [q for k, q in RULE_CHECKS.items() if ai.get(k) == "unknown"]
 
 
+def per_grant_amount_known(item: dict) -> bool:
+    """BDNS gives only the total budget of the call, never the amount per grant. EU gives min/max per project."""
+    c = item["call"]
+    return item["source"] == "EU" and bool(c.get("min_grant") or c.get("max_grant"))
+
+
+def _guarded(item: dict, ai: dict) -> dict:
+    """Without a per-grant amount the size comparison is a guess: force 'unknown' (shown as a question)."""
+    if ai["grant_size_vs_budget"] != "unknown" and not per_grant_amount_known(item):
+        return {**ai, "grant_size_vs_budget": "unknown", "size_note": ""}
+    return ai
+
+
 def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     """Attach AI rows to OUR call data. not_eligible last, then score high to low (stable)."""
-    ranked = [{"item": it, "ai": ai_rows[it["id"]]} for it in items if it["id"] in ai_rows]
+    ranked = [{"item": it, "ai": _guarded(it, ai_rows[it["id"]])} for it in items if it["id"] in ai_rows]
     ranked.sort(key=lambda r: (r["ai"]["eligibility"] == "not_eligible", -r["ai"]["fit_score"]))
     return ranked, [it for it in items if it["id"] not in ai_rows]
 

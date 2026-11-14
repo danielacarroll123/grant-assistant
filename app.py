@@ -240,8 +240,9 @@ tab_profile, tab_gap, tab_search, tab_rank = st.tabs(["1 · Profile", "2 · Fund
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile:
-    st.caption("Your organisation. Saved only on this computer in data/profiles/ (git-ignored); "
-               "nothing here is sent to any search or API.")
+    st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
+               "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
+               "idea are sent to Claude (Anthropic); your organisation name is not.")
     saved = ps.list_profiles()
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
     c1.selectbox("Load a saved profile", saved, key="profile_to_load",
@@ -350,8 +351,9 @@ with tab_search:
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
     keywords = st.text_input("Keywords (comma-separated, one search per keyword)", key="search_keywords",
-                             placeholder="discapacidad, inclusión social, infancia")
-    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="social inclusion, disability",
+                             placeholder="e.g. discapacidad, inclusión social, infancia",
+                             help="Spanish or Catalan words (the BDNS database is in Spanish).")
+    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="e.g. social inclusion, disability",
                                 help="The EU portal is in English. Leave empty to skip the EU search.")
     st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
 
@@ -384,6 +386,11 @@ with tab_search:
                         eu_portal.find_calls(eu_keywords, offline=offline), eu_portal.parse_keywords(eu_keywords))
                 except eu_portal.EUPortalError as e:
                     st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
+
+    n_open = (len(st.session_state["result"][0].open_calls) if "result" in st.session_state else 0) \
+        + (len(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else 0)
+    if n_open:
+        st.info("Next: go to **4 · Rank** to let the AI rank these calls.")
 
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
@@ -451,7 +458,12 @@ with tab_rank:
 
     bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
     eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
-    if not bd_calls and not eu_calls:
+    searched = "result" in st.session_state or "eu_result" in st.session_state
+    if not bd_calls and not eu_calls and searched:
+        st.info("Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode "
+                "(sample data has old calls), more months or pages, or Spanish/Catalan keywords. "
+                "Calls without an end date ('verify') are not ranked.")
+    elif not bd_calls and not eu_calls:
         st.info("No open calls to rank yet. Run a search in the Search tab first. "
                 "Calls without an end date ('verify') are not ranked.")
     else:
