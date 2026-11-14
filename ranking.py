@@ -427,7 +427,7 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
     with cost_log.Timer() as t:
         try:
             resp = client.messages.create(model=model, max_tokens=MAX_TOKENS, system=system,
-                                          thinking={"type": "disabled"},
+                                          **cost_log.request_settings(model),
                                           messages=[{"role": "user", "content": user}])
         except RankingError:
             raise

@@ -38,10 +38,11 @@ Core features are decided during the build session; steps 1–4 come first.
 app.py                 Streamlit interface (steps 1-6)
 sources/bdns.py        Spanish BDNS search + detail + filters
 sources/eu_portal.py   EU Funding & Tenders Portal search + filters
+sources/rules_text.py  rules text for the chosen grant only (BDNS PDF via optional pypdf, EU conditions)
 funding_gap.py         gap, money-runs-out and must-apply-by date (pure functions)
 profile_store.py       profile validation + JSON save/load in data/profiles/
 ranking.py             AI ranking prompt + JSON parsing
-drafting.py            AI draft prompt
+drafting.py            AI draft prompt, [VERIFY] marking, questions list, md/txt export
 guardrails.py          source/deadline checks, "verify" marking
 cost_log.py            tokens and cost per run
 data/                  saved sample API responses in data/bdns/ and data/eu/ (offline dev and tests);

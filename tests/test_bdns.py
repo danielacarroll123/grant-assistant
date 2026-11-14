@@ -68,12 +68,11 @@ def test_clean_url(raw, expected):
     assert bdns.clean_url(raw) == expected
 
 
-def test_link_falls_back_to_bases_then_bdns_page():
-    assert bdns.best_link(make()) == ("https://sede.example.es/x", "sede")
-    assert bdns.best_link(make(sedeElectronica=None)) == ("https://example.es/bases", "bases")
-    link, source = bdns.best_link(make(sedeElectronica=None, urlBasesReguladoras="texto sin enlace"))
-    assert source == "bdns" and link.endswith("/convocatorias/900001")
-    assert bdns.best_link(make(sedeElectronica=None, urlBasesReguladoras=None, codigoBDNS=None)) == (None, "none")
+def test_main_link_is_always_the_calls_own_bdns_page():
+    for over in ({}, dict(sedeElectronica=None), dict(sedeElectronica=None, urlBasesReguladoras="texto sin enlace")):
+        link, source = bdns.best_link(make(**over))
+        assert source == "bdns" and link.endswith("/GE/es/convocatorias/900001")
+    assert bdns.best_link(make(codigoBDNS=None)) == (None, "none")
 
 
 def test_region_filter():
@@ -235,11 +234,46 @@ def test_search_reads_requested_number_of_pages(monkeypatch):
     assert pages == [0, 1, 2, 3]
 
 
-def test_bdns_fallback_link_is_marked_verify():
-    own = bdns.to_call(make(), TODAY)
-    fallback = bdns.to_call(make(sedeElectronica=None, urlBasesReguladoras=None), TODAY)
-    assert own["verify_link"] is False
-    assert fallback["verify_link"] is True and fallback["link_source"] == "bdns"
+DIBA_DOCS = [
+    {"id": 1555237, "descripcion": "Documento de la convocatoria en lengua cooficial", "nombreFic": "Bases convocatòria Entitats 2027- català.pdf"},
+    {"id": 1555236, "descripcion": "Documento de la convocatoria en español", "nombreFic": "Bases convocatoria Entitats 2027 - Castellà.pdf"},
+]
+
+
+def diba(**over):
+    """The shape of BDNS 941902 (Diputació de Barcelona): urlBasesReguladoras is the GENERAL ordinance."""
+    return make(sedeElectronica=None, codigoBDNS="941902", documentos=DIBA_DOCS, descripcion="CONVOCATORIA Y BASES\n  ESPECÍFICAS DEL AÑO",
+                urlBasesReguladoras="https://www.diba.cat/documents/446885/0/Ordenan%C3%A7a+General+Subvencions+17.pdf", **over)
+
+
+def test_general_ordinance_is_never_offered_as_the_calls_link():
+    call = bdns.to_call(diba(), TODAY)
+    assert call["link"].endswith("/GE/es/convocatorias/941902")
+    urls = [u for _, u in bdns.links_for(call)]
+    assert not any("Ordenan" in u or "diba.cat" in u for u in urls)
+    assert "link_source" not in call and "verify_link" not in call
+
+
+def test_call_document_link_is_the_calls_own_pdf_in_the_chosen_language():
+    call = bdns.to_call(diba(), TODAY)
+    es = bdns.links_for(call, "es")
+    assert [l for l, _ in es][0] == "Official BDNS page of this call"
+    assert es[1][1] == bdns.document_url(1555236) and "Castellà" in es[1][0]
+    assert bdns.links_for(call, "ca")[1][1] == bdns.document_url(1555237)
+    assert bdns.links_for(call, "es", label_lang="es")[0][0].startswith("Página oficial")
+
+
+def test_annexes_only_means_no_document_link_and_sede_is_labelled_extra():
+    annex = [{"id": 9, "descripcion": "Anexo II modelo de solicitud", "nombreFic": "anexo.pdf"}]
+    call = bdns.to_call(make(documentos=annex), TODAY)
+    links = bdns.links_for(call)
+    assert [u for _, u in links][0].endswith("/convocatorias/900001") and len(links) == 2   # page + sede, no PDF
+    assert links[1][0].startswith("Electronic office") and links[1][1] == "https://sede.example.es/x"
+    assert bdns.pick_document(annex, "es") is not None and bdns.pick_document(annex, "es", strict=True) is None
+
+
+def test_title_is_one_line():
+    assert bdns.to_call(diba(), TODAY)["title"] == "CONVOCATORIA Y BASES ESPECÍFICAS DEL AÑO"
 
 
 # ---- recall: es/ca expansion, generic searches, theme filter -------------------

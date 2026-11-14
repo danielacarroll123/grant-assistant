@@ -32,7 +32,7 @@ def start(n_calls=3):
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
     at.button[0].click().run()
-    calls = [make_call(i, link_source="sede", verify_link=False, type="Concurrencia competitiva")
+    calls = [make_call(i, type="Concurrencia competitiva")
              for i in range(n_calls)]
     at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=n_calls), ["discapacidad"], ["CATALUÑA"])
     return at.run()
