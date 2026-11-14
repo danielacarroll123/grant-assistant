@@ -4,8 +4,10 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
+import tempfile
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
 import streamlit as st
 
@@ -232,6 +234,28 @@ def load_selected_profile() -> None:
         st.session_state["profile_msg"] = ("error", str(e))
 
 
+def load_uploaded_profile() -> None:
+    """Online: a profile the visitor uploaded (validated, size-capped). Runs as a callback, once per new file."""
+    f = st.session_state.get("profile_upload")
+    if f is None:
+        return
+    try:
+        apply_profile_to_state(ps.loads(f.getvalue()))
+        st.session_state["profile_msg"] = ("success", f"Loaded your profile from '{f.name}'.")
+    except ps.ProfileError as e:
+        st.session_state["profile_msg"] = ("error", str(e))
+
+
+def session_cache_dir(name: str) -> Path | None:
+    """Online: AI answers are cached in a temporary folder of this session only (never shared with other visitors,
+    gone when the session ends). Locally: None = the normal data/cache folders."""
+    if not ONLINE:
+        return None
+    if "session_tmp" not in st.session_state:
+        st.session_state["session_tmp"] = tempfile.TemporaryDirectory(prefix="grant_session_")
+    return Path(st.session_state["session_tmp"].name) / name
+
+
 def fill_keywords_from_profile() -> None:
     st.session_state["search_keywords"] = ps.focus_keywords(current_profile())
 
@@ -270,15 +294,26 @@ tab_profile, tab_gap, tab_search, tab_rank, tab_draft = st.tabs(
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile:
-    st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
-               "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
-               "idea are sent to Claude (Anthropic); your organisation name is not.")
-    saved = ps.list_profiles()
+    if ONLINE:
+        st.caption("Nothing is saved on the server. Your profile lives in this browser session only: download it as a "
+                   "file to keep it and upload it next time. Searches only use your focus-area keywords. When you click "
+                   "Rank with AI, your mission, budget, focus areas and project idea are sent to Claude (Anthropic); "
+                   "your organisation name is not.")
+        saved = [ps.EXAMPLE_SLUG] if (ps.PROFILE_DIR / f"{ps.EXAMPLE_SLUG}.json").is_file() else []
+    else:
+        st.caption("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
+                   "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
+                   "idea are sent to Claude (Anthropic); your organisation name is not.")
+        saved = ps.list_profiles()
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    c1.selectbox("Load a saved profile", saved, key="profile_to_load",
+    c1.selectbox("Load the example profile" if ONLINE else "Load a saved profile", saved, key="profile_to_load",
                  format_func=lambda s: f"{s} (example)" if s == ps.EXAMPLE_SLUG else s,
                  index=None, placeholder="Choose a profile")
     c2.button("Load", on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
+    if ONLINE:
+        st.file_uploader("Upload my profile (JSON)", type=["json"], key="profile_upload", on_change=load_uploaded_profile,
+                         help="A file you downloaded here before. Max 100 KB. To load the same file again after "
+                              "editing, remove it first.")
 
     msg = st.session_state.pop("profile_msg", None)
     if msg:
@@ -302,15 +337,27 @@ with tab_profile:
                   help="Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords.")
     st.text_area("Project idea", key="p_idea", height=90)
 
-    s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
-    save_name = s1.text_input("Save as", key="save_name", placeholder="Leave empty to use the organisation name",
-                              help="The file name in data/profiles/. The example cannot be overwritten.")
-    if s2.button("Save profile", type="primary"):
+    if ONLINE:
         try:
-            path = ps.save_profile(current_profile(), name=save_name.strip() or None)
-            st.success(f"Saved to data/profiles/{path.name}")
+            profile_json = ps.dumps(current_profile())
+            try:
+                fname = ps.slugify(st.session_state.get("p_name") or "") + ".json"
+            except ps.ProfileError:
+                fname = "profile.json"
+            st.download_button("Download my profile (JSON)", profile_json, file_name=fname, mime="application/json",
+                               type="primary")
         except ps.ProfileError as e:
-            st.error(str(e))
+            st.caption(f"The download is available once the profile is valid: {e}")
+    else:
+        s1, s2 = st.columns([3, 1], vertical_alignment="bottom")
+        save_name = s1.text_input("Save as", key="save_name", placeholder="Leave empty to use the organisation name",
+                                  help="The file name in data/profiles/. The example cannot be overwritten.")
+        if s2.button("Save profile", type="primary"):
+            try:
+                path = ps.save_profile(current_profile(), name=save_name.strip() or None)
+                st.success(f"Saved to data/profiles/{path.name}")
+            except ps.ProfileError as e:
+                st.error(str(e))
 
 # ------------------------------------------------------------------ 2 funding gap
 with tab_gap:
@@ -510,7 +557,7 @@ with tab_rank:
                 gap_line = fg.headline(result) if result is not None else "Funding gap not calculated."
                 with st.spinner("Asking Claude to rank the calls…"):
                     st.session_state["rank_result"] = ranking.rank(
-                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET)
+                        profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET, cache_dir=session_cache_dir("ranking"))
             except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                 st.session_state.pop("rank_result", None)
                 st.error(str(e))
@@ -590,7 +637,8 @@ with tab_draft:
                     profile = ps.normalise(current_profile())
                     with st.spinner("Reading the call's rules and asking Claude to write the draft…"):
                         res_ = drafting.write_draft(profile, it, lang, rank_ai=row["ai"], today=date.today(),
-                                                    force=force, offline=offline, budget=BUDGET)
+                                                    force=force, offline=offline, budget=BUDGET,
+                                                    cache_dir=session_cache_dir("drafting"))
                     st.session_state["draft"] = {"key": key, "lang": lang, "result": res_, "orig": dict(res_.sections)}
                     for sec in drafting.SECTIONS:
                         st.session_state[wkey(sec)] = res_.sections[sec]

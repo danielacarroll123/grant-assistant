@@ -86,3 +86,37 @@ def test_only_focus_areas_become_search_keywords():
     assert kw == "discapacidad, infancia"
     for private in ("Secret Name", "123456", "private text"):
         assert private not in kw
+
+
+# ---- online: download / upload instead of saving on the server -----------------------------------
+
+def test_dumps_loads_round_trip_with_the_example():
+    p = ps.load_profile(ps.EXAMPLE_SLUG)
+    again = ps.loads(ps.dumps(p).encode("utf-8"))
+    assert again == ps.normalise(p) and again["funding"] == p["funding"]
+
+
+def test_loads_accepts_text_and_unicode():
+    p = ps.normalise({"name": "Associació Ñandú", "mission": "Missió", "annual_budget": 1000})
+    assert ps.loads(ps.dumps(p))["name"] == "Associació Ñandú"
+
+
+@pytest.mark.parametrize("data,msg", [
+    (b"not json", "not readable JSON"), (b"[1, 2]", "JSON object"), (b"\xff\xfe\x00", "not readable JSON"),
+    (b"", "not readable JSON"), (b"x" * (ps.MAX_UPLOAD_BYTES + 1), "too big"),
+    (b'{"annual_budget": "lots"}', ".")])
+def test_loads_rejects_bad_files_with_a_readable_message(data, msg):
+    with pytest.raises(ps.ProfileError, match=msg):
+        ps.loads(data)
+
+
+def test_saving_on_the_server_is_refused_online_but_an_explicit_folder_still_works(tmp_path, monkeypatch):
+    p = ps.normalise({"name": "Test Org", "mission": "m", "annual_budget": 10})
+    monkeypatch.setenv("GRANT_APP_ONLINE", "1")
+    with pytest.raises(ps.ProfileError, match="not saved on the server"):
+        ps.save_profile(p)
+    assert ps.save_profile(p, directory=tmp_path).exists()
+    monkeypatch.delenv("GRANT_APP_ONLINE")
+    monkeypatch.setenv("APP_PASSWORD", "x")
+    with pytest.raises(ps.ProfileError, match="not saved on the server"):
+        ps.save_profile(p)
