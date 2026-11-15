@@ -63,14 +63,18 @@ def _cache_write(key: str, data: dict) -> None:
         pass
 
 
-def extract_pdf_text(data: bytes, cap: int = MAX_CHARS) -> tuple[str, bool]:
-    """(text, truncated). Needs pypdf (lazy import). Raises ImportError / ValueError for the caller to explain."""
+def extract_pdf_text(data: bytes, cap: int = MAX_CHARS, max_pages: int | None = None) -> tuple[str, bool]:
+    """(text, truncated). Needs pypdf (lazy import). Raises ImportError / ValueError for the caller to explain.
+    truncated is True when the character cap or the page cap cut the document."""
     from pypdf import PdfReader   # optional dependency
     logging.getLogger("pypdf").setLevel(logging.ERROR)
     try:
         reader = PdfReader(io.BytesIO(data))
         parts, total, truncated = [], 0, False
-        for page in reader.pages:
+        for number, page in enumerate(reader.pages):
+            if max_pages is not None and number >= max_pages:
+                truncated = True
+                break
             t = page.extract_text() or ""
             if total + len(t) > cap:
                 parts.append(t[: cap - total])

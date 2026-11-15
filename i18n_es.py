@@ -505,4 +505,59 @@ ES: dict[str, str] = {
         "El portal de la UE no ha publicado texto de condiciones para este tema. Lee tú el documento de la convocatoria.",
     "Only the conditions published in the portal were read, not the full call document: read the call document for objectives, expected outcomes and award criteria.":
         "Solo se han leído las condiciones publicadas en el portal, no el documento completo de la convocatoria: lee el documento para conocer los objetivos, los resultados esperados y los criterios de concesión.",
+    # --- profile from a document (F4)
+    "Choose a PDF first.":
+        "Elige primero un PDF.",
+    "from your document - check":
+        "del documento - comprueba",
+    "filled from your document - please review":
+        "rellenado desde tu documento - revísalo",
+    "**Fill my profile from a document (PDF)**":
+        "**Rellenar mi perfil desde un documento (PDF)**",
+    "The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents.":
+        "El texto de este documento se envía a Claude (Anthropic) para rellenar el formulario. No subas documentos confidenciales.",
+    "Fill my profile from a document (PDF)":
+        "Rellenar mi perfil desde un documento (PDF)",
+    "Replace what I already typed":
+        "Sustituir lo que ya he escrito",
+    "Read the document":
+        "Leer el documento",
+    "1 · Fill profile from a document (AI, Haiku)":
+        "1 · Rellenar el perfil desde un documento (IA, Haiku)",
+    "Only the first {n} characters (or {pages} pages) of the document were read.":
+        "Solo se han leído los primeros {n} caracteres (o {pages} páginas) del documento.",
+    "{n} sentence(s) that looked like instructions to an AI were removed from the document text. Check every field.":
+        "Se han quitado del texto del documento {n} frase(s) que parecían instrucciones para una IA. Revisa todos los campos.",
+    "For example an annual report (max 20 MB, the first 40 pages are read). The PDF is read in memory and never stored. Nothing is saved until you click Save or Download.":
+        "Por ejemplo, una memoria anual (máx. 20 MB; se leen las 40 primeras páginas). El PDF se lee en memoria y nunca se guarda. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
+    "Normally only empty fields are filled; fields that already have text are left alone.":
+        "Normalmente solo se rellenan los campos vacíos; los que ya tienen texto no se tocan.",
+    "Sends the document text to Claude Haiku once (about 0.1 cents). Nothing is sent on upload.":
+        "Envía el texto del documento a Claude Haiku una vez (unos 0,1 céntimos). Al subir el archivo no se envía nada.",
+    "**Filled from your document - please review:** {fields}. Nothing is saved until you click Save or Download.":
+        "**Rellenado desde tu documento - revísalo:** {fields}. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
+    "Numbers taken from your document - check them: {fields}.":
+        "Números tomados de tu documento - compruébalos: {fields}.",
+    "Skipped because the field already had text: {fields}. Tick 'Replace what I already typed' to overwrite.":
+        "Omitidos porque el campo ya tenía texto: {fields}. Marca «Sustituir lo que ya he escrito» para sobrescribirlos.",
+    "nothing":
+        "nada",
+    "The file is too big (the limit is 20 MB).":
+        "El archivo es demasiado grande (el límite es 20 MB).",
+    "That file is not a PDF.":
+        "Ese archivo no es un PDF.",
+    "Little text found - please fill in the form by hand.":
+        "Se ha encontrado poco texto - rellena el formulario a mano.",
+    "The AI found nothing it could take from this document. Fill in the form by hand.":
+        "La IA no ha encontrado nada que pueda tomar de este documento. Rellena el formulario a mano.",
+    "The PDF reader (pypdf) is not installed: run `pip install -r requirements.txt`.":
+        "El lector de PDF (pypdf) no está instalado: ejecuta `pip install -r requirements.txt`.",
+    "The PDF could not be read (damaged or protected by a password).":
+        "No se ha podido leer el PDF (dañado o protegido con contraseña).",
+    "The region in the document is not one of our regions: choose it yourself.":
+        "La región del documento no es una de nuestras regiones: elígela tú.",
+    "A figure the AI gave ({field}) is not in the document and was dropped.":
+        "Una cifra que dio la IA ({field}) no figura en el documento y se ha descartado.",
+    "The budget in your document is in another currency ({currency}) - please enter it in euros.":
+        "El presupuesto de tu documento está en otra moneda ({currency}): introdúcelo en euros.",
 }

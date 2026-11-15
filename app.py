@@ -24,6 +24,7 @@ import i18n
 import guardrails
 import keywords as kw_mod
 import online
+import profile_doc
 import profile_store as ps
 import ranking
 from i18n import mark, t
@@ -287,6 +288,8 @@ def apply_profile_to_state(p: dict) -> None:
     st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
     st.session_state["search_keywords"] = ps.focus_keywords(p)
     st.session_state["search_eu_keywords"] = ""
+    st.session_state.pop("doc_fill", None)
+    st.session_state.pop("doc_error", None)
     st.session_state.pop("kw_suggestion", None)
     st.session_state.pop("kw_error", None)
     if p["region"]:
@@ -357,6 +360,55 @@ def session_cache_dir(name: str) -> Path | None:
     if "session_tmp" not in st.session_state:
         st.session_state["session_tmp"] = tempfile.TemporaryDirectory(prefix="grant_session_")
     return Path(st.session_state["session_tmp"].name) / name
+
+
+DOC_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal", "staff": "p_staff",
+            "volunteers": "p_volunteers", "annual_budget": "p_budget", "beneficiaries": "p_beneficiaries",
+            "focus_areas": "p_focus", "project_idea": "p_idea"}
+DOC_LABELS = {"name": mark("Organisation name"), "mission": mark("Mission"), "region": mark("Region"),
+              "legal_form": mark("Legal form"), "staff": mark("Staff (people)"), "volunteers": mark("Volunteers (people)"),
+              "annual_budget": mark("Annual budget (€)"), "beneficiaries": mark("Beneficiaries (who you serve)"),
+              "focus_areas": mark("Focus areas (comma-separated)"), "project_idea": mark("Project idea")}
+
+
+@safe_callback
+def fill_from_document() -> None:
+    """Button callback: read the uploaded PDF in memory, one Haiku call (or a free cache hit), fill the form fields.
+    Only empty fields are filled unless 'Replace what I already typed' is ticked. Nothing is saved; the PDF is not kept."""
+    st.session_state.pop("doc_error", None)
+    st.session_state.pop("doc_fill", None)
+    f = st.session_state.get("profile_doc")
+    if f is None:
+        st.session_state["doc_error"] = t("Choose a PDF first.")
+        return
+    try:
+        res = profile_doc.run(f.getvalue(), [r["name"] for r in communities(st.session_state.get("offline_mode", False))],
+                              budget=st.session_state.get("budget"), cache_dir=session_cache_dir("profile"))
+    except (profile_doc.ProfileDocError, cost_log.CostLogError) as e:
+        st.session_state["doc_error"] = str(e)
+        return
+    current = {name: st.session_state.get(key) for name, key in DOC_KEYS.items()}
+    updates, filled, skipped = profile_doc.merge(res.fill.fields, current, bool(st.session_state.get("doc_replace")))
+    for name, value in updates.items():
+        st.session_state[DOC_KEYS[name]] = ", ".join(value) if name == "focus_areas" else value
+    notes = list(res.fill.notes)
+    if res.truncated:
+        notes.append(t("Only the first {n} characters (or {pages} pages) of the document were read.",
+                       n=f"{profile_doc.MAX_CHARS:,}", pages=profile_doc.MAX_PAGES))
+    if res.removed_sentences:
+        notes.append(t("{n} sentence(s) that looked like instructions to an AI were removed from the document text. "
+                       "Check every field.", n=res.removed_sentences))
+    st.session_state["doc_fill"] = {"filled": filled, "skipped": skipped, "notes": notes, "cost": res.cost,
+                                    "numbers": [n for n in res.fill.numbers_from_doc if n in filled]}
+
+
+def doc_label(name: str, label: str) -> str:
+    """The widget label, with a marker when the field was filled from the document."""
+    fill = st.session_state.get("doc_fill")
+    if not fill or name not in fill["filled"]:
+        return label
+    marker = t("from your document - check") if name in fill["numbers"] else t("filled from your document - please review")
+    return f"{label} · {marker}"
 
 
 @safe_callback
@@ -450,23 +502,50 @@ with tab_profile, guarded(mark("Profile")):
     if msg:
         getattr(st, msg[0])(msg[1])
 
-    st.text_input(t("Organisation name"), key="p_name")
-    st.text_area(t("Mission"), key="p_mission", height=90)
+    st.markdown(t("**Fill my profile from a document (PDF)**"))
+    st.caption(t("The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents."))
+    st.file_uploader(t("Fill my profile from a document (PDF)"), type=["pdf"], key="profile_doc", max_upload_size=20,
+                     label_visibility="collapsed",
+                     help=t("For example an annual report (max 20 MB, the first 40 pages are read). The PDF is read in memory and "
+                            "never stored. Nothing is saved until you click Save or Download."))
+    d1, d2 = st.columns([2, 3], vertical_alignment="center")
+    d1.checkbox(t("Replace what I already typed"), key="doc_replace",
+                help=t("Normally only empty fields are filled; fields that already have text are left alone."))
+    d2.button(t("Read the document"), on_click=fill_from_document, disabled=st.session_state.get("profile_doc") is None,
+              help=t("Sends the document text to Claude Haiku once (about 0.1 cents). Nothing is sent on upload."))
+    if st.session_state.get("doc_error"):
+        st.error(st.session_state["doc_error"])
+    dfill = st.session_state.get("doc_fill")
+    if dfill:
+        names = lambda keys: ", ".join(t(DOC_LABELS[k]) for k in keys)   # noqa: E731
+        st.success(t("**Filled from your document - please review:** {fields}. Nothing is saved until you click Save or "
+                     "Download.", fields=names(dfill["filled"]) or t("nothing")))
+        if dfill["numbers"]:
+            st.warning(t("Numbers taken from your document - check them: {fields}.", fields=names(dfill["numbers"])))
+        if dfill["skipped"]:
+            st.info(t("Skipped because the field already had text: {fields}. Tick 'Replace what I already typed' to overwrite.",
+                      fields=names(dfill["skipped"])))
+        for n in dfill["notes"]:
+            st.warning(n)
+        st.caption(t("**This run:** ") + dfill["cost"].line())
+
+    st.text_input(doc_label("name", t("Organisation name")), key="p_name")
+    st.text_area(doc_label("mission", t("Mission")), key="p_mission", height=90)
     a, b = st.columns(2)
     region_options = sorted(reg_names)
     if st.session_state["p_region"] and st.session_state["p_region"] not in region_options:
         region_options.append(st.session_state["p_region"])
-    a.selectbox(t("Region"), [""] + region_options, key="p_region",
+    a.selectbox(doc_label("region", t("Region")), [""] + region_options, key="p_region",
                 help=t("Used to pre-select the region in the search. National calls are always included."))
-    b.selectbox(t("Legal form"), ps.LEGAL_FORMS, key="p_legal", format_func=lambda v: t(LEGAL_LABELS.get(v, v)))
+    b.selectbox(doc_label("legal_form", t("Legal form")), ps.LEGAL_FORMS, key="p_legal", format_func=lambda v: t(LEGAL_LABELS.get(v, v)))
     a, b, c = st.columns(3)
-    a.number_input(t("Staff (people)"), min_value=0, step=1, key="p_staff")
-    b.number_input(t("Volunteers (people)"), min_value=0, step=1, key="p_volunteers")
-    c.number_input(t("Annual budget (€)"), min_value=0.0, step=1000.0, format="%.0f", key="p_budget")
-    st.text_area(t("Beneficiaries (who you serve)"), key="p_beneficiaries", height=70)
-    st.text_input(t("Focus areas (comma-separated)"), key="p_focus",
+    a.number_input(doc_label("staff", t("Staff (people)")), min_value=0, step=1, key="p_staff")
+    b.number_input(doc_label("volunteers", t("Volunteers (people)")), min_value=0, step=1, key="p_volunteers")
+    c.number_input(doc_label("annual_budget", t("Annual budget (€)")), min_value=0.0, step=1000.0, format="%.0f", key="p_budget")
+    st.text_area(doc_label("beneficiaries", t("Beneficiaries (who you serve)")), key="p_beneficiaries", height=70)
+    st.text_input(doc_label("focus_areas", t("Focus areas (comma-separated)")), key="p_focus",
                   help=t("Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords."))
-    st.text_area(t("Project idea"), key="p_idea", height=90)
+    st.text_area(doc_label("project_idea", t("Project idea")), key="p_idea", height=90)
 
     if ONLINE:
         try:
@@ -861,7 +940,7 @@ with tab_costs, guarded(mark("Costs")):
     st.caption(t("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
                  "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs."))
     steps = cost_log.by_step()
-    labels = {"keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
+    labels = {"profile": t("1 · Fill profile from a document (AI, Haiku)"), "keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
               "drafting": t("5 · Draft (first application draft)")}
     col = {"Step": t("Step"), "Billed runs": t("Billed runs"), "From cache": t("From cache"),
            "Input tokens": t("Input tokens"), "Output tokens": t("Output tokens"), "Total $": t("Total $"),
@@ -869,7 +948,7 @@ with tab_costs, guarded(mark("Costs")):
     rows = [{col["Step"]: t("3 · Search (BDNS + EU portal)"), col["Billed runs"]: "-", col["From cache"]: "-",
              col["Input tokens"]: "-", col["Output tokens"]: "-", col["Total $"]: t("0.0000 (free)"),
              col["Cost per task $"]: "0.0000"}]
-    for key in ("keywords", "ranking", "drafting"):
+    for key in ("profile", "keywords", "ranking", "drafting"):
         s = steps.get(key)
         if s:
             rows.append({col["Step"]: labels[key], col["Billed runs"]: str(s["billed_runs"]),
