@@ -147,7 +147,7 @@ def themes(offline: bool) -> dict[str, int]:
 
 def money(v) -> str:
     try:
-        return f"€{float(v):,.0f}"
+        return i18n.money(float(v))
     except (TypeError, ValueError):
         return t("not stated")
 
@@ -493,7 +493,7 @@ with tab_profile, guarded(mark("Profile")):
 # ------------------------------------------------------------------ 2 funding gap
 with tab_gap, guarded(mark("Funding gap")):
     st.caption(t("Annual budget from your profile: **€{budget}**. "
-                 "List the grants and other funding you already have confirmed.", budget=f"{st.session_state['p_budget']:,.0f}"))
+                 "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))
     st.markdown(t("**Current funding**"))
     edited = st.data_editor(
         st.session_state["p_funding_initial"], num_rows="dynamic", width="stretch",
@@ -528,28 +528,28 @@ with tab_gap, guarded(mark("Funding gap")):
         (st.warning if result.apply_asap else st.info if result.budget == 0 else st.success)(fg.headline(result))
         if result.budget > 0:
             m = st.columns(4)
-            m[0].metric(t("Funding gap (12 months)"), f"€{result.gap:,.0f}")
-            m[1].metric(t("Confirmed funding (12 months)"), f"€{result.confirmed:,.0f}")
+            m[0].metric(t("Funding gap (12 months)"), i18n.money(result.gap))
+            m[1].metric(t("Confirmed funding (12 months)"), i18n.money(result.confirmed))
             m[2].metric(t("Money runs out"), fg.fmt_date(result.runs_out))
             m[3].metric(t("Apply by"), t("As soon as possible") if result.apply_asap else fg.fmt_date(result.apply_by))
             st.caption(fg.assumptions_line(result.lead_months))
             with st.expander(t("How was this calculated?")):
                 st.markdown(
                     t("- Budget for the next 12 months ({start} to {end}): **€{budget}**", start=fg.fmt_date(result.today),
-                      end=fg.fmt_date(result.window_end), budget=f"{result.budget:,.0f}") + "\n"
+                      end=fg.fmt_date(result.window_end), budget=i18n.num(result.budget)) + "\n"
                     + t("- Confirmed funding inside that window (table below): **€{confirmed}**",
-                        confirmed=f"{result.confirmed:,.0f}") + "\n"
-                    + t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=f"{result.gap:,.0f}") + "\n"
+                        confirmed=i18n.num(result.confirmed)) + "\n"
+                    + t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=i18n.num(result.gap)) + "\n"
                     + t("- Money runs out on **{date}**: the first day the funding received "
                         "since today is lower than the spending since today", date=fg.fmt_date(result.runs_out)) + "\n"
                     + t("- Apply by = that date − {months} months = ", months=result.lead_months)
                     + (t("**already in the past: apply as soon as possible**") if result.apply_asap
                        else f"**{fg.fmt_date(result.apply_by)}**"))
                 if result.lines:
-                    st.table([{t("Grant"): ln.name, t("Amount"): f"€{ln.amount:,.0f}",
+                    st.table([{t("Grant"): ln.name, t("Amount"): i18n.money(ln.amount),
                                t("Period used"): t("{start} to {end}", start=fg.fmt_date(ln.start), end=fg.fmt_date(ln.end))
                                                  + (t(" (start assumed)") if ln.start_assumed else ""),
-                               t("Counted in the 12 months"): f"€{ln.counted:,.0f}", t("Note"): ln.note}
+                               t("Counted in the 12 months"): i18n.money(ln.counted), t("Note"): ln.note}
                               for ln in result.lines])
                 else:
                     st.write(t("No funding listed yet: the whole budget is the gap."))
@@ -863,7 +863,9 @@ with tab_costs, guarded(mark("Costs")):
     steps = cost_log.by_step()
     labels = {"keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
               "drafting": t("5 · Draft (first application draft)")}
-    col = {k: t(k) for k in ("Step", "Billed runs", "From cache", "Input tokens", "Output tokens", "Total $", "Cost per task $")}
+    col = {"Step": t("Step"), "Billed runs": t("Billed runs"), "From cache": t("From cache"),
+           "Input tokens": t("Input tokens"), "Output tokens": t("Output tokens"), "Total $": t("Total $"),
+           "Cost per task $": t("Cost per task $")}
     rows = [{col["Step"]: t("3 · Search (BDNS + EU portal)"), col["Billed runs"]: "-", col["From cache"]: "-",
              col["Input tokens"]: "-", col["Output tokens"]: "-", col["Total $"]: t("0.0000 (free)"),
              col["Cost per task $"]: "0.0000"}]

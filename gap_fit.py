@@ -32,7 +32,7 @@ class GapFit:
 
 
 def _money(v) -> str:
-    return f"€{float(v):,.0f}"
+    return i18n.money(float(v))
 
 
 def _num(v) -> float | None:

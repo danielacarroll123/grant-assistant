@@ -69,3 +69,17 @@ def short_date(d, lang: str | None = None) -> str:
 
 def month_year(d, lang: str | None = None) -> str:
     return f"{month_abbr(d, lang)} {d.year}"
+
+
+def num(value, decimals: int = 0, lang: str | None = None) -> str:
+    """1234.5 -> '1,234' (English) / '1.234' (Spanish: dot for thousands, comma for decimals)."""
+    s = f"{float(value):,.{decimals}f}"
+    if (lang or current()) == "es":
+        s = s.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return s
+
+
+def money(value, lang: str | None = None) -> str:
+    """'€1,234' (English) / '1.234 €' (Spanish)."""
+    lang = lang or current()
+    return f"{num(value, 0, lang)} €" if lang == "es" else f"€{num(value, 0, lang)}"

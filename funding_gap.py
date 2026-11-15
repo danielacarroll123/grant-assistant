@@ -260,7 +260,7 @@ def headline(r: GapResult, lang: str | None = None) -> str:
     """The sentence shown to the user (lang='en' fixes English, e.g. for the text sent to the AI)."""
     if r.budget == 0:
         return t("Enter an annual budget to calculate the funding gap.", lang)
-    need = f"€{r.gap:,.0f}"
+    need = i18n.money(r.gap, lang)
     if r.apply_asap and r.gap == 0:
         return t("No funding gap in the next 12 months, but funding falls short from {date}. "
                  "Apply as soon as possible: with a {months}-month lead time the date to apply by has passed.", lang,
