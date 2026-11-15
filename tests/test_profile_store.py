@@ -120,3 +120,39 @@ def test_saving_on_the_server_is_refused_online_but_an_explicit_folder_still_wor
     monkeypatch.setenv("APP_PASSWORD", "x")
     with pytest.raises(ps.ProfileError, match="not saved on the server"):
         ps.save_profile(p)
+
+
+# ------------------------------------------------------------------ Step F5: funding needs
+
+
+def test_old_profile_without_the_needs_section_loads_with_defaults():
+    p = ps.normalise({"name": "x", "mission": "m"})
+    assert p["funding_needs"] == ps.DEFAULT_NEEDS and ps.needs_are_default(p["funding_needs"])
+    old = ps.loads(json.dumps({k: v for k, v in ps.empty_profile().items() if k != "funding_needs"}))
+    assert old["funding_needs"] == ps.DEFAULT_NEEDS
+
+
+def test_the_example_profile_still_loads():
+    assert ps.load_profile(ps.EXAMPLE_SLUG)["funding_needs"] == ps.DEFAULT_NEEDS
+
+
+def test_needs_roundtrip_and_validation():
+    needs = {"type": "project", "amount": 40000, "cofunding": "25", "partners": "no", "note": "  two years,  school  partners "}
+    p = ps.normalise({"funding_needs": needs})
+    assert p["funding_needs"] == {"type": "project", "amount": 40000.0, "cofunding": "25", "partners": "no",
+                                  "note": "two years, school partners"}
+    assert ps.loads(ps.dumps(p))["funding_needs"] == p["funding_needs"]
+    assert not ps.needs_are_default(p["funding_needs"])
+
+
+def test_unknown_choices_fall_back_to_the_default_and_amount_zero_means_not_set():
+    n = ps.normalise_needs({"type": "lottery", "cofunding": "everything", "partners": "", "amount": 0, "note": "x" * 999})
+    assert n["type"] == "open" and n["cofunding"] == "none" and n["partners"] == "maybe" and n["amount"] is None
+    assert len(n["note"]) == ps.NOTE_LIMIT
+    assert ps.normalise_needs("garbage") == ps.DEFAULT_NEEDS and ps.normalise_needs(None) == ps.DEFAULT_NEEDS
+
+
+@pytest.mark.parametrize("bad", [-1, "lots", True])
+def test_bad_amounts_are_a_readable_error(bad):
+    with pytest.raises(ps.ProfileError, match="amount you are looking for"):
+        ps.normalise_needs({"amount": bad})
