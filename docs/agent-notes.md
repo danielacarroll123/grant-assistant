@@ -354,3 +354,29 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 - **Bug found in the browser:** the Costs tab logged `ArrowTypeError: Expected bytes, got a 'int' object ... column Billed runs`. Cause: the table mixed "-" and numbers in one column; the AppTest never converts tables to Arrow, so 349 tests did not see it. Fix: every cell in those columns is text. New test converts every table of the tab with pyarrow and checks one type per column.
 - **Sidebar:** region, pages per keyword, theme and months moved into a collapsed "Search settings" expander at the top of the Search tab (region still pre-filled from the profile). The sidebar keeps the offline-sample switch and the Connections check.
 - Tests: 378 pass. `keywords.py` in the `CLAUDE.md` structure list confirmed.
+
+---
+
+## 15 Nov 2026: Step F2, funding gap on the cards (branch `step-f2-gap-fit`)
+
+**What we asked**
+- Check first that the new Costs-table test fails on the old code (one line in the notes). Then build F2 as planned, code only, no AI: timing and size on the cards, a sort choice. Decisions: uncovered months counted from the runs-out date to the estimated arrival, rounded up; default sort "best fit" in Rank and "earliest deadline" in Search; one fixed line "Estimate: deadline + your lead time, not a promise."
+
+**Check of the F1 Costs test (one line):** the test I wrote for the Arrow error **passed on the old code**, so it proved nothing: Streamlit repairs such a table by itself and only logs "Serialization of dataframe to Arrow table was unsuccessful", so the finished table looks fine in a test. I rewrote it to look for that log line; it now fails on the old `app.py` and passes on the fixed one (checked by restoring the old file and then the new one).
+
+**What the agent did**
+- New `gap_fit.py` (pure code): `assess(call, gap result)` gives a timing sentence (money arrival = deadline + lead time against the runs-out date; "in time" or "about N uncovered months", rounded up; a clear note when the apply-by date has already passed), and a size sentence (EU: min / max grant against the gap; BDNS: "check the rules", except a warning when the whole call budget is below the gap). Sorting: earliest deadline, best timing for the gap (in time first, then least uncovered months, calls without a valid deadline last).
+- `app.py`: a "Funding gap fit" block with the fixed estimate line on Search (BDNS and EU) and Rank cards, shown only once the gap is calculated; a sort box in Search (default earliest deadline) and in Rank (default best fit). Sorting only changes the display order: no new AI run, no API call. In Rank, "probably not eligible" calls stay last in every sort.
+- The AI's fit score is unchanged and about the profile only (decision from the Step F plan).
+
+**What went wrong / findings**
+- The first version of the Costs test was useless (see above).
+- My first app tests used a call without the fields the Search card reads (`type`), and in the Rank sort test the AI ids follow the code's pre-sort, so the best-fit order and the deadline order happened to be the same; I gave the earliest deadline the lowest fake score so the test can tell them apart.
+- A comment inside a lambda broke a test file (syntax error); fixed.
+- Side effect to know: in Search the EU list used to show keyword matches first; with the default "earliest deadline" it is now ordered by deadline only.
+- Known limits: the estimate uses the lead time from the Funding gap tab for every call, whatever the call really takes; BDNS gives no amount per grant, so size is mostly "check the rules".
+
+**How we tested it**
+- `pytest`: 395 pass (17 new), none calls the real API. `gap_fit`: in time, late (whole months rounded up, singular "1 uncovered month"), apply-by passed, no gap / no budget / no deadline, EU size cases, BDNS budget below the gap, no size claim when there is no gap, the three sort modes. AppTest: block and fixed line on three cards, nothing shown before the gap is calculated, defaults per tab, sorting makes no API call, Rank order differs per sort.
+- Example profile, by hand: gap €17,849, apply by 3 Mar 2027, runs out 3 Sep 2027; a call closing 1 Mar 2027 shows "money would arrive about Sep 2027 ... in time", one closing 1 Sep 2027 shows "about 6 uncovered months". Consistent with the apply-by date.
+- Not yet done: a click-through in a real browser.
