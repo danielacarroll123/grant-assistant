@@ -42,6 +42,7 @@ sources/rules_text.py  rules text for the chosen grant only (BDNS PDF via option
 funding_gap.py         gap, money-runs-out and must-apply-by date (pure functions)
 profile_store.py       profile validation + JSON save/load in data/profiles/
 ranking.py             AI ranking prompt + JSON parsing
+keywords.py            AI keyword suggestions from the profile (Haiku) + code checks on the words
 drafting.py            AI draft prompt, [VERIFY] marking, questions list, md/txt export
 guardrails.py          source/deadline checks, "verify" marking
 cost_log.py            tokens and cost per run, model choice (DEFAULT_MODEL / AI_MODEL), spending limits
