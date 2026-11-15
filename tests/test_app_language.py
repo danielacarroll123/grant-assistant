@@ -89,9 +89,9 @@ def test_switching_to_spanish_translates_tabs_cards_and_messages_without_a_crash
                                           "5 · Borrador", "Costes"]
     assert any(h.value == "Ajustes avanzados" for h in at.sidebar.header)
     text = " ".join(all_text(at))
-    for fragment in ("Encaje con el déficit de financiación", "convocatorias abiertas", "Estimación: plazo + tu plazo de cobro"):
+    for fragment in ("Encaje con el déficit de financiación", "convocatoria(s) abierta(s)", "Estimación: plazo + tu plazo de cobro"):
         assert fragment in text, fragment
-    assert "Funding gap fit" not in text and "open calls" not in text
+    assert "Funding gap fit" not in text and "open calls" not in text and "Official BDNS page" not in text
 
 
 def test_spanish_gap_headline_and_dates(env):

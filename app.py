@@ -184,7 +184,7 @@ def show_call(c: dict, deadline_note: str) -> None:
             st.text(t("Application period (text from the call, not a date):") + "\n"
                     + t("  opens:  {value}", value=c.get("text_start") or t("not stated")) + "\n"
                     + t("  closes: {value}", value=c.get("text_end") or t("not stated")))
-        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c)))
+        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
         # Texts below come from the call and are untrusted: shown, never acted on.
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
 
@@ -237,7 +237,7 @@ def show_ranked(row: dict) -> None:
             st.markdown(t("**Not clear from the short call data (the full rules are read only for the grant you choose):**")
                         + "\n" + "\n".join(f"- {q}" for q in checks))
         if it["source"] == "BDNS":
-            st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c)))
+            st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
             st.caption(t("BDNS {code} · region {regions}", code=c["bdns_code"],
                          regions=", ".join(r.split(" - ")[-1].strip() for r in c["regions"])))
         else:
@@ -738,8 +738,8 @@ with tab_rank, guarded(mark("Rank")):
         st.info(t("**This run:** ") + rr.cost.line())
         tot = cost_log.summary()
         st.caption(t("All runs so far: {runs} billed, {tin} in / {tout} out tokens, about ${usd} in total "
-                     "(prices verified {date}).", runs=tot["billed_runs"], tin=f"{tot['input_tokens']:,}",
-                     tout=f"{tot['output_tokens']:,}", usd=f"{tot['billed_usd']:.4f}", date=cost_log.PRICES_VERIFIED_ON))
+                     "(prices verified {date}).", runs=tot["billed_runs"], tin=i18n.num(tot["input_tokens"]),
+                     tout=i18n.num(tot["output_tokens"]), usd=i18n.num(tot["billed_usd"], 4), date=cost_log.PRICES_VERIFIED_ON))
         if rr.selection.available > len(rr.selection.items):
             st.caption(t("Ranked the top {n} of {total} calls.", n=len(rr.selection.items), total=rr.selection.available))
         for w in rr.warnings:
@@ -791,7 +791,7 @@ with tab_draft, guarded(mark("Draft")):
                             index=codes.index(drafting.default_language(it["source"])),
                             format_func=lambda k: drafting.LANGUAGE_LABELS[k],
                             help=t("Spanish by default for Spanish calls, English for EU calls."))
-        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, doc_lang=lang)))
+        st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, doc_lang=lang, label_lang=i18n.current())))
         wkey = lambda sec: f"draft_{key}_{lang}_{sec}"   # noqa: E731
         stored = st.session_state.get("draft")
         has_draft = bool(stored and stored["key"] == key and stored["lang"] == lang)

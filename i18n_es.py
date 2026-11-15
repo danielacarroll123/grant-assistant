@@ -167,11 +167,11 @@ ES: dict[str, str] = {
     "Searching the EU Funding & Tenders Portal…": "Buscando en el Portal de Financiación y Licitaciones de la UE…",
     "Next: go to **4 · Rank** to let the AI rank these calls.": "Siguiente: ve a **4 · Priorizar** para que la IA ordene estas convocatorias.",
     "all topics": "todos los temas",
-    "{n} open calls": "{n} convocatorias abiertas",
+    "{n} open calls": "{n} convocatoria(s) abierta(s)",
     "Region: {regions} + national. {found} calls found by the search, {removed} removed by the filters.":
-        "Región: {regions} + nacional. {found} convocatorias encontradas por la búsqueda, {removed} descartadas por los filtros.",
+        "Región: {regions} + nacional. {found} convocatoria(s) encontrada(s) por la búsqueda, {removed} descartada(s) por los filtros.",
     "national only": "solo nacional",
-    "{n} searches were run (Spanish + Catalan + generic NGO terms)": "Se hicieron {n} búsquedas (castellano + catalán + términos genéricos de ONG)",
+    "{n} searches were run (Spanish + Catalan + generic NGO terms)": "Se hicieron {n} búsqueda(s) (castellano + catalán + términos genéricos de ONG)",
     "**Keywords:** {keywords}": "**Palabras clave:** {keywords}",
     "The search found nothing. Try other keywords, more months or more pages.": "La búsqueda no ha encontrado nada. Prueba otras palabras clave, más meses o más páginas.",
     "Nothing left after filtering. Try other keywords, a wider region or more pages.": "No queda nada tras filtrar. Prueba otras palabras clave, una región más amplia o más páginas.",
@@ -187,7 +187,7 @@ ES: dict[str, str] = {
     "Keywords: {keywords}. Only NGO-relevant programmes ({programmes}); research calls are removed. {checked} calls checked, {removed} removed by the filters.":
         "Palabras clave: {keywords}. Solo programas relevantes para ONG ({programmes}); se descartan las convocatorias de investigación. {checked} convocatorias revisadas, {removed} descartadas por los filtros.",
     "No open EU calls left after filtering. Try other keywords.": "No quedan convocatorias abiertas de la UE tras filtrar. Prueba otras palabras clave.",
-    "{n} open EU calls": "{n} convocatorias abiertas de la UE",
+    "{n} open EU calls": "{n} convocatoria(s) abierta(s) de la UE",
     "{n} EU calls without a deadline: verify": "{n} convocatorias de la UE sin plazo: verifica",
     "Why were EU calls removed?": "¿Por qué se descartaron convocatorias de la UE?",
     " (later stage: {dates})": " (fase posterior: {dates})",
@@ -249,7 +249,7 @@ ES: dict[str, str] = {
     "No open calls to rank yet. Run a search in the Search tab first. Calls without an end date ('verify') are not ranked.":
         "Todavía no hay convocatorias abiertas que priorizar. Haz primero una búsqueda en la pestaña Búsqueda. Las convocatorias sin fecha de fin («verifica») no se priorizan.",
     "**{n} open calls** from your search ({spain} Spain, {eu} EU). At most **{max}** are sent to the AI, chosen by keyword match, region fit and nearest deadline.":
-        "**{n} convocatorias abiertas** de tu búsqueda ({spain} de España, {eu} de la UE). A la IA se envían como máximo **{max}**, elegidas por coincidencia de palabras clave, encaje de región y plazo más cercano.",
+        "**{n} convocatoria(s) abierta(s)** de tu búsqueda ({spain} de España, {eu} de la UE). A la IA se envían como máximo **{max}**, elegidas por coincidencia de palabras clave, encaje de región y plazo más cercano.",
     "Force a new AI run (ignore the saved answer)": "Forzar una nueva ejecución de la IA (ignorar la respuesta guardada)",
     "Normally the same input reuses the saved answer and costs nothing.": "Normalmente, los mismos datos reutilizan la respuesta guardada y no cuestan nada.",
     "Rank with AI": "Priorizar con IA",

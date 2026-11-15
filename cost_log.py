@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+import i18n
 from i18n import t
 
 LOG_FILE = Path(__file__).resolve().parent / "data" / "cache" / "cost_log.jsonl"  # git-ignored
@@ -121,9 +122,9 @@ class RunCost:
     def line(self) -> str:
         if self.cached:
             return t("From cache: no new API call. Original run: {tin} in / {tout} out tokens, about ${usd}.",
-                     tin=f"{self.input_tokens:,}", tout=f"{self.output_tokens:,}", usd=f"{self.cost_usd:.4f}")
-        return t("{tin} in / {tout} out tokens, about ${usd} ({model}).", tin=f"{self.input_tokens:,}",
-                 tout=f"{self.output_tokens:,}", usd=f"{self.cost_usd:.4f}", model=self.model)
+                     tin=i18n.num(self.input_tokens), tout=i18n.num(self.output_tokens), usd=i18n.num(self.cost_usd, 4))
+        return t("{tin} in / {tout} out tokens, about ${usd} ({model}).", tin=i18n.num(self.input_tokens),
+                 tout=i18n.num(self.output_tokens), usd=i18n.num(self.cost_usd, 4), model=self.model)
 
 
 def log_run(step: str, model: str, input_tokens: int, output_tokens: int, n_calls: int = 0,
