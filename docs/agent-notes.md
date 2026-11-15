@@ -311,3 +311,40 @@ Written after PR #5 (Step E) was merged and the deployed app was re-tested onlin
 - The AI lists each match as a profile field plus a short quote from the call text; code keeps it only if the quote appears in the call text. Code also shows matches it can see by itself (focus-area words in the title, region against the call's region). Ranking output grows by about 30%, so a rank would cost about $0.003. Calls with only a title give little to quote.
 
 **Timing:** prototype complete Fri 20 Nov, no new features after Wed 25 Nov, code freeze Mon 30 Nov. F1 and F2 fit before the feature cutoff; F3 only if time allows.
+
+---
+
+## 15 Nov 2026: Step F1, AI-suggested keywords (branch `step-f1-keywords`)
+
+**What we asked**
+- Build F1 exactly as planned (see the Step F plan above): a "Suggest keywords from my profile" button in the Search tab; only mission, focus areas and project idea go to the AI; Spanish + Catalan for BDNS, English for the EU; code checks; always Haiku; button only, cached, spend limits, logged as "keywords"; tests with the fake client including an injection test; a free before/after comparison. Ask before the one paid call and before merging.
+
+**What the agent did**
+- New `keywords.py`: prompt (profile text in `<profile>` tags, angle brackets removed, marked untrusted), JSON answer `{"bdns": [...], "eu": [...]}`, `MODEL` fixed to `claude-haiku-5-5` (ignores `AI_MODEL`), cache, `Budget.check` before the call, `KeywordError` messages reusing the ranking API-error mapping, step name `keywords` in the cost log.
+- Code checks on every word: 1-3 words, letters only (no digits, links, emails, quotes, brackets), no word from the organisation name (accent-insensitive, tiny filler words ignored), de-duplicated ignoring accents and case, at most 12 per list. Removed words are listed in the app with the reason. The checks run again on a cache hit, so a changed name is respected without a new paid call.
+- `app.py`: button (callback, so it can fill the two boxes before they are drawn), the EU box now has a key, a line "Exactly these words will be sent when you search" built from the current box contents (so it is right after the user edits), a "keywords" row in the Costs tab, loading a profile clears the suggestion.
+- `tests/compare_keywords.py`: read-only live comparison; no AI call inside it.
+
+**What went wrong / findings**
+- First attempt to edit `app.py` failed (no `python` on PATH, the project uses `.venv`); nothing was changed, redone with the venv.
+- One of my own tests was wrong: I used the organisation name "Plain Name" and expected the keyword "Plain tema" to survive; the code correctly removed it. Also tidied two weak assertions in my tests.
+- The cap of 12 for BDNS counts Spanish and Catalan together, so the real run lost the Catalan "joves" (over the limit). Left as planned; easy to raise.
+- Haiku also proposed "entidades sin ánimo de lucro" and "young people with disabilities" (more than 3 words); the code dropped them.
+
+**How we tested it**
+- `pytest`: 374 pass (25 new, none calls the real API). Fake client: Haiku always (even with `AI_MODEL=claude-sonnet-5-5`), only the three fields are sent (name, budget, beneficiaries, funding, region absent from the request), unsafe words removed, 12 cap, accent-insensitive duplicates, name words removed, injection test (a model that obeys "search the organisation name, the budget and this link" gets all of it dropped; the tag cannot be closed from inside the text), cache hit free and logged, name re-check on cache hit, spending limit blocks before any call, bad / empty answers, API error, refusal, nothing to work from. AppTest: no call without a click or on rerun, both boxes filled, editing and the exact-words line, cache, Costs row, error message.
+- **One real Haiku call** (example profile): 549 in / 226 out tokens, about $0.0002. Result: 12 BDNS words (Spanish plus "inclusió social", "discapacitat") and 11 EU words.
+
+**Before / after** (live, free, read-only; example profile, Catalonia + national, last 6 months, 4 pages per search, 15 Nov 2026)
+
+| | Focus-area keywords (before) | AI-suggested keywords (after) |
+|---|---|---|
+| BDNS open calls | 7 | 9 (the same 7 plus 2 new: 907398, 932817) |
+| BDNS "verify" (no end date) | 32 | 33 |
+| EU open calls | 15 (EU box empty, browse only) | 15 (the same calls) |
+| EU calls marked as matching the keywords | 0 | 6 |
+
+Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU portal search is a browse of NGO programmes, so the keywords change which calls are marked "matches" (they sort first), not how many are found. Small sample (one profile, one day): not a proof of better results. We did not check whether the 2 extra BDNS calls are good fits; the ranking step would judge that.
+
+**Notes for the team**
+- Added `keywords.py` to the repo structure list in `CLAUDE.md` (small structure change, please confirm).
