@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+import i18n
+from i18n import t
+
 LOG_FILE = Path(__file__).resolve().parent / "data" / "cache" / "cost_log.jsonl"  # git-ignored
 
 PRICES_VERIFIED_ON = "2026-11-14"
@@ -39,7 +42,8 @@ def current_model() -> str:
     if not name:
         return DEFAULT_MODEL
     if name not in PRICES or name not in MODEL_SETTINGS:
-        raise CostLogError(f"AI_MODEL '{name}' is not supported. Use one of: {', '.join(sorted(PRICES))}.")
+        raise CostLogError(t("AI_MODEL '{name}' is not supported. Use one of: {models}.", name=name,
+                             models=", ".join(sorted(PRICES))))
     return name
 
 
@@ -83,10 +87,9 @@ def estimate_tokens(text: str) -> int:
 
 def check_input_size(estimated_tokens: int, limit: int = MAX_INPUT_TOKENS) -> None:
     if estimated_tokens > limit:
-        raise CostLogError(
-            f"The request is too large to send (about {estimated_tokens:,} tokens, limit {limit:,}). "
-            "Nothing was sent. Rank fewer calls or shorten the profile text."
-        )
+        raise CostLogError(t("The request is too large to send (about {tokens} tokens, limit {limit}). "
+                             "Nothing was sent. Rank fewer calls or shorten the profile text.",
+                             tokens=f"{estimated_tokens:,}", limit=f"{limit:,}"))
 
 
 def _tier(model: str, prompt_tokens: int) -> tuple[float, float]:
@@ -118,9 +121,10 @@ class RunCost:
 
     def line(self) -> str:
         if self.cached:
-            return (f"From cache: no new API call. Original run: {self.input_tokens:,} in / "
-                    f"{self.output_tokens:,} out tokens, about ${self.cost_usd:.4f}.")
-        return f"{self.input_tokens:,} in / {self.output_tokens:,} out tokens, about ${self.cost_usd:.4f} ({self.model})."
+            return t("From cache: no new API call. Original run: {tin} in / {tout} out tokens, about ${usd}.",
+                     tin=i18n.num(self.input_tokens), tout=i18n.num(self.output_tokens), usd=i18n.num(self.cost_usd, 4))
+        return t("{tin} in / {tout} out tokens, about ${usd} ({model}).", tin=i18n.num(self.input_tokens),
+                 tout=i18n.num(self.output_tokens), usd=i18n.num(self.cost_usd, 4), model=self.model)
 
 
 def log_run(step: str, model: str, input_tokens: int, output_tokens: int, n_calls: int = 0,
@@ -177,13 +181,14 @@ class Budget:
         worst = cost_usd(model, est_input_tokens, max_tokens)
         total = total_spent(self.log_path)
         if self.total_limit is not None and total + worst > self.total_limit:
-            raise BudgetError(f"The app's total AI spending limit has been reached (${total:.2f} used of "
-                              f"${self.total_limit:.2f}). Ranking and drafting are paused; searching and editing still "
-                              "work. Please tell the app owner.")
+            raise BudgetError(t("The app's total AI spending limit has been reached (${used} used of "
+                                "${limit}). Ranking and drafting are paused; searching and editing still "
+                                "work. Please tell the app owner.", used=f"{total:.2f}", limit=f"{self.total_limit:.2f}"))
         if self.session_limit is not None and self.session_spent + worst > self.session_limit:
-            raise BudgetError(f"Your session's AI spending limit has been reached (${self.session_spent:.2f} used of "
-                              f"${self.session_limit:.2f}). Ranking and drafting are paused for this session. "
-                              "Please tell the app owner if you need more.")
+            raise BudgetError(t("Your session's AI spending limit has been reached (${used} used of "
+                                "${limit}). Ranking and drafting are paused for this session. "
+                                "Please tell the app owner if you need more.", used=f"{self.session_spent:.2f}",
+                                limit=f"{self.session_limit:.2f}"))
 
     def record(self, run: "RunCost") -> None:
         if not run.cached:

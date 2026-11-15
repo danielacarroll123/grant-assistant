@@ -19,6 +19,7 @@ from pathlib import Path
 
 import cost_log
 import guardrails as gr
+import i18n
 import ranking
 from sources import rules_text
 
@@ -27,15 +28,16 @@ MAX_TOKENS = 6000               # five sections of at most ~180 words (about 2.5
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "drafting"  # git-ignored
 
 SECTIONS = ("summary", "objectives", "activities", "impact", "timeline")
-LANGUAGES = {"es": "Spanish", "ca": "Catalan", "en": "English"}
+LANGUAGES = {"es": i18n.mark("Spanish"), "ca": i18n.mark("Catalan"), "en": i18n.mark("English")}
 LANGUAGE_LABELS = {"es": "Español", "ca": "Català", "en": "English"}
 HEADINGS = {
     "es": {"summary": "Resumen del proyecto", "objectives": "Objetivos", "activities": "Actividades",
            "impact": "Beneficiarios e impacto esperado", "timeline": "Cronograma"},
     "ca": {"summary": "Resum del projecte", "objectives": "Objectius", "activities": "Activitats",
            "impact": "Beneficiaris i impacte esperat", "timeline": "Cronograma"},
-    "en": {"summary": "Project summary", "objectives": "Objectives", "activities": "Activities",
-           "impact": "Beneficiaries and expected impact", "timeline": "Timeline"},
+    "en": {"summary": i18n.mark("Project summary"), "objectives": i18n.mark("Objectives"),
+           "activities": i18n.mark("Activities"), "impact": i18n.mark("Beneficiaries and expected impact"),
+           "timeline": i18n.mark("Timeline")},
 }
 DISCLAIMER = {
     "es": "BORRADOR: primer borrador sin revisar. Revise cada elemento marcado [VERIFY]. Usted lo revisa y lo "
@@ -46,15 +48,18 @@ DISCLAIMER = {
           "this app never submits anything.",
 }
 LABELS = {
-    "es": {"call": "Convocatoria", "deadline": "Plazo (compruebe en la web oficial)", "qnote": " (en inglés)"},
-    "ca": {"call": "Convocatòria", "deadline": "Termini (comproveu-ho al web oficial)", "qnote": " (en anglès)"},
-    "en": {"call": "Call", "deadline": "Deadline (check on the official site)", "qnote": ""},
+    "es": {"call": "Convocatoria", "deadline": "Plazo (compruebe en la web oficial)"},
+    "ca": {"call": "Convocatòria", "deadline": "Termini (comproveu-ho al web oficial)"},
+    "en": {"call": "Call", "deadline": "Deadline (check on the official site)"},
 }
+# "(in English)" after the questions heading when the questions are not in the draft's language: [draft language][question language]
+QNOTE = {"es": {"en": " (en inglés)"}, "ca": {"en": " (en anglès)", "es": " (en castellà)"},
+         "en": {"es": " (in Spanish)"}}
 PLACEHOLDER = {"es": "a completar por la entidad", "ca": "a completar per l'entitat",
                "en": "to be completed by the organisation"}
 PLACEHOLDER_EXAMPLE = {"es": "resultados de proyectos anteriores", "ca": "resultats de projectes anteriors",
                        "en": "results of previous projects"}
-GROUPS = ("From the call rules", "About your organisation", "Checks before submitting")
+GROUPS = (i18n.mark("From the call rules"), i18n.mark("About your organisation"), i18n.mark("Checks before submitting"))
 MAX_RULES_Q, MAX_ORG_Q, MAX_CHECKS = 6, 6, 5
 QUESTIONS_TITLE = {"es": "Preguntas antes de presentar", "ca": "Preguntes abans de presentar",
                    "en": "Questions before you submit"}
@@ -72,7 +77,7 @@ Rules:
 - Do not write numbers, dates, amounts or percentages unless they are in the profile. Describe things in words instead. The timeline uses relative positions only (Month 1-3, Phase 1, Year 1), never calendar dates.
 - Where the application would need information you do not have (results, partners, evidence, costs), write a placeholder in exactly this form: [{placeholder}: what is missing], for example [{example}], and add a question.
 - Add to "questions" (at most 6, no repeats) the points a human must settle. Give each a "group": "rules" for what the call requires or asks that you cannot confirm from the text (eligibility, documents, co-funding, partners, execution period), or "organisation" for information only the NGO has (results, partners, registrations, certificates).
-- Be concrete about how the NGO's mission, beneficiaries and project idea fit what the call asks for. Plain text, short "- " bullet lines allowed. Each section at most 180 words. Each question at most 25 words, written in English.
+- Be concrete about how the NGO's mission, beneficiaries and project idea fit what the call asks for. Plain text, short "- " bullet lines allowed. Each section at most 180 words. Each question at most 25 words, written in {qlanguage}.
 
 Reply with JSON only, no other text, exactly in this shape:
 {{"sections": {{"summary": "...", "objectives": "...", "activities": "...", "impact": "...", "timeline": "..."}}, "questions": [{{"group": "rules", "text": "..."}}, {{"group": "organisation", "text": "..."}}]}}"""
@@ -89,23 +94,27 @@ def default_language(source: str) -> str:
 # ---------------------------------------------------------------------- prompt
 
 
-def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, language: str) -> tuple[str, str]:
+def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, language: str,
+                   ui_language: str = "en") -> tuple[str, str]:
     facts = "\n".join(f"{k}: {gr.untrusted(', '.join(map(str, v)) if isinstance(v, list) else v)}"
                       for k, v in item["view"].items() if v not in (None, "", []))
     system = SYSTEM_PROMPT.format(language=LANGUAGES[language], placeholder=PLACEHOLDER[language],
-                                  example=f"{PLACEHOLDER[language]}: {PLACEHOLDER_EXAMPLE[language]}")
+                                  example=f"{PLACEHOLDER[language]}: {PLACEHOLDER_EXAMPLE[language]}",
+                                  qlanguage=LANGUAGES[ui_language])
     user = ("NGO profile (JSON):\n" + json.dumps(ranking.profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\n<call_facts>\n" + facts + "\n</call_facts>")
     rtext = gr.untrusted(rules.text, rules_text.MAX_CHARS + 2000) if rules.text else ""
     user += ("\n\n<call_text>\n" + rtext + "\n</call_text>") if rtext else "\n\n(No rules text is available.)"
-    user += f"\n\nReminder: write all five sections in {LANGUAGES[language]}. The questions stay in English."
+    qpart = "The questions stay in English." if ui_language == "en" else f"The questions are written in {LANGUAGES[ui_language]}."
+    user += f"\n\nReminder: write all five sections in {LANGUAGES[language]}. {qpart}"
     return system, user
 
 
 # ---------------------------------------------------------------------- validation
 
 
-_ORG_WORDS = re.compile(r"\b(NGO|organi[sz]ation|your|association|foundation|staff|volunteers)\b", re.IGNORECASE)
+_ORG_WORDS = re.compile(r"\b(NGO|organi[sz]ation|your|association|foundation|staff|volunteers|entidad|organizaci\w+|asociaci\w+|"
+                       r"fundaci\w+|personal|voluntari\w+|su entidad)\b", re.IGNORECASE)
 
 
 def guess_group(text: str) -> str:
@@ -129,16 +138,16 @@ def validate_draft(reply_text: str) -> tuple[dict[str, str], list[str], list[str
     data = ranking.parse_json_block(reply_text)
     secs = data.get("sections") if isinstance(data, dict) else None
     if not isinstance(secs, dict):
-        raise DraftError("The AI answer was not in the expected format (it may have been cut off). "
-                         "Nothing was shown. Try again.")
+        raise DraftError(i18n.t("The AI answer was not in the expected format (it may have been cut off). "
+                                "Nothing was shown. Try again."))
     warns, out = [], {}
     for k in SECTIONS:
         v = secs.get(k)
         out[k] = gr.strip_urls(v, 2500) if isinstance(v, str) else ""
         if not out[k].strip():
-            warns.append(f"The AI left the '{HEADINGS['en'][k]}' section empty: write it yourself.")
+            warns.append(i18n.t("The AI left the '{section}' section empty: write it yourself.", section=i18n.t(HEADINGS["en"][k])))
     if not any(out.values()):
-        raise DraftError("The AI returned no usable text. Nothing was shown. Try again.")
+        raise DraftError(i18n.t("The AI returned no usable text. Nothing was shown. Try again."))
     return out, _ai_questions(data.get("questions")), warns
 
 
@@ -173,10 +182,11 @@ def postprocess(sections: dict[str, str], profile: dict, language: str = "en") -
 
 
 _STOP = set("the a an of to in is are does do can be your you it for and or with on that this which what how have has "
-            "will need must if there any their from by as at not no ngo organisation organization".split())
-_COVERS = {"cofunding_needed": re.compile(r"co-?fund|cofinanc|match", re.I),
-           "consortium_needed": re.compile(r"partner|consorti", re.I),
-           "grant_size_vs_budget": re.compile(r"how much|grant size|amount|per grant|one grant", re.I)}
+            "will need must if there any their from by as at not no ngo organisation organization "
+            "de la el los las en y o que se para por con un una es su sus del al lo ha han hay si".split())
+_COVERS = {"cofunding_needed": re.compile(r"co-?fund|cofinanc|match|contrapartid", re.I),
+           "consortium_needed": re.compile(r"partner|consorti|socios?|aliad", re.I),
+           "grant_size_vs_budget": re.compile(r"how much|grant size|amount|per grant|one grant|cu[aá]nto|importe|cuant[ií]a", re.I)}
 
 
 def _tokens(q: str) -> set[str]:
@@ -206,7 +216,8 @@ def dedupe(questions: list[str]) -> list[str]:
 # Questions about legal requirements are never cut by the caps (a missed legal requirement can disqualify an application).
 LEGAL = re.compile(r"\b(tax|taxes|social security|seguridad social|seguretat social|criminal|certificat\w*|regist\w*|legal\w*|"
                    r"law|statutes?|insurance|data protection|gdpr|complian\w*|obligations?|sanction\w*|debts?|"
-                   r"incompatib\w*|state aid|solvency)\b", re.IGNORECASE)
+                   r"incompatib\w*|state aid|solvency|hacienda|impuestos?|estatutos?|seguro|protecci[oó]n de datos|"
+                   r"cumplimiento|obligacion\w*|sancion\w*|deudas?|ayudas? de estado|solvencia|penal\w*)\b", re.IGNORECASE)
 
 
 def cap_keep_legal(questions: list[str], n: int) -> list[str]:
@@ -223,7 +234,7 @@ def cap_keep_legal(questions: list[str], n: int) -> list[str]:
 
 
 def build_questions(ai_questions, names: list[str], item: dict, rules: rules_text.RulesText,
-                    rank_ai: dict | None) -> dict[str, list[str]]:
+                    rank_ai: dict | None, qlang: str = "en") -> dict[str, list[str]]:
     """'Questions before you submit', in three groups, without repeats and without guesses code can drop.
     - 'Possibly missing' items from the short rank-stage data are dropped when the rules text was read
     - the rank-stage 'check in the call rules' items are dropped when a question already covers the topic
@@ -236,21 +247,22 @@ def build_questions(ai_questions, names: list[str], item: dict, rules: rules_tex
         for t in rank_ai.get("questions") or []:
             (org_q if guess_group(t) == "organisation" else rules_q).append(t)
         if not rules.read_rules:
-            rules_q += [f"Possibly missing: {m}" for m in rank_ai.get("missing_requirements") or []]
+            rules_q += [i18n.t("Possibly missing: {item}", qlang, item=m) for m in rank_ai.get("missing_requirements") or []]
         everything = " ".join(rules_q + org_q)
         for k, text in ranking.RULE_CHECKS.items():
             if rank_ai.get(k) == "unknown" and not (rules.read_rules and _COVERS[k].search(everything)):
-                rules_q.append(text)
+                rules_q.append(i18n.t(text, qlang))
     c = item["call"]
     dl = gr.call_deadline(c)
     checks = list(rules.notes)
     if names:
-        checks.append("These names are not in your profile or the call: " + ", ".join(names) + ". Check them.")
-    checks.append(f"Confirm the deadline ({dl.strftime('%d %b %Y') if dl else 'not found'}) and the rules on the official site: "
-                  "this app does not submit anything.")
+        checks.append(i18n.t("These names are not in your profile or the call: {names}. Check them.", qlang,
+                             names=", ".join(names)))
+    checks.append(i18n.t("Confirm the deadline ({date}) and the rules on the official site: this app does not submit "
+                         "anything.", qlang, date=i18n.short_date(dl, qlang) if dl else i18n.t("not found", qlang)))
     if rules.documents:
-        checks.append("The call lists these documents; check which ones you must submit: "
-                      + "; ".join(gr.untrusted(x, 120) for x in rules.documents[:8]) + ".")
+        checks.append(i18n.t("The call lists these documents; check which ones you must submit: {documents}.", qlang,
+                             documents="; ".join(gr.untrusted(x, 120) for x in rules.documents[:8])))
     groups = {GROUPS[0]: cap_keep_legal(dedupe(rules_q), MAX_RULES_Q), GROUPS[1]: cap_keep_legal(dedupe(org_q), MAX_ORG_Q),
               GROUPS[2]: dedupe(checks)[:MAX_CHECKS]}
     seen: set[str] = set()                      # a question already in an earlier group is not repeated in a later one
@@ -266,9 +278,12 @@ def flat_questions(groups: dict[str, list[str]]) -> list[str]:
 # ---------------------------------------------------------------------- cache
 
 
-def cache_key(model: str, language: str, profile: dict, item: dict, rules: rules_text.RulesText) -> str:
+def cache_key(model: str, language: str, profile: dict, item: dict, rules: rules_text.RulesText,
+              ui_language: str = "en") -> str:
     payload = {"v": PROMPT_VERSION, "model": model, "lang": language, "profile": ranking.profile_view(profile),
                "call": item["view"], "rules": hashlib.sha256((rules.text or "").encode()).hexdigest()}
+    if ui_language != "en":
+        payload["qlang"] = ui_language   # the questions are asked for in that language: a different answer
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -305,27 +320,33 @@ class DraftResult:
     language: str
     model: str
     stop_reason: str | None = None
+    ui_language: str = "en"             # the language of the questions list
 
 
 def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None = None, today: date | None = None,
                 client=None, model: str | None = None, force: bool = False, offline: bool = False,
                 rules: rules_text.RulesText | None = None, cache_dir: Path | None = None,
-                log_path: Path | None = None, budget: cost_log.Budget | None = None) -> DraftResult:
-    """Write the draft. Call this only from a button click."""
+                log_path: Path | None = None, budget: cost_log.Budget | None = None,
+                ui_language: str | None = None) -> DraftResult:
+    """Write the draft. Call this only from a button click. `language` is the draft's language (own box);
+    `ui_language` (default: the app's language switch) is the language of the questions list."""
+    ui_language = ui_language or i18n.current()
+    if ui_language not in ("en", "es"):
+        ui_language = "en"
     model = model or cost_log.current_model()
     today = today or date.today()
     cache_dir = cache_dir or CACHE_DIR
     if language not in LANGUAGES:
-        raise DraftError("Choose Spanish, Catalan or English.")
+        raise DraftError(i18n.t("Choose Spanish, Catalan or English."))
     ok, why = gr.is_showable(item["call"], today)
     if not ok:
-        raise DraftError(f"This call can no longer be used ({why}). Choose another grant.")
+        raise DraftError(i18n.t("This call can no longer be used ({why}). Choose another grant.", why=i18n.t(why)))
     rules = rules if rules is not None else rules_text.get_rules(item, language, offline=offline)
 
-    system, user = build_messages(profile, item, rules, language)
+    system, user = build_messages(profile, item, rules, language, ui_language)
     est_tokens = cost_log.estimate_tokens(system + user)
     cost_log.check_input_size(est_tokens)
-    key = cache_key(model, language, profile, item, rules)
+    key = cache_key(model, language, profile, item, rules, ui_language)
 
     cached = None if force else _cache_read(key, cache_dir)
     if cached:
@@ -338,7 +359,7 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         if budget:
             budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
         client = client or ranking.make_client()
-        with cost_log.Timer() as t:
+        with cost_log.Timer() as timer:
             try:
                 resp = client.messages.create(model=model, max_tokens=MAX_TOKENS, system=system,
                                               **cost_log.request_settings(model),
@@ -350,35 +371,36 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
         usage = getattr(resp, "usage", None)
         tin = int(getattr(usage, "input_tokens", 0) or 0)
         tout = int(getattr(usage, "output_tokens", 0) or 0)
-        run = cost_log.log_run("drafting", model, tin, tout, n_calls=1, seconds=t.seconds, path=log_path,
+        run = cost_log.log_run("drafting", model, tin, tout, n_calls=1, seconds=timer.seconds, path=log_path,
                                cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                                cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
         if budget:
             budget.record(run)
         stop = getattr(resp, "stop_reason", None)
         if stop == "refusal":
-            raise DraftError("The AI declined to answer this request. Nothing was shown.")
+            raise DraftError(i18n.t("The AI declined to answer this request. Nothing was shown."))
         sections, ai_q, warns = validate_draft(ranking._reply_text(resp))
         seen = gr.guess_language(" ".join(sections.values()))
         if seen and seen != language:
-            warns.append(f"The draft seems to be written in {LANGUAGES[seen]}, not {LANGUAGES[language]}. "
-                         "Click 'Write draft' again (tick 'Force a new AI run') or translate it yourself.")
+            warns.append(i18n.t("The draft seems to be written in {seen}, not {wanted}. "
+                                "Click 'Write draft' again (tick 'Force a new AI run') or translate it yourself.",
+                                seen=i18n.t(LANGUAGES[seen]), wanted=i18n.t(LANGUAGES[language])))
         if stop == "max_tokens":
-            warns.append("The answer was cut off (token limit): check that every section is complete.")
+            warns.append(i18n.t("The answer was cut off (token limit): check that every section is complete."))
         _cache_write(key, {"sections": sections, "questions": [{"group": g, "text": t} for g, t in ai_q], "warnings": warns, "stop_reason": stop,
                            "usage": {"input_tokens": tin, "output_tokens": tout}}, cache_dir)
 
     marked, n = postprocess(sections, profile, language)
     names = gr.unknown_names("\n".join(sections.values()), known_text(profile, item, rules))
-    return DraftResult(marked, build_questions(ai_q, names, item, rules, rank_ai), n, names, run, warns, rules,
-                       language, model, stop)
+    return DraftResult(marked, build_questions(ai_q, names, item, rules, rank_ai, ui_language), n, names, run, warns,
+                       rules, language, model, stop, ui_language)
 
 
 # ---------------------------------------------------------------------- export
 
 
 def export(call: dict, language: str, sections: dict[str, str], questions: dict[str, list[str]] | list[str],
-           fmt: str = "md") -> str:
+           fmt: str = "md", qlang: str = "en") -> str:
     """The (edited) draft as .md or .txt, all labels in the draft language. Header: the full title on ONE line,
     the disclaimer, the call's links and deadline (code-owned, never from the AI)."""
     dl = gr.call_deadline(call)
@@ -391,11 +413,11 @@ def export(call: dict, language: str, sections: dict[str, str], questions: dict[
     lines += [f"{lab['deadline']}: {dl.isoformat() if dl else '-'}", ""]
     for k in SECTIONS:
         lines += [("## " if md else "") + h[k], "" if md else "-" * len(h[k]), (sections.get(k) or "").strip(), ""]
-    lines += [("## " if md else "") + QUESTIONS_TITLE[language] + lab["qnote"], ""]
+    lines += [("## " if md else "") + QUESTIONS_TITLE[language] + QNOTE.get(language, {}).get(qlang, ""), ""]
     grouped = questions if isinstance(questions, dict) else {GROUPS[0]: list(questions)}
     for g in GROUPS:
         if grouped.get(g):
-            lines += [("### " if md else "") + g, ""] + [f"- {q}" for q in grouped[g]] + [""]
+            lines += [("### " if md else "") + i18n.t(g, qlang), ""] + [f"- {q}" for q in grouped[g]] + [""]
     if not any(grouped.values()):
         lines += ["- (none)"]
     return "\n".join(lines).replace("\n\n\n", "\n\n").rstrip("\n") + "\n"

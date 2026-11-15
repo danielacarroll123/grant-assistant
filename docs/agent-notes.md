@@ -386,3 +386,37 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 - A call closing in under 10 days is never shown as good news: the timing line is an orange warning ("this call closes too soon to prepare a good application") instead of the green "in time". The fault was that timing and the closing-soon note were worked out separately and contradicted each other on the same card.
 - Results heading is now just "9 open calls"; the keywords moved into the "searches were run" expander.
 - Tests: 398 pass (3 new): exactly 10 days still counts as fine, the sort puts too-soon calls last, the app card closing today is orange and sorted last, the heading has no keywords and the expander has them.
+
+---
+
+## 15 Nov 2026: language switch English / Español (branch `step-l-language`)
+
+**What we asked**
+- An "Español / English" switch at the top of the page (default English) that changes all labels, instructions, messages and the questions list; all texts in one translation table with a test that every key exists in both languages and the placeholders match; standard Spanish only (no Catalan UI); the draft language box stays separate and keeps defaulting by call source; sidebar collapsed by default and renamed "Advanced settings"; "write reasons and questions in Spanish" added to the AI prompts when Spanish is selected (one new paid run, ask first). One branch, small commits.
+
+**What the agent did**
+- `i18n.py`: `t("English text", **values)`; the English text is the key, so English needs no table and the existing English tests still pass. `i18n_es.py` is the one Spanish table (about 400 texts). The language is the visitor's own session (`ui_lang`), so two people online can use different languages. Also local month names, `1.234 €` / `€1,234` money and number formats (no locale needed).
+- `tests/test_i18n.py` scans the source (AST) for every `t("...")`: each needs a Spanish entry, with the same `{placeholders}`, no unused entries, no copy of the English. `tests/test_i18n_lint.py` fails if `app.py` shows a hard-coded English text in a Streamlit widget.
+- All user-facing texts of `app.py`, `funding_gap`, `gap_fit`, `guardrails`, `profile_store`, `cost_log`, `online`, `keywords`, `ranking`, `drafting`, `sources/*` go through `t()`: messages, errors, notes about the rules, removal reasons, cost lines, sort options, table headers, the questions list.
+- AI: when Spanish is selected the ranking prompt gets one extra line (free-text fields in standard Spanish, JSON keys and fixed values unchanged) and the draft prompt asks for the questions in Spanish (the five sections stay in the draft language box). Both add the language to the cache key **only for Spanish**, so old English cached answers still count and a Spanish run is a different cache entry. English prompts are byte-identical to before (tested).
+- Sidebar: "Advanced settings", collapsed by default (`initial_sidebar_state="collapsed"`).
+- Widgets that had no key (pages, theme, months, force-run boxes) got keys, because Streamlit derives an unkeyed widget's identity from its label and a language switch would have reset them.
+
+**What went wrong / findings**
+- Several local variables called `t` (a timer, a loop variable, a comprehension) would have shadowed the translation function and crashed one function with `UnboundLocalError` (found by the tests): renamed.
+- **Test harness quirk:** `AppTest` formats a selectbox's options in the test's own thread, which has no session, so after switching to Spanish the old and new option texts did not match and every later `run()` failed. The page itself was fine. The language tests patch `i18n.current` so the test thread sees the language of the last script run; one test uses the real function (session state) to prove it works.
+- My first Spanish table needed no key fixes (the test found no missing key), but I only found by rendering the Spanish page that the link labels ("Official BDNS page of this call") and the numbers in the cost lines were still English; both fixed. The rendering also showed plural problems ("1 convocatorias"): handled with "convocatoria(s)" instead of real plural forms.
+- The rules-text notes ("Only the first 40,000 characters...") follow the page language when the app runs, but my live script (no session) showed one in English: only a script effect.
+- Known limits: AI free text is only *asked for* in Spanish (the live run followed it); Spanish plurals use "(s)"; the draft disclaimer in Spanish is formal ("Revise... Usted") because it is part of the draft document, while the page uses informal "tú".
+
+**NOT translated:** call titles and texts from BDNS and the EU portal (also removal-reason data coming from them), the draft itself (own language box), the AI's free text beyond the prompt line, contents of the profile, the server log, the CSV column names and the price table headers, docs/README (README has one new paragraph), and the exact dates inside BDNS data (ISO).
+
+**How we tested it**
+- `pytest`: 413 pass (10 new language tests + 5 table tests + 1 lint), no real API. English page unchanged; Spanish tabs, cards, headline, money format, per-session language, switching back, Spanish rank asks for Spanish and uses its own cache entry, English prompt and cache key unchanged, draft language independent of the page language.
+- **Two real Haiku runs** (example profile, Spanish, live search 7 BDNS + 15 EU open calls): Rank 4,656 in / 3,889 out tokens, $0.0024: reasons, questions, missing requirements and notes all came back in Spanish with the JSON valid. Draft (a Diputació de Barcelona call, draft language Spanish, questions in Spanish): 17,220 in / 1,809 out tokens, $0.0026; the questions list was in Spanish in three groups. Total $0.0050.
+
+**Spanish changes after the browser test (before merging)**
+- "Déficit de financiación" is now "Necesidad de financiación" everywhere (tab, labels, "Encaje con tu necesidad de financiación", the explanation, messages), with the grammar adjusted ("la necesidad actual", "toda tu necesidad").
+- Timing lines now say "Los fondos llegarían hacia …; tu financiación actual se acaba en …" in all four variants; estimate line "Estimación: fecha límite + tu plazo de cobro; no es una garantía."; sort option "Mejor encaje con tus plazos"; "Requisitos por confirmar: compruébalo".
+- One extra for consistency: the metric "Money runs out" is now "Se acaba tu financiación actual".
+- Kept: "Priorizar", informal "tú" on the page, formal "usted" in the draft disclaimer. Texts only: 413 tests still pass.

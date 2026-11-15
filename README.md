@@ -19,6 +19,8 @@ how it was built: [`docs/agent-notes.md`](docs/agent-notes.md).
 | **5 · Draft** | For the chosen grant only, the app reads the call's rules (PDF) and Claude writes a first draft (summary, objectives, activities, beneficiaries and impact, timeline; no budget) in Spanish, Catalan or English. Every figure not in your profile is marked `[VERIFY]`. Editable, downloadable as `.md` / `.txt`. | AI drafts, you edit and submit |
 
 The **Costs** tab shows runs, tokens and dollars per step (search is free).
+
+**Language:** an English / Español switch at the top of the page (default English) changes every label, instruction, message and the questions list. All Spanish texts are in `i18n_es.py`; `tests/test_i18n.py` checks that every text in the code has a Spanish entry with the same placeholders. In Spanish the AI is asked to write its free text (ranking reasons, questions) in Spanish. Not translated: call titles and texts from BDNS / the EU portal, the draft itself (it has its own language box, which the page language does not change), the contents of your profile, and the server log. The sidebar ("Advanced settings": offline switch and connection check) is collapsed by default.
 Search and Rank cards show a "Funding gap fit" block (estimated money arrival against the date your money runs out, and grant size against the gap), worked out in code from your Funding gap tab, with a sort choice. It is an estimate: deadline + your lead time, not a promise.
 
 ## Run it locally
@@ -150,6 +152,7 @@ profile_store.py       profile validation + JSON save/load/download/upload
 ranking.py             AI ranking: selection, prompt, validation, cache
 keywords.py            AI keyword suggestions (Haiku) + code checks on the words
 gap_fit.py             timing and size of a call against the funding gap, sorting (code only)
+i18n.py / i18n_es.py   language switch (English / Español): the English text is the key, one Spanish table
 drafting.py            AI draft: prompt, [VERIFY], questions, export
 guardrails.py          link/deadline checks, [VERIFY] marking, names and language checks
 cost_log.py            tokens and cost per run, model choice, spending limits

@@ -27,6 +27,8 @@ from pathlib import Path
 
 import requests
 
+from i18n import mark, t
+
 BASE = "https://www.infosubvenciones.es/bdnstrans"
 HEADERS = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
 TIMEOUT = 30
@@ -56,11 +58,11 @@ def _get(path: str, **params) -> dict | list:
         r.raise_for_status()
         return r.json()
     except requests.Timeout as e:
-        raise BDNSError("BDNS did not answer in time. Try again in a moment.") from e
+        raise BDNSError(t("BDNS did not answer in time. Try again in a moment.")) from e
     except requests.HTTPError as e:
-        raise BDNSError(f"BDNS returned an error (HTTP {e.response.status_code}).") from e
+        raise BDNSError(t("BDNS returned an error (HTTP {status}).", status=e.response.status_code)) from e
     except (requests.RequestException, ValueError) as e:
-        raise BDNSError("Could not reach BDNS or read its answer.") from e
+        raise BDNSError(t("Could not reach BDNS or read its answer.")) from e
 
 
 def ping(timeout: float = 8.0) -> tuple[bool, str, float]:
@@ -70,20 +72,20 @@ def ping(timeout: float = 8.0) -> tuple[bool, str, float]:
         r = requests.get(BASE + "/api/finalidades", params={"vpd": "GE"}, headers=HEADERS, timeout=timeout)
         r.raise_for_status()
         r.json()
-        return True, "BDNS answers.", time.monotonic() - t0
+        return True, t("BDNS answers."), time.monotonic() - t0
     except requests.Timeout:
-        return False, "BDNS did not answer in time.", time.monotonic() - t0
+        return False, t("BDNS did not answer in time."), time.monotonic() - t0
     except requests.HTTPError as e:
-        return False, f"BDNS returned an error (HTTP {e.response.status_code}).", time.monotonic() - t0
+        return False, t("BDNS returned an error (HTTP {status}).", status=e.response.status_code), time.monotonic() - t0
     except (requests.RequestException, ValueError):
-        return False, "Could not reach BDNS or read its answer.", time.monotonic() - t0
+        return False, t("Could not reach BDNS or read its answer."), time.monotonic() - t0
 
 
 def _read_sample(name: str):
     try:
         return json.loads((SAMPLE_DIR / name).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise BDNSError(f"Sample data file data/bdns/{name} is missing or unreadable.") from e
+        raise BDNSError(t("Sample data file data/bdns/{name} is missing or unreadable.", name=name)) from e
 
 
 def format_date(d: date) -> str:
@@ -112,7 +114,7 @@ def search(keywords: str, since: date, beneficiary: int = NONPROFIT_BENEFICIARY_
             params["finalidad"] = finalidad  # theme id from /api/finalidades (tested: narrows the search)
         data = _get("/api/convocatorias/busqueda", **params)
         if not isinstance(data, dict) or "content" not in data:
-            raise BDNSError("BDNS returned an unexpected search answer.")
+            raise BDNSError(t("BDNS returned an unexpected search answer."))
         results += data["content"]
         if len(data["content"]) < page_size:
             break
@@ -170,7 +172,7 @@ def get_detail(num_conv: str, offline: bool = False) -> dict:
             if isinstance(detail, dict):
                 _cache_write(str(num_conv), detail)
     if not isinstance(detail, dict):
-        raise BDNSError(f"BDNS returned an unexpected detail for call {num_conv}.")
+        raise BDNSError(t("BDNS returned an unexpected detail for call {number}.", number=num_conv))
     _detail_cache[key] = detail
     return detail
 
@@ -360,6 +362,15 @@ def to_call(detail: dict, today: date) -> dict:
     }
 
 
+REMOVAL_REASONS = (mark("cancelled"), mark("not competitive (direct grant)"), mark("not for non-profits"),
+                   mark("other region"), mark("no official link"), mark("deadline passed"), mark("detail unavailable"))
+
+
+def reason_text(reason: str) -> str:
+    """A removal reason (English key in the counters) in the app's language."""
+    return t(reason)
+
+
 @dataclass
 class SearchResult:
     open_calls: list[dict] = field(default_factory=list)    # deadline in the future
@@ -471,7 +482,7 @@ def find_calls(keywords: str | list[str] | None, since: date, today: date | None
         queries = []
         searches = [dict(keywords="", region_id=r) for r in region_ids]
     else:
-        raise BDNSError("Enter at least one keyword or choose a region.")
+        raise BDNSError(t("Enter at least one keyword or choose a region."))
 
     candidates: dict[str, dict] = {}  # numeroConvocatoria -> search row (merge, no duplicates)
     for sp in searches:

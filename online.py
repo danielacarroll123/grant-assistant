@@ -10,6 +10,7 @@ import hmac
 import os
 
 import cost_log
+from i18n import t
 
 MAX_ATTEMPTS = 5                 # wrong passwords per session
 DEFAULT_TOTAL_USD = 2.0
@@ -74,5 +75,6 @@ def make_budget(secrets=None) -> cost_log.Budget:
 def budget_line(budget: cost_log.Budget | None) -> str | None:
     if budget is None:
         return None
-    return (f"Spending limits: this session ${budget.session_spent:.3f} of ${budget.session_limit:.2f}; "
-            f"whole app ${cost_log.total_spent():.3f} of ${budget.total_limit:.2f}.")
+    return t("Spending limits: this session ${session} of ${session_limit}; whole app ${total} of ${total_limit}.",
+             session=f"{budget.session_spent:.3f}", session_limit=f"{budget.session_limit:.2f}",
+             total=f"{cost_log.total_spent():.3f}", total_limit=f"{budget.total_limit:.2f}")

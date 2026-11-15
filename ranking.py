@@ -20,6 +20,8 @@ from pathlib import Path
 
 import cost_log
 import guardrails as gr
+import i18n
+from i18n import mark, t
 from sources import bdns
 
 PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
@@ -160,8 +162,14 @@ def profile_view(profile: dict) -> dict:
     return {k: profile.get(k) for k in PROFILE_FIELDS}
 
 
-def build_messages(profile: dict, gap_line: str, items: list[dict]) -> tuple[str, str]:
-    """(system, user). Call text goes only inside <call> tags with angle brackets removed."""
+SPANISH_LINE = ("\n\nLanguage: write the free-text fields (\"reason\", \"missing_requirements\", \"questions\", "
+                "\"cofunding_note\", \"size_note\") in standard Spanish. Keep the JSON keys and the fixed values "
+                "(\"eligible\", \"yes\", \"fits\", ...) exactly as specified.")
+
+
+def build_messages(profile: dict, gap_line: str, items: list[dict], language: str = "en") -> tuple[str, str]:
+    """(system, user). Call text goes only inside <call> tags with angle brackets removed.
+    language 'es' adds one line asking for the free text in Spanish (English is the default and unchanged)."""
     blocks = []
     for it in items:
         lines = []
@@ -173,7 +181,7 @@ def build_messages(profile: dict, gap_line: str, items: list[dict]) -> tuple[str
     user = ("NGO profile (JSON):\n" + json.dumps(profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\nFunding gap: " + gr.untrusted(gap_line, 400)
             + "\n\nGrant calls to rank (untrusted data):\n\n" + "\n\n".join(blocks))
-    return SYSTEM_PROMPT, user
+    return SYSTEM_PROMPT + (SPANISH_LINE if language == "es" else ""), user
 
 
 # ---------------------------------------------------------------------- 3. validate the answer
@@ -252,27 +260,27 @@ def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], lis
     if not isinstance(rows, list):
         rows = salvage_rows(reply_text) or None
         if rows:
-            warns.append("The answer was incomplete: only the complete rankings are shown.")
+            warns.append(t("The answer was incomplete: only the complete rankings are shown."))
     if not isinstance(rows, list):
-        raise RankingError("The AI answer was not in the expected format. Nothing was shown. Try again.")
+        raise RankingError(t("The AI answer was not in the expected format. Nothing was shown. Try again."))
     out: dict[str, dict] = {}
     for r in rows:
         if not isinstance(r, dict):
             continue
         cid = str(r.get("id", "")).strip()
         if cid not in valid_ids:
-            warns.append("ignored an answer for an unknown call")
+            warns.append(t("ignored an answer for an unknown call"))
             continue
         if cid in out:
             continue
         score = _score(r.get("fit_score"))
         if score is None:
-            warns.append(f"{cid}: no valid score, left unranked")
+            warns.append(t("{id}: no valid score, left unranked", id=cid))
             continue
         elig = _enum(r.get("eligibility"), ELIGIBILITY, "unclear")
         questions = _strings(r.get("questions"))
         if elig == "unclear" and not questions:
-            questions = ["Eligibility is unclear from the available text: please read the official call."]
+            questions = [t("Eligibility is unclear from the available text: please read the official call.")]
         out[cid] = {
             "fit_score": score,
             "reason": gr.strip_urls(r.get("reason"), 500),
@@ -287,7 +295,7 @@ def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], lis
         }
     missing = valid_ids - set(out)
     if missing:
-        warns.append(f"{len(missing)} call(s) came back without a usable ranking")
+        warns.append(t("{n} call(s) came back without a usable ranking", n=len(missing)))
     return out, warns
 
 
@@ -302,15 +310,17 @@ def make_client():
     except ImportError:
         pass
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise RankingError("No API key found. Locally: put ANTHROPIC_API_KEY in the .env file (see .env.example). "
-                           "Online: the app owner must add it to the app's secrets.")
+        raise RankingError(t("No API key found. Locally: put ANTHROPIC_API_KEY in the .env file (see .env.example). "
+                             "Online: the app owner must add it to the app's secrets."))
     import anthropic
     return anthropic.Anthropic(max_retries=2, timeout=90.0)
 
 
-def cache_key(model: str, profile: dict, gap_line: str, items: list[dict]) -> str:
+def cache_key(model: str, profile: dict, gap_line: str, items: list[dict], language: str = "en") -> str:
     payload = {"v": PROMPT_VERSION, "model": model, "profile": profile_view(profile), "gap": gap_line,
                "calls": [(it["id"], it["key"], it["view"]) for it in items]}
+    if language == "es":
+        payload["lang"] = "es"          # English keys stay exactly as before, so old cached answers still count
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -342,16 +352,16 @@ def _api_error(e: Exception) -> RankingError:
     name = type(e).__name__
     status = getattr(e, "status_code", None)
     if name == "AuthenticationError" or status in (401, 403):
-        return RankingError("The API rejected the key (check ANTHROPIC_API_KEY in .env).")
+        return RankingError(t("The API rejected the key (check ANTHROPIC_API_KEY in .env)."))
     if name == "RateLimitError" or status == 429:
-        return RankingError("The AI service is busy (rate limit). Wait a minute and click again.")
+        return RankingError(t("The AI service is busy (rate limit). Wait a minute and click again."))
     if name in ("APIConnectionError", "APITimeoutError"):
-        return RankingError("Could not reach the AI service. Check your internet connection and try again.")
+        return RankingError(t("Could not reach the AI service. Check your internet connection and try again."))
     if status and status >= 500:
-        return RankingError("The AI service had a problem. Try again in a moment.")
+        return RankingError(t("The AI service had a problem. Try again in a moment."))
     if status == 400:
-        return RankingError(f"The AI service refused the request (400): {getattr(e, 'message', 'bad request')}")
-    return RankingError(f"The AI request failed ({name}). Try again.")
+        return RankingError(t("The AI service refused the request (400): {message}", message=getattr(e, "message", "bad request")))
+    return RankingError(t("The AI request failed ({name}). Try again.", name=name))
 
 
 # ---------------------------------------------------------------------- 5. the run
@@ -368,15 +378,15 @@ class RankingResult:
 
 
 RULE_CHECKS = {
-    "cofunding_needed": "Check in the call rules: is co-funding required, and how much?",
-    "consortium_needed": "Check in the call rules: do you need partners or a consortium?",
-    "grant_size_vs_budget": "Check in the call rules: how much can one grant be, compared with your annual budget?",
+    "cofunding_needed": mark("Check in the call rules: is co-funding required, and how much?"),
+    "consortium_needed": mark("Check in the call rules: do you need partners or a consortium?"),
+    "grant_size_vs_budget": mark("Check in the call rules: how much can one grant be, compared with your annual budget?"),
 }
 
 
-def rule_checks(ai: dict) -> list[str]:
+def rule_checks(ai: dict, lang: str | None = None) -> list[str]:
     """Questions for the user for every point the AI could not tell from the short call data (code, not AI)."""
-    return [q for k, q in RULE_CHECKS.items() if ai.get(k) == "unknown"]
+    return [t(q, lang) for k, q in RULE_CHECKS.items() if ai.get(k) == "unknown"]
 
 
 def per_grant_amount_known(item: dict) -> bool:
@@ -401,19 +411,22 @@ def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list
 
 def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None = None, client=None,
          model: str | None = None, force: bool = False, cache_dir: Path | None = None,
-         log_path: Path | None = None, budget: cost_log.Budget | None = None) -> RankingResult:
-    """Rank the best MAX_CALLS calls. Call this only from a button click."""
+         log_path: Path | None = None, budget: cost_log.Budget | None = None,
+         language: str | None = None) -> RankingResult:
+    """Rank the best MAX_CALLS calls. Call this only from a button click. language 'es' asks for the AI's
+    free text in Spanish (a different cache entry); the default follows the app's language switch."""
+    language = language or i18n.current()
     today = today or date.today()
     model = model or cost_log.current_model()
     cache_dir = cache_dir or CACHE_DIR
     sel = select_candidates(bdns_calls, eu_calls, profile, today)
     if not sel.items:
-        raise RankingError("There are no open calls with an official link to rank. Run a search first.")
+        raise RankingError(t("There are no open calls with an official link to rank. Run a search first."))
 
-    system, user = build_messages(profile, gap_line, sel.items)
+    system, user = build_messages(profile, gap_line, sel.items, language)
     est_tokens = cost_log.estimate_tokens(system + user)
     cost_log.check_input_size(est_tokens)   # refuses > ~50K tokens
-    key = cache_key(model, profile, gap_line, sel.items)
+    key = cache_key(model, profile, gap_line, sel.items, language)
     valid_ids = {it["id"] for it in sel.items}
 
     cached = None if force else _cache_read(key, cache_dir)
@@ -428,7 +441,7 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
     if budget:
         budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
     client = client or make_client()
-    with cost_log.Timer() as t:
+    with cost_log.Timer() as timer:
         try:
             resp = client.messages.create(model=model, max_tokens=MAX_TOKENS, system=system,
                                           **cost_log.request_settings(model),
@@ -441,7 +454,7 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
     usage = getattr(resp, "usage", None)
     tin = int(getattr(usage, "input_tokens", 0) or 0)
     tout = int(getattr(usage, "output_tokens", 0) or 0)
-    run = cost_log.log_run("ranking", model, tin, tout, n_calls=len(sel.items), seconds=t.seconds,
+    run = cost_log.log_run("ranking", model, tin, tout, n_calls=len(sel.items), seconds=timer.seconds,
                            path=log_path,
                            cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                            cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
@@ -449,10 +462,10 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
         budget.record(run)
     stop = getattr(resp, "stop_reason", None)
     if stop == "refusal":
-        raise RankingError("The AI declined to answer this request. Nothing was shown.")
+        raise RankingError(t("The AI declined to answer this request. Nothing was shown."))
     rows, warns = validate(_reply_text(resp), valid_ids)
     if stop == "max_tokens":
-        warns.append("The answer was cut off (token limit): some calls are unranked.")
+        warns.append(t("The answer was cut off (token limit): some calls are unranked."))
     if rows:
         _cache_write(key, {"rows": rows, "warnings": warns, "stop_reason": stop,
                            "usage": {"input_tokens": tin, "output_tokens": tout}}, cache_dir)

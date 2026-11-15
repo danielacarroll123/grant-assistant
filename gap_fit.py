@@ -13,9 +13,12 @@ from datetime import date
 
 import funding_gap as fg
 import guardrails as gr
+import i18n
+from i18n import mark, t
 
-ESTIMATE_LINE = "Estimate: deadline + your lead time, not a promise."
-SORT_FIT, SORT_DEADLINE, SORT_TIMING = "Best fit (AI)", "Earliest deadline", "Best timing for the gap"
+ESTIMATE_LINE = mark("Estimate: deadline + your lead time, not a promise.")
+SORT_FIT, SORT_DEADLINE, SORT_TIMING = (mark("Best fit (AI)"), mark("Earliest deadline"),
+                                        mark("Best timing for the gap"))
 
 
 @dataclass
@@ -29,7 +32,7 @@ class GapFit:
 
 
 def _money(v) -> str:
-    return f"€{float(v):,.0f}"
+    return i18n.money(float(v))
 
 
 def _num(v) -> float | None:
@@ -61,23 +64,25 @@ def too_soon(call: dict, today: date) -> bool:
 
 def timing(call: dict, result, today: date | None = None) -> tuple[str, str, int | None]:
     if not usable(result):
-        return "Calculate your funding gap (tab 2) to see how this call fits in time.", "unknown", None
+        return t("Calculate your funding gap (tab 2) to see how this call fits in time."), "unknown", None
     deadline = gr.call_deadline(call)
     if deadline is None:
-        return "No valid deadline: the timing cannot be estimated.", "unknown", None
+        return t("No valid deadline: the timing cannot be estimated."), "unknown", None
     arrival = fg.add_months(deadline, result.lead_months)
     runs_out = result.runs_out
-    arr, out = arrival.strftime("%b %Y"), runs_out.strftime("%b %Y")
+    arr, out = i18n.month_year(arrival), i18n.month_year(runs_out)
     if arrival <= runs_out:
         if too_soon(call, today or date.today()):
-            return (f"Money would arrive about {arr}; yours runs out {out}. But this call closes too soon "
-                    "to prepare a good application.", "late", 0)
-        return f"Money would arrive about {arr}; yours runs out {out}: in time.", "ok", 0
+            return (t("Money would arrive about {arrival}; yours runs out {out}. But this call closes too soon "
+                      "to prepare a good application.", arrival=arr, out=out), "late", 0)
+        return t("Money would arrive about {arrival}; yours runs out {out}: in time.", arrival=arr, out=out), "ok", 0
     n = months_between(runs_out, arrival)
-    text = (f"Money would arrive about {arr}; yours runs out {out}: about {n} uncovered month{'s' if n != 1 else ''}.")
+    text = (t("Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered months.", arrival=arr, out=out, n=n)
+            if n != 1 else
+            t("Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered month.", arrival=arr, out=out, n=n))
     if result.apply_asap:
-        text += (f" The date to apply by ({fg.fmt_date(result.apply_by_computed)}) has already passed, "
-                 "so no call can close in time for the current gap.")
+        text += t(" The date to apply by ({date}) has already passed, "
+                  "so no call can close in time for the current gap.", date=fg.fmt_date(result.apply_by_computed))
     return text, "late", n
 
 
@@ -86,20 +91,23 @@ def size(call: dict, result) -> tuple[str, str]:
     if "bdns_code" in call:
         total = _num(call.get("budget"))
         if gap and total is not None and total < gap:
-            return (f"The whole budget of this call ({_money(total)}, shared by all applicants) is smaller than your gap "
-                    f"({_money(gap)}).", "warn")
-        return "Amount per grant: not in the data, check the rules.", "info"
+            return (t("The whole budget of this call ({total}, shared by all applicants) is smaller than your gap ({gap}).",
+                      total=_money(total), gap=_money(gap)), "warn")
+        return t("Amount per grant: not in the data, check the rules."), "info"
     lo, hi = _num(call.get("min_grant")), _num(call.get("max_grant"))
     if lo is None and hi is None:
-        return "Grant size: not stated.", "info"
-    rng = f"{_money(lo)} to {_money(hi)}" if lo and hi else f"up to {_money(hi)}" if hi else f"from {_money(lo)}"
+        return t("Grant size: not stated."), "info"
+    rng = (t("{low} to {high}", low=_money(lo), high=_money(hi)) if lo and hi
+           else t("up to {high}", high=_money(hi)) if hi else t("from {low}", low=_money(lo)))
     if not gap:
-        return f"Grant size per project: {rng}.", "info"
+        return t("Grant size per project: {range}.", range=rng), "info"
     if hi is not None and hi < gap:
-        return f"Grant size per project: {rng}. Covers at most about {hi / gap:.0%} of your gap ({_money(gap)}).", "info"
+        return t("Grant size per project: {range}. Covers at most about {share} of your gap ({gap}).", range=rng,
+                 share=f"{hi / gap:.0%}", gap=_money(gap)), "info"
     if lo is not None and lo > gap:
-        return f"Grant size per project: {rng}. The minimum is above your gap ({_money(gap)}): more than you need.", "warn"
-    return f"Grant size per project: {rng}. Could cover your whole gap ({_money(gap)}).", "ok"
+        return t("Grant size per project: {range}. The minimum is above your gap ({gap}): more than you need.",
+                 range=rng, gap=_money(gap)), "warn"
+    return t("Grant size per project: {range}. Could cover your whole gap ({gap}).", range=rng, gap=_money(gap)), "ok"
 
 
 def assess(call: dict, result, today: date | None = None) -> GapFit:

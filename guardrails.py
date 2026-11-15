@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
+from i18n import mark, t
+
 _URL = re.compile(r"(https?://\S+|www\.\S+)", re.IGNORECASE)
 
 
@@ -54,10 +56,10 @@ def closing_note(call: dict, today: date) -> tuple[str, bool] | None:
     n = days_left(call, today)
     if n is None or n < 0:
         return None
-    when = "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
+    when = t("today") if n == 0 else t("tomorrow") if n == 1 else t("in {n} days", n=n)
     if n < SOON_DAYS:
-        return f"Closes {when}: probably too soon to prepare a good application.", True
-    return f"Closes {when}.", False
+        return t("Closes {when}: probably too soon to prepare a good application.", when=when), True
+    return t("Closes {when}.", when=when), False
 
 
 def has_official_link(call: dict) -> bool:
@@ -68,12 +70,12 @@ def has_official_link(call: dict) -> bool:
 def is_showable(call: dict, today: date) -> tuple[bool, str]:
     """(True, '') or (False, reason). Deadline must be today or later; link must exist."""
     if not has_official_link(call):
-        return False, "no official link"
+        return False, mark("no official link")
     dl = call_deadline(call)
     if dl is None:
-        return False, "no valid deadline"
+        return False, mark("no valid deadline")
     if dl < today:
-        return False, "deadline passed"
+        return False, mark("deadline passed")
     return True, ""
 
 
