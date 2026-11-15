@@ -34,7 +34,7 @@ def start(load_profile=True, ends=("2027-03-01", "2027-01-10", "2027-02-01")):
         at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
         at.button[0].click().run()
     calls = [make_call(i, end=e, type="Concurrencia competitiva", text_start=None, text_end=None) for i, e in enumerate(ends, 1)]
-    at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=3), ["discapacidad"], ["CATALUÑA"])
+    at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=3, queries=["discapacidad", "discapacitat"]), ["discapacidad"], ["CATALUÑA"])
     return at.run()
 
 
@@ -78,3 +78,18 @@ def test_rank_default_is_best_fit_then_sort_changes_order_without_a_new_run(env)
     assert [c for c in codes(at)][-3:] == ["1002", "1003", "1001"]
     at.selectbox(key="rank_sort").select(gap_fit.SORT_TIMING).run()
     assert not at.exception and env.n_calls == 1
+
+
+def test_card_closing_today_is_a_warning_not_green_and_heading_has_no_keywords(env):
+    from datetime import date
+    at = start(ends=(date.today().isoformat(), "2027-03-01", "2027-01-10"))
+    assert not at.exception
+    blocks = [m.value for m in at.markdown if m.value.startswith("**Funding gap fit**")]
+    soon = [b for b in blocks if "too soon" in b]
+    assert len(soon) == 1 and "🟢 Money" not in soon[0] and soon[0].split("\n")[1].startswith("🟠")
+    heads = [s.value for s in at.subheader]
+    assert "3 open calls" in heads and not any("discapacidad" in h for h in heads)
+    ex = next(e for e in at.expander if "searches were run" in e.label)
+    assert any("Keywords:" in m.value and "discapacidad" in m.value for m in ex.markdown)
+    at.selectbox(key="search_sort").select(gap_fit.SORT_TIMING).run()
+    assert codes(at)[-1] == "1001"                                   # the one closing today is last

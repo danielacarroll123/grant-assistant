@@ -156,7 +156,7 @@ def show_gap_fit(c: dict) -> None:
     if not gap_fit.usable(result):
         return
     f = gap_fit.assess(c, result)
-    icon = {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
+    icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
     size_icon = {"ok": "🟢", "warn": "🟠", "info": "⚪"}[f.size_level]
     st.markdown(f"**Funding gap fit**  \n{icon} {f.timing}  \n{size_icon} {f.size}")
     st.caption(gap_fit.ESTIMATE_LINE)
@@ -617,12 +617,13 @@ with tab_search, guarded("Search"):
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
         what = ", ".join(kws) if kws else "all topics"
-        st.subheader(f"{len(res.open_calls)} open calls · {what}")
+        st.subheader(f"{len(res.open_calls)} open calls")
         st.caption(f"Region: {', '.join(chosen_regions) or 'national only'} + national. "
                    f"{res.searched} calls found by the search, {sum(res.removed.values())} removed by the filters.")
 
         if res.queries:
             with st.expander(f"{len(res.queries)} searches were run (Spanish + Catalan + generic NGO terms)"):
+                st.write(f"**Keywords:** {what}")
                 st.write(", ".join(res.queries))
 
         if res.searched == 0:

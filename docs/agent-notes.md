@@ -380,3 +380,9 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 - `pytest`: 395 pass (17 new), none calls the real API. `gap_fit`: in time, late (whole months rounded up, singular "1 uncovered month"), apply-by passed, no gap / no budget / no deadline, EU size cases, BDNS budget below the gap, no size claim when there is no gap, the three sort modes. AppTest: block and fixed line on three cards, nothing shown before the gap is calculated, defaults per tab, sorting makes no API call, Rank order differs per sort.
 - Example profile, by hand: gap €17,849, apply by 3 Mar 2027, runs out 3 Sep 2027; a call closing 1 Mar 2027 shows "money would arrive about Sep 2027 ... in time", one closing 1 Sep 2027 shows "about 6 uncovered months". Consistent with the apply-by date.
 - Not yet done: a click-through in a real browser.
+
+**Changes after the browser test of F2 (before merging)**
+- "Best timing for the gap" sort: calls closing in under 10 days (`guardrails.SOON_DAYS`) now go last.
+- A call closing in under 10 days is never shown as good news: the timing line is an orange warning ("this call closes too soon to prepare a good application") instead of the green "in time". The fault was that timing and the closing-soon note were worked out separately and contradicted each other on the same card.
+- Results heading is now just "9 open calls"; the keywords moved into the "searches were run" expander.
+- Tests: 398 pass (3 new): exactly 10 days still counts as fine, the sort puts too-soon calls last, the app card closing today is orange and sorted last, the heading has no keywords and the expander has them.

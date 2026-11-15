@@ -115,3 +115,21 @@ def test_sort_ranked_keeps_ai_order_for_best_fit_and_not_eligible_last():
     assert gf.sort_ranked(rows, gf.SORT_FIT, R) == rows
     out = gf.sort_ranked(rows, gf.SORT_DEADLINE, R)
     assert [r["item"]["call"]["bdns_code"] for r in out] == ["1003", "1001", "1002"]
+
+
+# ------------------------------------------------------------------ too soon (closing in under 10 days)
+
+
+def test_a_call_closing_in_under_10_days_is_never_good_news():
+    for end in ("2026-11-12", "2026-11-15", "2026-11-21"):         # today, +3, +9 days
+        f = gf.assess(bdns(1, end=end), R, TODAY if end != "2026-11-15" else date(2026, 11, 12))
+        assert f.too_soon and f.timing_level == "late" and "in time" not in f.timing and "too soon" in f.timing
+    f = gf.assess(bdns(1, end="2026-11-22"), R, TODAY)              # exactly 10 days: fine
+    assert not f.too_soon and f.timing_level == "ok" and "in time" in f.timing
+
+
+def test_sort_by_timing_puts_calls_closing_soon_last():
+    calls = [bdns(1, end="2026-11-12"), bdns(2, end="2027-01-15"), bdns(3, end="2026-11-18"),
+             bdns(4, end=fg.add_months(fg.add_months(R.runs_out, 3), -R.lead_months).isoformat())]
+    out = gf.sort_calls(calls, gf.SORT_TIMING, R, TODAY)
+    assert [c["bdns_code"] for c in out] == ["1002", "1004", "1001", "1003"]   # in time, late, then the two too-soon ones
