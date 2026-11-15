@@ -158,10 +158,42 @@ def select_candidates(bdns_calls, eu_calls, profile: dict, today: date, cap: int
 # ---------------------------------------------------------------------- 2. prompt
 
 
+NEED_TEXT = {"open": "open to any kind of funding", "project": "a specific project",
+             "running": "running costs (core funding of the organisation)", "equipment": "equipment or investment"}
+COFUNDING_TEXT = {"none": "none", "10": "up to 10% of the project", "25": "up to 25% of the project",
+                  "more": "more than 25% of the project"}
+
+
+def needs_view(needs: dict | None) -> dict | None:
+    """The funding the NGO is looking for, in words for the AI. None when it is all default (nothing was chosen):
+    then the prompts and the cache keys are exactly what they were before Step F5."""
+    from profile_store import needs_are_default, normalise_needs
+    if needs_are_default(needs):
+        return None
+    n = normalise_needs(needs)
+    view = {"looking_for": NEED_TEXT[n["type"]], "cofunding_capacity": COFUNDING_TEXT[n["cofunding"]],
+            "open_to_partners_or_a_consortium": n["partners"]}
+    if n["amount"]:
+        view["amount_sought_eur"] = n["amount"]
+    if n["note"]:
+        view["note"] = n["note"]
+    return view
+
+
 def profile_view(profile: dict) -> dict:
-    return {k: profile.get(k) for k in PROFILE_FIELDS}
+    view = {k: profile.get(k) for k in PROFILE_FIELDS}
+    needs = needs_view(profile.get("funding_needs"))
+    if needs:
+        view["funding_sought"] = needs
+    return view
 
 
+NEEDS_LINE = ("\n\nFunding sought: the profile may contain \"funding_sought\" (what kind of funding the NGO wants, "
+              "an amount in euros, how much co-funding it can put in, and whether it is open to partners or a consortium). "
+              "Use it in the fit judgement: a call that only finances projects fits poorly if the NGO wants running costs, "
+              "and the reverse; a call that needs co-funding the NGO cannot offer, or partners or a consortium it does not "
+              "want, is a weaker fit (say so in \"reason\" and set cofunding_needed / consortium_needed). Do not use it for "
+              "dates, and do not invent what the call finances: if the call text does not say, answer \"unknown\".")
 SPANISH_LINE = ("\n\nLanguage: write the free-text fields (\"reason\", \"missing_requirements\", \"questions\", "
                 "\"cofunding_note\", \"size_note\") in standard Spanish. Keep the JSON keys and the fixed values "
                 "(\"eligible\", \"yes\", \"fits\", ...) exactly as specified.")
@@ -181,7 +213,8 @@ def build_messages(profile: dict, gap_line: str, items: list[dict], language: st
     user = ("NGO profile (JSON):\n" + json.dumps(profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\nFunding gap: " + gr.untrusted(gap_line, 400)
             + "\n\nGrant calls to rank (untrusted data):\n\n" + "\n\n".join(blocks))
-    return SYSTEM_PROMPT + (SPANISH_LINE if language == "es" else ""), user
+    system = SYSTEM_PROMPT + (NEEDS_LINE if needs_view(profile.get("funding_needs")) else "")
+    return system + (SPANISH_LINE if language == "es" else ""), user
 
 
 # ---------------------------------------------------------------------- 3. validate the answer

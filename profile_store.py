@@ -18,6 +18,12 @@ from i18n import mark, t
 PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
 EXAMPLE_SLUG = "example_ngo_catalonia"  # committed, fictional; never overwritten by the app
 LEGAL_FORMS = ("association", "foundation", "other")
+# Step F5: what funding the NGO is looking for. Fixed values, so the AI and the code can rely on them.
+NEED_TYPES = ("open", "project", "running", "equipment")
+COFUNDING = ("none", "10", "25", "more")
+PARTNERS = ("maybe", "yes", "no")
+NOTE_LIMIT = 300
+DEFAULT_NEEDS = {"type": "open", "amount": None, "cofunding": "none", "partners": "maybe", "note": ""}
 VERSION = 1
 
 
@@ -28,7 +34,8 @@ class ProfileError(ValueError):
 def empty_profile() -> dict:
     return {"version": VERSION, "name": "", "mission": "", "region": "", "legal_form": "association",
             "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
-            "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS}
+            "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS,
+            "funding_needs": dict(DEFAULT_NEEDS)}
 
 
 def slugify(name: str) -> str:
@@ -61,6 +68,31 @@ def _count(v, what: str) -> int:
         raise ProfileError(t("{what} must be a whole number, 0 or more.", what=t(what))) from None
 
 
+def normalise_needs(raw) -> dict:
+    """The 'what funding are you looking for' section. A missing section (an old profile) or a missing field gets the
+    default; an unknown choice falls back to the default; an amount must be a number, 0 or more (empty = none)."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = dict(DEFAULT_NEEDS)
+    for key, allowed in (("type", NEED_TYPES), ("cofunding", COFUNDING), ("partners", PARTNERS)):
+        v = str(raw.get(key) or "").strip().lower()
+        out[key] = v if v in allowed else DEFAULT_NEEDS[key]
+    amount = raw.get("amount")
+    if not is_blank(amount):
+        try:
+            n = float(amount)
+            if isinstance(amount, bool) or n != n or n < 0 or n == float("inf"):
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ProfileError(t("The amount you are looking for must be a number, 0 or more.")) from None
+        out["amount"] = n or None            # 0 means "not set": the funding gap is used
+    out["note"] = " ".join(str(raw.get("note") or "").split())[:NOTE_LIMIT]
+    return out
+
+
+def needs_are_default(needs: dict | None) -> bool:
+    return normalise_needs(needs) == DEFAULT_NEEDS
+
+
 def normalise(raw: dict) -> dict:
     """Validate and complete a profile dict (missing fields get defaults). Raises ProfileError."""
     if not isinstance(raw, dict):
@@ -84,6 +116,7 @@ def normalise(raw: dict) -> dict:
     if isinstance(lead, bool) or not isinstance(lead, int) or not 0 <= lead <= MAX_LEAD_MONTHS:
         raise ProfileError(t("The lead time must be a whole number of months between 0 and {max}.", max=MAX_LEAD_MONTHS))
     p["lead_months"] = lead
+    p["funding_needs"] = normalise_needs(raw.get("funding_needs"))
     funding = raw.get("funding") or []
     if not isinstance(funding, list):
         raise ProfileError(t("'funding' must be a list of grants."))

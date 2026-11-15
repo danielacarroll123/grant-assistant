@@ -28,6 +28,7 @@ class GapFit:
     uncovered_months: int | None   # 0 = in time; None = cannot tell
     size: str
     size_level: str                # "ok" | "info" | "warn"
+    partners_note: str = ""        # an EU call although the NGO does not want partners (Step F5)
     too_soon: bool = False         # closes in fewer than guardrails.SOON_DAYS days: never shown as good news
 
 
@@ -86,13 +87,25 @@ def timing(call: dict, result, today: date | None = None) -> tuple[str, str, int
     return text, "late", n
 
 
-def size(call: dict, result) -> tuple[str, str]:
-    gap = result.gap if usable(result) else None
+def amount_sought(needs: dict | None) -> float | None:
+    """The amount the NGO says it is looking for (euros), or None: then the funding gap is the target."""
+    try:
+        return float((needs or {}).get("amount") or 0) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
+    """Grant size against the amount the NGO is looking for (Step F5), or against the funding gap when none is given."""
+    sought = amount_sought(needs)
+    gap = sought or (result.gap if usable(result) else None)
+    what = t("the amount you are seeking") if sought else t("your gap")
+    whole = t("the whole amount you are seeking") if sought else t("your whole gap")
     if "bdns_code" in call:
         total = _num(call.get("budget"))
         if gap and total is not None and total < gap:
-            return (t("The whole budget of this call ({total}, shared by all applicants) is smaller than your gap ({gap}).",
-                      total=_money(total), gap=_money(gap)), "warn")
+            return (t("The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).",
+                      total=_money(total), what=what, gap=_money(gap)), "warn")
         return t("Amount per grant: not in the data, check the rules."), "info"
     lo, hi = _num(call.get("min_grant")), _num(call.get("max_grant"))
     if lo is None and hi is None:
@@ -102,19 +115,22 @@ def size(call: dict, result) -> tuple[str, str]:
     if not gap:
         return t("Grant size per project: {range}.", range=rng), "info"
     if hi is not None and hi < gap:
-        return t("Grant size per project: {range}. Covers at most about {share} of your gap ({gap}).", range=rng,
-                 share=f"{hi / gap:.0%}", gap=_money(gap)), "info"
+        return t("Grant size per project: {range}. Covers at most about {share} of {what} ({gap}).", range=rng,
+                 share=f"{hi / gap:.0%}", what=what, gap=_money(gap)), "info"
     if lo is not None and lo > gap:
-        return t("Grant size per project: {range}. The minimum is above your gap ({gap}): more than you need.",
-                 range=rng, gap=_money(gap)), "warn"
-    return t("Grant size per project: {range}. Could cover your whole gap ({gap}).", range=rng, gap=_money(gap)), "ok"
+        return t("Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.",
+                 range=rng, what=what, gap=_money(gap)), "warn"
+    return t("Grant size per project: {range}. Could cover {whole} ({gap}).", range=rng, whole=whole, gap=_money(gap)), "ok"
 
 
-def assess(call: dict, result, today: date | None = None) -> GapFit:
+def assess(call: dict, result, today: date | None = None, needs: dict | None = None) -> GapFit:
     today = today or date.today()
-    t, level, months = timing(call, result, today)
-    s, slevel = size(call, result)
-    return GapFit(t, level, months, s, slevel, too_soon(call, today))
+    timing_text, level, months = timing(call, result, today)
+    s, slevel = size(call, result, needs)
+    partners = ""
+    if (needs or {}).get("partners") == "no" and "bdns_code" not in call:
+        partners = t("EU calls usually need partners from several countries, and you said you do not want partners.")
+    return GapFit(timing_text, level, months, s, slevel, too_soon=too_soon(call, today), partners_note=partners)
 
 
 # ------------------------------------------------------------------ sorting (display order only, no API call)

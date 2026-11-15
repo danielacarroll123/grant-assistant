@@ -7,6 +7,7 @@ import pytest
 import cost_log
 import drafting as dr
 import guardrails as gr
+import profile_store as ps
 import ranking as rk
 from sources import rules_text as rt
 from tests.fakes import FakeClient, make_response
@@ -403,3 +404,31 @@ def test_draft_counts_towards_the_session_and_cached_draft_is_free(tmp_path):
     assert spent == pytest.approx(a.cost.cost_usd) and spent > 0
     b = dr.write_draft(PROFILE, item(), "es", **kw)
     assert b.cost.cached and budget.session_spent == spent and client.n_calls == 1
+
+
+# ------------------------------------------------------------------ Step F5: funding type in the draft
+
+def test_draft_prompt_follows_the_funding_type_only_when_chosen(tmp_path):
+    base = {**PROFILE}
+    sys_default, _ = dr.build_messages(base, item(), RULES, "es")
+    assert "SPECIFIC PROJECT" not in sys_default and "RUNNING COSTS" not in sys_default
+    for kind, marker in (("project", "SPECIFIC PROJECT"), ("running", "RUNNING COSTS"), ("equipment", "EQUIPMENT OR INVESTMENT")):
+        p = {**PROFILE, "funding_needs": {"type": kind, "amount": None, "cofunding": "none", "partners": "maybe", "note": ""}}
+        system, user = dr.build_messages(p, item(), RULES, "es")
+        assert marker in system and "funding_sought" in user
+    p = {**PROFILE, "funding_needs": {"type": "open", "amount": 5000, "cofunding": "none", "partners": "maybe", "note": ""}}
+    assert "SPECIFIC PROJECT" not in dr.build_messages(p, item(), RULES, "es")[0]
+    assert dr.cache_key("m", "es", PROFILE, item(), RULES) != dr.cache_key("m", "es", p, item(), RULES)
+
+
+def test_questions_flag_cofunding_and_partners_conflicts_only_when_needs_were_chosen():
+    rank_ai = {"cofunding_needed": "yes", "consortium_needed": "yes", "grant_size_vs_budget": "fits"}
+    chosen = {"type": "project", "amount": None, "cofunding": "none", "partners": "no", "note": ""}
+    q = dr.build_questions([], [], item(), RULES, rank_ai, "en", chosen)
+    flat = " ".join(dr.flat_questions(q))
+    assert "require co-funding, and you said you cannot offer any" in flat and "you said you do not want partners" in flat
+    q = dr.build_questions([], [], item(), RULES, rank_ai, "en", dict(ps.DEFAULT_NEEDS))
+    assert "you said" not in " ".join(dr.flat_questions(q))
+    assert "you said" not in " ".join(dr.flat_questions(dr.build_questions([], [], item(), RULES, rank_ai, "en", None)))
+    es = " ".join(dr.flat_questions(dr.build_questions([], [], item(), RULES, rank_ai, "es", chosen)))
+    assert "cofinanciación" in es and "no quieres socios" in es

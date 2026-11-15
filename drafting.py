@@ -83,6 +83,16 @@ Reply with JSON only, no other text, exactly in this shape:
 {{"sections": {{"summary": "...", "objectives": "...", "activities": "...", "impact": "...", "timeline": "..."}}, "questions": [{{"group": "rules", "text": "..."}}, {{"group": "organisation", "text": "..."}}]}}"""
 
 
+DRAFT_NEEDS = {
+    "project": "\n\nThe NGO is asking for funding for a SPECIFIC PROJECT: write a project proposal (a clear project with "
+               "objectives, activities and expected results).",
+    "running": "\n\nThe NGO is asking for RUNNING COSTS (core funding), not a new project: describe the organisation's "
+               "existing work and why continuing it matters; do not invent a new project. Use the project idea only as context.",
+    "equipment": "\n\nThe NGO is asking for EQUIPMENT OR INVESTMENT: describe what is needed, what it will be used for and "
+                 "who benefits; do not invent items, quantities or prices.",
+}
+
+
 class DraftError(Exception):
     """A problem the user can read. No secrets in the text."""
 
@@ -101,6 +111,9 @@ def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, langu
     system = SYSTEM_PROMPT.format(language=LANGUAGES[language], placeholder=PLACEHOLDER[language],
                                   example=f"{PLACEHOLDER[language]}: {PLACEHOLDER_EXAMPLE[language]}",
                                   qlanguage=LANGUAGES[ui_language])
+    needs = ranking.needs_view(profile.get("funding_needs"))
+    if needs:
+        system += DRAFT_NEEDS.get(profile["funding_needs"]["type"], "")
     user = ("NGO profile (JSON):\n" + json.dumps(ranking.profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\n<call_facts>\n" + facts + "\n</call_facts>")
     rtext = gr.untrusted(rules.text, rules_text.MAX_CHARS + 2000) if rules.text else ""
@@ -234,7 +247,7 @@ def cap_keep_legal(questions: list[str], n: int) -> list[str]:
 
 
 def build_questions(ai_questions, names: list[str], item: dict, rules: rules_text.RulesText,
-                    rank_ai: dict | None, qlang: str = "en") -> dict[str, list[str]]:
+                    rank_ai: dict | None, qlang: str = "en", needs: dict | None = None) -> dict[str, list[str]]:
     """'Questions before you submit', in three groups, without repeats and without guesses code can drop.
     - 'Possibly missing' items from the short rank-stage data are dropped when the rules text was read
     - the rank-stage 'check in the call rules' items are dropped when a question already covers the topic
@@ -255,6 +268,15 @@ def build_questions(ai_questions, names: list[str], item: dict, rules: rules_tex
     c = item["call"]
     dl = gr.call_deadline(c)
     checks = list(rules.notes)
+    import profile_store as ps
+    if rank_ai and needs and not ps.needs_are_default(needs):   # only when the NGO said what it is looking for
+        n = ps.normalise_needs(needs)
+        if rank_ai.get("cofunding_needed") == "yes" and n["cofunding"] == "none":
+            checks.append(i18n.t("The call seems to require co-funding, and you said you cannot offer any: check how much "
+                                 "is required.", qlang))
+        if rank_ai.get("consortium_needed") == "yes" and n["partners"] == "no":
+            checks.append(i18n.t("The call seems to need partners or a consortium, and you said you do not want partners.",
+                                 qlang))
     if names:
         checks.append(i18n.t("These names are not in your profile or the call: {names}. Check them.", qlang,
                              names=", ".join(names)))
@@ -392,7 +414,8 @@ def write_draft(profile: dict, item: dict, language: str, rank_ai: dict | None =
 
     marked, n = postprocess(sections, profile, language)
     names = gr.unknown_names("\n".join(sections.values()), known_text(profile, item, rules))
-    return DraftResult(marked, build_questions(ai_q, names, item, rules, rank_ai, ui_language), n, names, run, warns,
+    return DraftResult(marked, build_questions(ai_q, names, item, rules, rank_ai, ui_language,
+                                               profile.get("funding_needs")), n, names, run, warns,
                        rules, language, model, stop, ui_language)
 
 

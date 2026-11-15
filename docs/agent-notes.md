@@ -448,3 +448,59 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 - The fields came back in Czech. Now the prompt asks for the text fields (mission, beneficiaries, project idea) in the **page language** (English or Spanish; proper names stay as written), and the focus areas always in **Spanish**, because they become the BDNS search keywords and an English or Czech keyword would find nothing there. The language is part of the cache key.
 - A budget in another currency now gives "The budget in your document is in another currency (CZK) - please enter it in euros." instead of the generic "dropped". The AI reports the currency written in the document (it is told not to convert); a euro budget (EUR or €) is handled as before.
 - 450 tests pass (2 new: prompt language and keys, currency message).
+
+---
+
+## 15 Nov 2026: Step F5, "What funding are you looking for?" (branch `step-f5-funding-needs`)
+
+**What we asked**
+- A new Profile section: type of funding (specific project / running costs / equipment or investment / open), amount sought in euros (optional, default = the funding gap), co-funding capacity (none / up to 10% / up to 25% / more), open to partners or a consortium (yes / maybe / no), an optional note. Saved in the profile JSON (old profiles must still load); used in ranking (and the privacy line), on the gap-fit block (amount sought against grant size, EU calls flagged when partners = "no") and in the draft (project versus running costs); the document upload can pre-fill it; translated; fake-client tests. Decisions: partners default "maybe"; the "your amount is more than your gap" note only on the form; a small real comparison of two Rank runs.
+
+**What the agent did**
+- `profile_store.py`: `funding_needs` with fixed values and defaults (`DEFAULT_NEEDS`), `normalise_needs` (unknown choice falls back to the default, amount a number 0 or more, 0 means "not set", note at most 300 characters), `needs_are_default`. A profile without the section loads with the defaults; the example profile is unchanged.
+- `ranking.py`: `needs_view` puts a `funding_sought` block (in words) into the profile the AI sees, and appends one usage paragraph to the system prompt, **only when the NGO chose something other than the defaults**. So for default profiles the prompts and the cache keys are exactly as before (tested); a chosen need changes the cache key. The fit score stays about the profile; timing and size stay in code.
+- `gap_fit.py`: the size comparison uses the amount sought when it is set (also without a calculated gap), else the gap, with matching wording; an EU call gets a "you said you do not want partners" note when partners = "no" (BDNS calls and "maybe" get none; our EU data has no per-call partner flag, so all EU calls are treated alike).
+- `drafting.py`: the draft prompt gets a paragraph for project / running costs / equipment; the questions list adds "the call seems to require co-funding and you said you cannot offer any" and "...needs partners and you said no", but only when the NGO chose something other than the defaults (otherwise "none" and "maybe" would just be the untouched defaults).
+- `app.py`: the form section (keys `n_*`), the amount-above-the-gap note on the form only, the cards use the choices, the privacy lines (Profile, Rank, Draft; English and Spanish) now say "...project idea and the funding you are looking for are sent to Claude". `profile_doc.py` can pre-fill the five fields (fixed values only; the amount must appear in the document and obeys the currency rule; untouched defaults count as empty for "fill only empty fields").
+
+**What went wrong / findings**
+- My first `GapFit` change put the new field before `too_soon` in the dataclass and the existing positional call silently swapped them (a test caught it); the constructor now uses keywords.
+- A local variable `t` in `assess` had to be renamed again so the translation function works there.
+- Existing size texts needed a `{what}` placeholder ("your gap" / "the amount you are seeking"): the English text for the default case is unchanged, the Spanish entries were updated.
+- **The real comparison (below) shows only a modest effect**, and the AI did not behave exactly as one would hope.
+
+**Two real Haiku Rank runs, same calls (7 BDNS + 13 EU open calls, example profile), 15 Nov 2026**
+
+| | A: specific project (partners "maybe") | B: running costs, partners "no" |
+|---|---|---|
+| Cost | $0.0025 (4,913 in / 3,952 out) | $0.0024 (4,920 in / 3,801 out) |
+| Top 1 | Diputació de Barcelona (fit 60) | the same call, fit 45: "whether running costs are covered need checking" |
+| Top 5 | + EU4H operating grants (25), Salou youth call | + a Palau-Solità youth call; the EU4H call fell to 15 |
+| Mean fit score | 14.1 | 12.5 |
+| EU calls | 13 calls, scores 3 to 25 | the same calls, 0 to 10 points lower in 6 of 13 |
+
+- The top-1 call is the same; B's score is lower and its reason says that running-costs coverage must be checked (the intended behaviour). The top-5 set differs in one call each way.
+- **Not what we hoped:** the EU4H *operating grants* call (which funds the running costs of NGOs) went *down* in B, probably because of "no partners" or just model noise; the AI never filled `consortium_needed` / `cofunding_needed` (always "unknown": the short call data does not say). The short call data is the limit, not the new fields.
+- One run per setting, so run-to-run noise is not measured: this is an illustration, not proof. A repeat of run A would show how much of the difference is noise.
+
+**How we tested it**
+- `pytest`: 473 pass (24 new), no real API for the tests: old and example profiles load, round trip, bad amounts, defaults leave prompts and cache keys unchanged, chosen needs reach the prompt and change the cache key, amount-sought wording, EU partners note, draft prompt per type, conflict questions only when chosen (English and Spanish), AppTest (form, saving to JSON and loading again, amount note on the form only, EU card note, card wording, the ranking request contains `funding_sought`, Spanish labels), document pre-fill.
+
+**Noise check: run A repeated (same settings, same day), for the evaluation section**
+
+Run A2: identical profile and settings as A ("specific project", partners "maybe", model claude-haiku-5-5, forced new run), $0.0024 (4,841 in / 3,859 out). Caveat: the live search was repeated and the EU portal returned **15** open calls this time instead of 13 (two extra EU calls, among them CERV-2026-CITIZENS-VALUES), so the input was not byte-identical; the 7 BDNS calls and the other EU calls were the same. A third run on A2's exact input would give a cleaner noise figure (about $0.0025): not done.
+
+| Call | A (run 1) | A (run 2) | A1 to A2 | B (running costs, no partners) | A1 to B |
+|---|---|---|---|---|---|
+| Diputació de Barcelona (941902) | 60 | 45 | -15 | 45 | -15 |
+| Sant Julià de Vilatorta (906549) | 35 | 30 | -5 | 35 | 0 |
+| Moià (908247) | 30 | 30 | 0 | 35 | +5 |
+| Salou youth (938269) | 20 | 25 | +5 | 20 | 0 |
+| EU4H operating grants | 25 | 20 | -5 | 15 | -10 |
+| Mean absolute change vs A1 | | | **6.0** | | **6.0** |
+| Mean fit score of all 20 calls | 14.1 | 12.8 | | 12.5 | |
+
+- **Top 5:** the top-1 call is the same in all three runs. A1 and A2 contain the same five calls once the two calls that only exist in A2's input are ignored, but in a different order (the EU4H call is #4 in A1 and #6 in A2, the new CERV call is #2 in A2). A and B also differ in one call each way, so the top-5 change between A and B is **as large as the change between two identical runs**.
+- **Scores:** between two identical runs the scores of the five comparable calls moved by 0 to 15 points (mean 6.0); between A and B they moved by 0 to 15 points (mean 6.0). The biggest A/B change (Diputació, 60 to 45) is exactly the size of the A/A change (60 to 45).
+- **Conclusion for the report:** with Haiku and about 20 calls, the effect of the funding-type setting on the fit scores is **not distinguishable from run-to-run noise** in this test (one profile, one day, short call data). What the settings reliably do is change the wording of the reasons ("check whether running costs are covered") and the prompts, cache keys, cards and draft instructions around them. A real test of the benefit would need many repeated runs per setting or calls with fuller text; we have not done it. The AI still returns "unknown" for co-funding and consortium for almost every call because the short call data does not contain them.
+- Cost of the whole comparison: three Rank runs, $0.0049 + $0.0024 = $0.0073.
