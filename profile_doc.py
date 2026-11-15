@@ -36,8 +36,8 @@ CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "profile"   # g
 
 TEXT_LIMITS = {"name": 120, "mission": 1500, "beneficiaries": 800, "project_idea": 1500}
 FIELDS = ("name", "mission", "region", "legal_form", "staff", "volunteers", "annual_budget", "beneficiaries",
-          "focus_areas", "project_idea")
-NUMBER_FIELDS = ("staff", "volunteers", "annual_budget")
+          "focus_areas", "project_idea", "funding_type", "funding_amount", "cofunding", "partners", "funding_note")
+NUMBER_FIELDS = ("staff", "volunteers", "annual_budget", "funding_amount")
 MAX_FOCUS = 8
 
 SYSTEM_PROMPT = """You read a document from a small non-profit in Spain (for example an annual report) and extract facts for a profile form.
@@ -53,10 +53,12 @@ Rules:
 - "annual_budget": the organisation's total yearly budget or income as a plain number exactly as written in the document (do NOT convert currencies), or null. "annual_budget_currency": the currency written in the document (for example "EUR", "CZK", "USD"), or "" if not stated.
 - "focus_areas": up to 8 topic words (one to three words each, no numbers, no names) in SPANISH whatever the other languages are, because they are used as search keywords in a Spanish grants database.
 
+- "funding_type": what the organisation says it is looking for: "project" (a specific project), "running" (running or core costs), "equipment" (equipment or investment), "open", or "" if the document does not say. "funding_amount": the amount it says it is looking for (same currency rules as the budget), or null. "cofunding": the share of co-funding it says it can contribute: "none", "10", "25" or "more" (more than 25%), or "" if not stated. "open_to_partners": "yes", "maybe" or "no", or "" if not stated. "funding_note": at most 25 words, or "".
+
 Allowed regions: {regions}
 
 Reply with JSON only, no other text, in exactly this shape:
-{{"name": "", "mission": "", "region": "", "legal_form": "", "staff": null, "volunteers": null, "annual_budget": null, "annual_budget_currency": "", "beneficiaries": "", "focus_areas": [], "project_idea": ""}}"""
+{{"name": "", "mission": "", "region": "", "legal_form": "", "staff": null, "volunteers": null, "annual_budget": null, "annual_budget_currency": "", "beneficiaries": "", "focus_areas": [], "project_idea": "", "funding_type": "", "funding_amount": null, "cofunding": "", "open_to_partners": "", "funding_note": ""}}"""
 
 
 class ProfileDocError(RankingError):
@@ -181,11 +183,11 @@ def validate(reply_text: str, doc_text: str, regions: list[str]) -> Fill:
     known = numbers_in(doc_text)
     currency = str(data.get("annual_budget_currency") or "").strip()
     other_currency = bool(currency) and not re.search(r"eur|€", currency, re.IGNORECASE)
-    for k, integer in (("staff", True), ("volunteers", True), ("annual_budget", False)):
+    for k, integer in (("staff", True), ("volunteers", True), ("annual_budget", False), ("funding_amount", False)):
         v = _number(data.get(k), integer)
         if v is None:
             continue
-        if k == "annual_budget" and other_currency:
+        if k in ("annual_budget", "funding_amount") and other_currency:
             out.notes.append(t("The budget in your document is in another currency ({currency}) - please enter it in euros.",
                                currency=_text(currency, 12, single_line=True) or "?"))
             continue
@@ -195,6 +197,14 @@ def validate(reply_text: str, doc_text: str, regions: list[str]) -> Fill:
             continue
         out.fields[k] = v
         out.numbers_from_doc.append(k)
+    for k, allowed, src in (("funding_type", ps.NEED_TYPES, "funding_type"), ("cofunding", ps.COFUNDING, "cofunding"),
+                            ("partners", ps.PARTNERS, "open_to_partners")):
+        v = str(data.get(src) or "").strip().lower()
+        if v in allowed:
+            out.fields[k] = v
+    note = _text(data.get("funding_note"), ps.NOTE_LIMIT, single_line=True)
+    if note:
+        out.fields["funding_note"] = note
     focus = data.get("focus_areas")
     words, _ = kw_mod.clean_list(focus if isinstance(focus, (list, str)) else [], set(), MAX_FOCUS)
     if words:
@@ -204,7 +214,8 @@ def validate(reply_text: str, doc_text: str, regions: list[str]) -> Fill:
     return out
 
 
-NUMBER_LABELS = {"staff": mark("Staff"), "volunteers": mark("Volunteers"), "annual_budget": mark("Annual budget (€)")}
+NUMBER_LABELS = {"staff": mark("Staff"), "volunteers": mark("Volunteers"), "annual_budget": mark("Annual budget (€)"),
+                 "funding_amount": mark("Amount you are looking for (€)")}
 
 
 # ---------------------------------------------------------------------- 3. prompt, cache, run
@@ -287,6 +298,12 @@ def is_empty(field_name: str, value) -> bool:
     """A form value counts as empty when the user has not typed anything (the legal form's default is 'association')."""
     if field_name == "legal_form":
         return value in (None, "", "association")
+    if field_name == "funding_type":
+        return value in (None, "", "open")
+    if field_name == "cofunding":
+        return value in (None, "", "none")
+    if field_name == "partners":
+        return value in (None, "", "maybe")
     if field_name in NUMBER_FIELDS:
         return not value
     if field_name == "focus_areas":

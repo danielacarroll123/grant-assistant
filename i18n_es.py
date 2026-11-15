@@ -50,10 +50,10 @@ ES: dict[str, str] = {
     "Something went wrong ({error}). Nothing was lost: try again or reload the page. If it keeps happening, tell the app owner.":
         "Algo ha fallado ({error}). No se ha perdido nada: inténtalo de nuevo o recarga la página. Si sigue ocurriendo, avisa a la persona responsable de la aplicación.",
     # --- profile tab
-    "Nothing is saved on the server. Your profile lives in this browser session only: download it as a file to keep it and upload it next time. Searches only use your focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project idea are sent to Claude (Anthropic); your organisation name is not.":
-        "No se guarda nada en el servidor. Tu perfil solo existe en esta sesión del navegador: descárgalo como archivo para conservarlo y súbelo la próxima vez. Las búsquedas solo usan las palabras clave de tus áreas de actuación. Al hacer clic en «Priorizar con IA», tu misión, presupuesto, áreas de actuación e idea de proyecto se envían a Claude (Anthropic); el nombre de tu entidad no.",
-    "Saved only on this computer in data/profiles/ (git-ignored). Searches only use your focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project idea are sent to Claude (Anthropic); your organisation name is not.":
-        "Se guarda solo en este ordenador, en data/profiles/ (ignorado por git). Las búsquedas solo usan las palabras clave de tus áreas de actuación. Al hacer clic en «Priorizar con IA», tu misión, presupuesto, áreas de actuación e idea de proyecto se envían a Claude (Anthropic); el nombre de tu entidad no.",
+    "Nothing is saved on the server. Your profile lives in this browser session only: download it as a file to keep it and upload it next time. Searches only use your focus-area keywords. When you click Rank with AI, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic); your organisation name is not.":
+        "No se guarda nada en el servidor. Tu perfil solo existe en esta sesión del navegador: descárgalo como archivo para conservarlo y súbelo la próxima vez. Las búsquedas solo usan las palabras clave de tus áreas de actuación. Al hacer clic en «Priorizar con IA», tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas se envían a Claude (Anthropic); el nombre de tu entidad no.",
+    "Saved only on this computer in data/profiles/ (git-ignored). Searches only use your focus-area keywords. When you click Rank with AI, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic); your organisation name is not.":
+        "Se guarda solo en este ordenador, en data/profiles/ (ignorado por git). Las búsquedas solo usan las palabras clave de tus áreas de actuación. Al hacer clic en «Priorizar con IA», tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas se envían a Claude (Anthropic); el nombre de tu entidad no.",
     "Load the example profile": "Cargar el perfil de ejemplo",
     "Load a saved profile": "Cargar un perfil guardado",
     "{name} (example)": "{name} (ejemplo)",
@@ -240,8 +240,8 @@ ES: dict[str, str] = {
     "Choose this grant": "Elegir esta subvención",
     "You decide. The AI only recommends. Nothing is submitted.": "Tú decides. La IA solo recomienda. No se presenta nada.",
     # --- rank tab
-    "To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). Your organisation name is not sent.":
-        "Para priorizar, tu misión, presupuesto, áreas de actuación e idea de proyecto se envían a Claude (Anthropic). El nombre de tu entidad no se envía.",
+    "To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). Your organisation name is not sent.":
+        "Para priorizar, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas se envían a Claude (Anthropic). El nombre de tu entidad no se envía.",
     "AI model: `{model}`. The AI only recommends: you choose the grant. Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.":
         "Modelo de IA: `{model}`. La IA solo recomienda: tú eliges la subvención. Los plazos y los enlaces los comprueba la aplicación, no la IA. Los textos de las convocatorias se tratan como datos no fiables.",
     "Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode (sample data has old calls), more months or pages, or Spanish/Catalan keywords. Calls without an end date ('verify') are not ranked.":
@@ -272,8 +272,8 @@ ES: dict[str, str] = {
         "Todavía no has elegido ninguna subvención. Elige una en **4 · Priorizar** (botón «Elegir esta subvención») y vuelve.",
     "Deadline (checked in code): **{date}**": "Plazo (comprobado por la aplicación): **{date}**",
     "not found": "no encontrado",
-    "To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. AI model: `{model}`. Section: no budget (out of scope).":
-        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación e idea de proyecto, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Modelo de IA: `{model}`. Apartado: sin presupuesto (fuera del alcance).",
+    "To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. AI model: `{model}`. Section: no budget (out of scope).":
+        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Modelo de IA: `{model}`. Apartado: sin presupuesto (fuera del alcance).",
     "Language of the draft": "Idioma del borrador",
     "Spanish by default for Spanish calls, English for EU calls.": "Castellano por defecto para las convocatorias de España, inglés para las de la UE.",
     "Replace my edits with a new draft": "Sustituir mis ediciones por un borrador nuevo",
@@ -571,4 +571,46 @@ ES: dict[str, str] = {
         "La convocatoria parece exigir cofinanciación y has indicado que no puedes aportar ninguna: comprueba cuánto se exige.",
     "The call seems to need partners or a consortium, and you said you do not want partners.":
         "La convocatoria parece requerir socios o un consorcio y has indicado que no quieres socios.",
+    # --- funding needs (F5)
+    "Open to anything":
+        "Abierta a cualquier cosa",
+    "A specific project":
+        "Un proyecto concreto",
+    "Running costs":
+        "Gastos de funcionamiento",
+    "Equipment or investment":
+        "Equipamiento o inversión",
+    "None":
+        "Ninguna",
+    "Up to 10%":
+        "Hasta el 10 %",
+    "Up to 25%":
+        "Hasta el 25 %",
+    "More than 25%":
+        "Más del 25 %",
+    "Yes":
+        "Sí",
+    "Maybe":
+        "Quizá",
+    "No":
+        "No",
+    "Type of funding":
+        "Tipo de financiación",
+    "Amount you are looking for (€)":
+        "Cantidad que buscas (€)",
+    "Co-funding you can contribute":
+        "Cofinanciación que puedes aportar",
+    "Open to partners or a consortium?":
+        "¿Abierta a socios o a un consorcio?",
+    "Note (optional)":
+        "Nota (opcional)",
+    "**What funding are you looking for?**":
+        "**¿Qué financiación buscas?**",
+    "These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge which calls fit; the funding gap is still worked out from your budget.":
+        "Estas opciones se envían a Claude junto con el resto del perfil cuando priorizas o redactas. Ayudan a juzgar qué convocatorias encajan; la necesidad de financiación se sigue calculando a partir de tu presupuesto.",
+    "The amount you are looking for is more than your funding gap ({gap}).":
+        "La cantidad que buscas es mayor que tu necesidad de financiación ({gap}).",
+    "Optional. Leave 0 to use your funding gap.": "Opcional. Deja 0 para usar tu necesidad de financiación.",
+    "A short note, for example the project in one line or what the money is for.":
+        "Una nota breve, por ejemplo el proyecto en una línea o para qué es el dinero.",
 }

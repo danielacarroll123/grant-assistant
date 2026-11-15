@@ -12,7 +12,7 @@ from tests.fakes import FakeClient, ids_in_request, make_response, ranking_json
 from tests.test_ranking import bdns as make_call
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
-PRIVACY = ("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
+PRIVACY = ("To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). "
            "Your organisation name is not sent.")
 
 

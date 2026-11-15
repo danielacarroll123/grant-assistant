@@ -213,3 +213,20 @@ def test_budget_in_another_currency_gets_a_clear_message(tmp_path):
     assert res.fill.fields["annual_budget"] == 185000 and not res.fill.notes
     res, _ = go(tmp_path / "sym", client=FakeClient(reply(annual_budget_currency="€")))
     assert res.fill.fields["annual_budget"] == 185000
+
+
+def test_document_can_prefill_the_funding_needs_with_fixed_values(tmp_path):
+    needs = {"funding_type": "running", "funding_amount": 185000, "cofunding": "25", "open_to_partners": "no",
+             "funding_note": "core staff and rent"}
+    res, _ = go(tmp_path, client=FakeClient(reply(**needs)))
+    f = res.fill.fields
+    assert f["funding_type"] == "running" and f["cofunding"] == "25" and f["partners"] == "no" and f["funding_note"] == "core staff and rent"
+    assert f["funding_amount"] == 185000 and "funding_amount" in res.fill.numbers_from_doc
+    # invented amount, unknown choices: dropped / ignored
+    res, _ = go(tmp_path / "b", client=FakeClient(reply(funding_type="lottery", funding_amount=7, cofunding="all", open_to_partners="")))
+    assert not ({"funding_type", "cofunding", "partners", "funding_amount"} & set(res.fill.fields))
+    # untouched defaults count as empty for the "fill only empty fields" rule
+    updates, filled, skipped = pd.merge({"funding_type": "project", "partners": "no"},
+                                        {"funding_type": "open", "partners": "maybe"}, replace=False)
+    assert filled == ["funding_type", "partners"] and not skipped
+    assert pd.merge({"funding_type": "project"}, {"funding_type": "equipment"}, replace=False)[2] == ["funding_type"]

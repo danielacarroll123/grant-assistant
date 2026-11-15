@@ -164,10 +164,11 @@ def show_gap_fit(c: dict) -> None:
     """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated."""
     if not gap_fit.usable(result):
         return
-    f = gap_fit.assess(c, result)
+    f = gap_fit.assess(c, result, needs=current_needs())
     icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
     size_icon = {"ok": "🟢", "warn": "🟠", "info": "⚪"}[f.size_level]
-    st.markdown(t("**Funding gap fit**") + f"  \n{icon} {f.timing}  \n{size_icon} {f.size}")
+    st.markdown(t("**Funding gap fit**") + f"  \n{icon} {f.timing}  \n{size_icon} {f.size}"
+                + (f"  \n🟠 {f.partners_note}" if f.partners_note else ""))
     st.caption(t(gap_fit.ESTIMATE_LINE))
 
 
@@ -190,6 +191,10 @@ def show_call(c: dict, deadline_note: str) -> None:
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
 
 
+NEED_LABELS = {"open": mark("Open to anything"), "project": mark("A specific project"), "running": mark("Running costs"),
+               "equipment": mark("Equipment or investment")}
+COFUND_LABELS = {"none": mark("None"), "10": mark("Up to 10%"), "25": mark("Up to 25%"), "more": mark("More than 25%")}
+PARTNER_LABELS = {"yes": mark("Yes"), "maybe": mark("Maybe"), "no": mark("No")}
 LEGAL_LABELS = {"association": mark("association"), "foundation": mark("foundation"), "other": mark("other")}
 ELIG_LABEL = {"eligible": ("🟢", mark("Looks eligible")), "unclear": ("🟡", mark("Eligibility unclear: check")),
               "not_eligible": ("🔴", mark("Probably not eligible"))}
@@ -283,6 +288,10 @@ def apply_profile_to_state(p: dict) -> None:
     for field_name, key in PROFILE_KEYS.items():
         st.session_state[key] = p[field_name]
     st.session_state["p_focus"] = ", ".join(p["focus_areas"])
+    needs = p.get("funding_needs") or ps.DEFAULT_NEEDS
+    st.session_state["n_type"], st.session_state["n_cofund"] = needs["type"], needs["cofunding"]
+    st.session_state["n_partners"], st.session_state["n_note"] = needs["partners"], needs["note"]
+    st.session_state["n_amount"] = float(needs["amount"] or 0.0)
     st.session_state["p_funding_initial"] = funding_columns(p["funding"])
     st.session_state["p_funding_current"] = list(p["funding"])
     st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
@@ -325,9 +334,30 @@ def current_profile() -> dict:
     """The profile as currently typed into the form (not yet validated)."""
     p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
     p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
+    p["funding_needs"] = {"type": st.session_state.get("n_type"), "amount": st.session_state.get("n_amount") or None,
+                          "cofunding": st.session_state.get("n_cofund"), "partners": st.session_state.get("n_partners"),
+                          "note": st.session_state.get("n_note")}
     p["funding"] = [{**r, "start": ps._iso(r.get("start")), "end": ps._iso(r.get("end"))}
                     for r in st.session_state.get("p_funding_current", [])]
     return p
+
+
+def current_needs() -> dict:
+    """What the NGO is looking for, as typed (a bad value falls back to the default: this only drives the cards)."""
+    try:
+        return ps.normalise_needs(current_profile()["funding_needs"])
+    except ps.ProfileError:
+        return dict(ps.DEFAULT_NEEDS)
+
+
+def quick_gap():
+    """The funding gap from the form as it is now (None when it cannot be calculated). Used for one note on the form."""
+    try:
+        grants, errors = fg.clean_grants(st.session_state.get("p_funding_current", []))
+        return None if errors else fg.compute_gap(st.session_state.get("p_budget"), grants, date.today(),
+                                                 int(st.session_state.get("p_lead") or fg.DEFAULT_LEAD_MONTHS))
+    except (fg.FundingGapError, TypeError, ValueError):
+        return None
 
 
 @safe_callback
@@ -362,10 +392,13 @@ def session_cache_dir(name: str) -> Path | None:
     return Path(st.session_state["session_tmp"].name) / name
 
 
-DOC_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal", "staff": "p_staff",
+DOC_KEYS = {"funding_type": "n_type", "funding_amount": "n_amount", "cofunding": "n_cofund", "partners": "n_partners",
+            "funding_note": "n_note", "name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal", "staff": "p_staff",
             "volunteers": "p_volunteers", "annual_budget": "p_budget", "beneficiaries": "p_beneficiaries",
             "focus_areas": "p_focus", "project_idea": "p_idea"}
-DOC_LABELS = {"name": mark("Organisation name"), "mission": mark("Mission"), "region": mark("Region"),
+DOC_LABELS = {"funding_type": mark("Type of funding"), "funding_amount": mark("Amount you are looking for (€)"),
+              "cofunding": mark("Co-funding you can contribute"), "partners": mark("Open to partners or a consortium?"),
+              "funding_note": mark("Note (optional)"), "name": mark("Organisation name"), "mission": mark("Mission"), "region": mark("Region"),
               "legal_form": mark("Legal form"), "staff": mark("Staff (people)"), "volunteers": mark("Volunteers (people)"),
               "annual_budget": mark("Annual budget (€)"), "beneficiaries": mark("Beneficiaries (who you serve)"),
               "focus_areas": mark("Focus areas (comma-separated)"), "project_idea": mark("Project idea")}
@@ -480,13 +513,13 @@ with tab_profile, guarded(mark("Profile")):
     if ONLINE:
         st.caption(t("Nothing is saved on the server. Your profile lives in this browser session only: download it as a "
                      "file to keep it and upload it next time. Searches only use your focus-area keywords. When you click "
-                     "Rank with AI, your mission, budget, focus areas and project idea are sent to Claude (Anthropic); "
+                     "Rank with AI, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic); "
                      "your organisation name is not."))
         saved = [ps.EXAMPLE_SLUG] if (ps.PROFILE_DIR / f"{ps.EXAMPLE_SLUG}.json").is_file() else []
     else:
         st.caption(t("Saved only on this computer in data/profiles/ (git-ignored). Searches only use your "
-                     "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas and project "
-                     "idea are sent to Claude (Anthropic); your organisation name is not."))
+                     "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas, project idea and the funding you are looking for "
+                     "are sent to Claude (Anthropic); your organisation name is not."))
         saved = ps.list_profiles()
     c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
     c1.selectbox(t("Load the example profile") if ONLINE else t("Load a saved profile"), saved, key="profile_to_load",
@@ -546,6 +579,25 @@ with tab_profile, guarded(mark("Profile")):
     st.text_input(doc_label("focus_areas", t("Focus areas (comma-separated)")), key="p_focus",
                   help=t("Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords."))
     st.text_area(doc_label("project_idea", t("Project idea")), key="p_idea", height=90)
+
+    st.markdown(t("**What funding are you looking for?**"))
+    st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
+                 "which calls fit; the funding gap is still worked out from your budget."))
+    n1, n2, n3 = st.columns(3)
+    n1.selectbox(doc_label("funding_type", t("Type of funding")), list(ps.NEED_TYPES), key="n_type",
+                 format_func=lambda v: t(NEED_LABELS[v]))
+    n2.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
+                    key="n_amount", help=t("Optional. Leave 0 to use your funding gap."))
+    n3.selectbox(doc_label("cofunding", t("Co-funding you can contribute")), list(ps.COFUNDING), key="n_cofund",
+                 format_func=lambda v: t(COFUND_LABELS[v]))
+    m1, m2 = st.columns([1, 2])
+    m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
+                 format_func=lambda v: t(PARTNER_LABELS[v]))
+    m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
+                  help=t("A short note, for example the project in one line or what the money is for."))
+    _qg, _amount = quick_gap(), st.session_state.get("n_amount") or 0
+    if _qg is not None and _amount and _amount > _qg.gap > 0:
+        st.caption(t("The amount you are looking for is more than your funding gap ({gap}).", gap=i18n.money(_qg.gap)))
 
     if ONLINE:
         try:
@@ -774,7 +826,7 @@ with tab_search, guarded(mark("Search")):
 
 # ---------------------------------------------------------------------- 4 rank
 with tab_rank, guarded(mark("Rank")):
-    st.caption(t("To rank, your mission, budget, focus areas and project idea are sent to Claude (Anthropic). "
+    st.caption(t("To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). "
                  "Your organisation name is not sent."))
     st.caption(t("AI model: `{model}`. The AI only recommends: you choose the grant. "
                  "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.",
@@ -862,7 +914,7 @@ with tab_draft, guarded(mark("Draft")):
         dl = guardrails.call_deadline(c)
         st.markdown(t("Deadline (checked in code): **{date}**", date=i18n.short_date(dl) if dl else t("not found")))
         show_closing(c)
-        st.caption(t("To write the draft, your mission, budget, focus areas and project idea, plus the call's text, are "
+        st.caption(t("To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are "
                      "sent to Claude (Anthropic). Your organisation name is not sent. "
                      "AI model: `{model}`. Section: no budget (out of scope).", model=model_label()))
         codes = list(drafting.LANGUAGES)
