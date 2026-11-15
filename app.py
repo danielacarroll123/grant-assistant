@@ -20,6 +20,7 @@ import cost_log
 import drafting
 import funding_gap as fg
 import guardrails
+import keywords as kw_mod
 import online
 import profile_store as ps
 import ranking
@@ -258,6 +259,9 @@ def apply_profile_to_state(p: dict) -> None:
     st.session_state["p_funding_current"] = list(p["funding"])
     st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
     st.session_state["search_keywords"] = ps.focus_keywords(p)
+    st.session_state["search_eu_keywords"] = ""
+    st.session_state.pop("kw_suggestion", None)
+    st.session_state.pop("kw_error", None)
     if p["region"]:
         st.session_state["search_regions"] = [p["region"]]
 
@@ -331,6 +335,22 @@ def session_cache_dir(name: str) -> Path | None:
 @safe_callback
 def fill_keywords_from_profile() -> None:
     st.session_state["search_keywords"] = ps.focus_keywords(current_profile())
+
+
+@safe_callback
+def suggest_keywords() -> None:
+    """Button callback: one Haiku call (or a free cache hit). Fills the two keyword boxes; the user edits them."""
+    st.session_state.pop("kw_error", None)
+    try:
+        s = kw_mod.suggest(ps.normalise(current_profile()), budget=st.session_state.get("budget"),
+                           cache_dir=session_cache_dir("keywords"))
+    except (kw_mod.KeywordError, cost_log.CostLogError, ps.ProfileError) as e:
+        st.session_state.pop("kw_suggestion", None)
+        st.session_state["kw_error"] = str(e)
+        return
+    st.session_state["search_keywords"] = kw_mod.to_text(s.bdns)
+    st.session_state["search_eu_keywords"] = kw_mod.to_text(s.eu)
+    st.session_state["kw_suggestion"] = s
 
 
 if "p_name" not in st.session_state:
@@ -517,12 +537,25 @@ with tab_search, guarded("Search"):
     st.button("Fill keywords from my profile's focus areas", on_click=fill_keywords_from_profile,
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
+    st.button("Suggest keywords from my profile (AI)", on_click=suggest_keywords,
+              help="Sends only your mission, focus areas and project idea to Claude Haiku (not the name, budget or "
+                   "funding). Fills both keyword boxes with topic words; you can edit them before searching.")
+    if st.session_state.get("kw_error"):
+        st.error(st.session_state["kw_error"])
+    sug = st.session_state.get("kw_suggestion")
+    if sug is not None:
+        st.info("**Suggestion:** " + sug.cost.line())
+        if sug.dropped:
+            st.caption("Removed by the app's checks: " + "; ".join(f"{w} ({why})" for w, why in sug.dropped))
     keywords = st.text_input("Keywords (comma-separated, one search per keyword)", key="search_keywords",
                              placeholder="e.g. discapacidad, inclusión social, infancia",
                              help="Spanish or Catalan words (the BDNS database is in Spanish).")
-    eu_keywords = st.text_input("EU portal keywords (in English)", placeholder="e.g. social inclusion, disability",
+    eu_keywords = st.text_input("EU portal keywords (in English)", key="search_eu_keywords", placeholder="e.g. social inclusion, disability",
                                 help="The EU portal is in English. Leave empty to skip the EU search.")
     st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
+    st.caption("**Exactly these words will be sent when you search.** BDNS: "
+               + (", ".join(f"`{k}`" for k in bdns.parse_keywords(keywords)) or "none (browse)")
+               + ". EU portal: " + (", ".join(f"`{k}`" for k in eu_portal.parse_keywords(eu_keywords)) or "none (skipped)") + ".")
 
     if st.button("Search", type="primary"):
         st.session_state.pop("eu_result", None)
@@ -782,10 +815,10 @@ with tab_costs, guarded("Costs"):
     st.caption("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
                "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs.")
     steps = cost_log.by_step()
-    labels = {"ranking": "4 · Rank (AI ranking of up to 20 calls)", "drafting": "5 · Draft (first application draft)"}
+    labels = {"keywords": "3 · Suggest keywords (AI, Haiku)", "ranking": "4 · Rank (AI ranking of up to 20 calls)", "drafting": "5 · Draft (first application draft)"}
     rows = [{"Step": "3 · Search (BDNS + EU portal)", "Billed runs": "-", "From cache": "-", "Input tokens": "-",
              "Output tokens": "-", "Total $": "0.0000 (free)", "Cost per task $": "0.0000"}]
-    for key in ("ranking", "drafting"):
+    for key in ("keywords", "ranking", "drafting"):
         s = steps.get(key)
         if s:
             rows.append({"Step": labels[key], "Billed runs": s["billed_runs"], "From cache": s["cached_runs"],
