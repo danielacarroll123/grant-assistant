@@ -348,3 +348,9 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 
 **Notes for the team**
 - Added `keywords.py` to the repo structure list in `CLAUDE.md` (small structure change, please confirm).
+
+**Changes after the browser test of F1 (before merging)**
+- Cap per language: up to 10 Spanish + 6 Catalan for BDNS, 12 English for the EU (the AI now answers `bdns_es`, `bdns_ca`, `eu`; prompt version 2, so old cached answers are not reused). A word in both Spanish and Catalan is kept once. Catalan words such as "joves" are no longer pushed out by a full Spanish list.
+- **Bug found in the browser:** the Costs tab logged `ArrowTypeError: Expected bytes, got a 'int' object ... column Billed runs`. Cause: the table mixed "-" and numbers in one column; the AppTest never converts tables to Arrow, so 349 tests did not see it. Fix: every cell in those columns is text. New test converts every table of the tab with pyarrow and checks one type per column.
+- **Sidebar:** region, pages per keyword, theme and months moved into a collapsed "Search settings" expander at the top of the Search tab (region still pre-filled from the profile). The sidebar keeps the offline-sample switch and the Connections check.
+- Tests: 378 pass. `keywords.py` in the `CLAUDE.md` structure list confirmed.

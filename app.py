@@ -358,7 +358,7 @@ if "p_name" not in st.session_state:
 
 
 with st.sidebar:
-    st.header("Search")
+    st.header("Settings")
     offline = st.checkbox("Use saved sample data (offline)", value=False, key="offline_mode",
                           help="Always the saved 'discapacidad' sample, no internet needed. Use it if BDNS or the EU "
                                "portal cannot be reached.")
@@ -371,12 +371,6 @@ with st.sidebar:
     if "search_regions" not in st.session_state:
         st.session_state["search_regions"] = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
     st.session_state["search_regions"] = [r for r in st.session_state["search_regions"] if r in reg_names]
-    chosen = st.multiselect("Region (national calls are always included)", sorted(reg_names), key="search_regions")
-    pages = st.number_input("Pages to search per keyword (50 results each)", min_value=1, max_value=20, value=4)
-    theme_map = themes(offline)
-    theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
-                         help="Narrows every search to one BDNS theme, e.g. social services.")
-    months = st.slider("Calls published in the last … months", 1, 12, 6)
     with st.expander("Connections"):
         st.button("Check connections", on_click=run_connection_check,
                   help="Tests, from the place where this app runs, whether BDNS and the EU portal answer.")
@@ -534,6 +528,14 @@ with tab_gap, guarded("Funding gap"):
 
 # ----------------------------------------------------------------------- 3 search
 with tab_search, guarded("Search"):
+    with st.expander("Search settings (region, pages, theme, months)", expanded=False):
+        chosen = st.multiselect("Region (national calls are always included)", sorted(reg_names), key="search_regions",
+                                help="Pre-filled from your profile.")
+        pages = st.number_input("Pages to search per keyword (50 results each)", min_value=1, max_value=20, value=4)
+        theme_map = themes(offline)
+        theme = st.selectbox("Theme (optional)", ["Any"] + sorted(theme_map),
+                             help="Narrows every search to one BDNS theme, e.g. social services.")
+        months = st.slider("Calls published in the last … months", 1, 12, 6)
     st.button("Fill keywords from my profile's focus areas", on_click=fill_keywords_from_profile,
               help="Copies the focus areas into the keyword box. You can still edit them. "
                    "Only these keywords are sent to the search, never names, budgets or funding.")
@@ -821,14 +823,14 @@ with tab_costs, guarded("Costs"):
     for key in ("keywords", "ranking", "drafting"):
         s = steps.get(key)
         if s:
-            rows.append({"Step": labels[key], "Billed runs": s["billed_runs"], "From cache": s["cached_runs"],
+            rows.append({"Step": labels[key], "Billed runs": str(s["billed_runs"]), "From cache": str(s["cached_runs"]),
                          "Input tokens": f"{s['input_tokens']:,}", "Output tokens": f"{s['output_tokens']:,}",
                          "Total $": f"{s['billed_usd']:.4f}", "Cost per task $": f"{s['avg_usd']:.4f}"})
         else:
-            rows.append({"Step": labels[key], "Billed runs": 0, "From cache": 0, "Input tokens": "0", "Output tokens": "0",
+            rows.append({"Step": labels[key], "Billed runs": "0", "From cache": "0", "Input tokens": "0", "Output tokens": "0",
                          "Total $": "0.0000", "Cost per task $": "-"})
     total = cost_log.summary()
-    rows.append({"Step": "All steps", "Billed runs": total["billed_runs"], "From cache": total["runs"] - total["billed_runs"],
+    rows.append({"Step": "All steps", "Billed runs": str(total["billed_runs"]), "From cache": str(total["runs"] - total["billed_runs"]),
                  "Input tokens": f"{total['input_tokens']:,}", "Output tokens": f"{total['output_tokens']:,}",
                  "Total $": f"{total['billed_usd']:.4f}", "Cost per task $": ""})
     st.table(rows)

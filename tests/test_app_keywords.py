@@ -23,7 +23,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(bdns, "_get", lambda *a, **k: (_ for _ in ()).throw(bdns.BDNSError("blocked")))
     monkeypatch.setattr(kw, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(cost_log, "LOG_FILE", tmp_path / "log.jsonl")
-    client = FakeClient(make_response(json.dumps({"bdns": ["discapacidad", "discapacitat", "inclusión social"],
+    client = FakeClient(make_response(json.dumps({"bdns_es": ["discapacidad", "inclusión social"], "bdns_ca": ["discapacitat"],
                                                   "eu": ["disability", "social inclusion"]}), 400, 60))
     monkeypatch.setattr(ranking, "make_client", lambda: client)
     return client
@@ -46,7 +46,7 @@ def test_no_call_without_click_then_one_click_fills_both_boxes(env):
     assert not at.exception and env.n_calls == 0
     button(at).click().run()
     assert not at.exception and env.n_calls == 1
-    assert at.text_input(key="search_keywords").value == "discapacidad, discapacitat, inclusión social"
+    assert at.text_input(key="search_keywords").value == "discapacidad, inclusión social, discapacitat"
     assert at.text_input(key="search_eu_keywords").value == "disability, social inclusion"
     assert any("Suggestion" in i.value and "claude-haiku-5-5" in i.value for i in at.info)
     at.run()
@@ -85,3 +85,24 @@ def test_empty_profile_asks_for_text_and_makes_no_call(env):
     at = AppTest.from_file(APP, default_timeout=60).run()
     button(at).click().run()
     assert not at.exception and env.n_calls == 0 and any("Fill in" in e.value for e in at.error)
+
+
+def test_costs_tab_tables_convert_to_arrow_one_type_per_column(env):
+    """The browser showed 'ArrowTypeError ... column Billed runs': a column mixing '-' and numbers."""
+    import pyarrow as pa
+    at = start()
+    button(at).click().run()
+    assert at.table
+    for t in at.table:
+        pa.Table.from_pandas(t.value)      # raises ArrowTypeError on a mixed-type column
+    costs = next(t.value for t in at.table if "Billed runs" in t.value.columns)
+    assert costs["Billed runs"].map(type).nunique() == 1
+
+
+def test_search_settings_are_in_the_search_tab_not_the_sidebar(env):
+    at = start()
+    assert not any(w.key == "search_regions" for w in at.sidebar.multiselect)
+    assert not at.sidebar.slider and not at.sidebar.number_input and not at.sidebar.selectbox
+    assert at.sidebar.checkbox(key="offline_mode") is not None
+    assert at.tabs[2].expander[0].label.startswith("Search settings")
+    assert at.multiselect(key="search_regions").value == ["CATALUÑA"]     # pre-filled from the profile
