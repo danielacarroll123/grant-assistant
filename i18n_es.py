@@ -1,0 +1,1 @@
+ES: dict[str, str] = {}
