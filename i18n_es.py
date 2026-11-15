@@ -6,13 +6,13 @@ ES: dict[str, str] = {
     "Open, competitive public grants for non-profits in Spain (source: BDNS). The app only searches and filters; you decide and apply yourself.":
         "Subvenciones públicas abiertas y en concurrencia competitiva para entidades sin ánimo de lucro en España (fuente: BDNS). La aplicación solo busca y filtra; tú decides y presentas la solicitud.",
     "1 · Profile": "1 · Perfil",
-    "2 · Funding gap": "2 · Déficit de financiación",
+    "2 · Funding gap": "2 · Necesidad de financiación",
     "3 · Search": "3 · Búsqueda",
     "4 · Rank": "4 · Priorizar",
     "5 · Draft": "5 · Borrador",
     "Costs": "Costes",
     "Profile": "Perfil",
-    "Funding gap": "Déficit de financiación",
+    "Funding gap": "Necesidad de financiación",
     "Search": "Búsqueda",
     "Rank": "Priorizar",
     "Draft": "Borrador",
@@ -104,9 +104,9 @@ ES: dict[str, str] = {
     "Grant money arrives months after the deadline. The apply-by date is the date your money runs out minus this lead time.":
         "El dinero de las subvenciones llega meses después del plazo de solicitud. La fecha límite para solicitar es la fecha en que se te acaba el dinero menos este plazo.",
     "These rows are ignored in the calculation until you fix them:": "Estas filas se ignoran en el cálculo hasta que las corrijas:",
-    "Funding gap (12 months)": "Déficit de financiación (12 meses)",
+    "Funding gap (12 months)": "Necesidad de financiación (12 meses)",
     "Confirmed funding (12 months)": "Financiación confirmada (12 meses)",
-    "Money runs out": "Se acaba el dinero",
+    "Money runs out": "Se acaba tu financiación actual",
     "Apply by": "Solicitar antes del",
     "As soon as possible": "Lo antes posible",
     "How was this calculated?": "¿Cómo se ha calculado?",
@@ -115,7 +115,7 @@ ES: dict[str, str] = {
     "- Confirmed funding inside that window (table below): **€{confirmed}**":
         "- Financiación confirmada dentro de ese periodo (tabla de abajo): **{confirmed} €**",
     "- Gap = budget − confirmed funding = **€{gap}** (never below 0)":
-        "- Déficit = presupuesto − financiación confirmada = **{gap} €** (nunca por debajo de 0)",
+        "- Necesidad de financiación = presupuesto − financiación confirmada = **{gap} €** (nunca por debajo de 0)",
     "- Money runs out on **{date}**: the first day the funding received since today is lower than the spending since today":
         "- El dinero se acaba el **{date}**: el primer día en que la financiación recibida desde hoy es menor que el gasto desde hoy",
     "- Apply by = that date − {months} months = ": "- Solicitar antes del = esa fecha − {months} meses = ",
@@ -127,7 +127,7 @@ ES: dict[str, str] = {
     " (start assumed)": " (inicio supuesto)",
     "Counted in the 12 months": "Contado en los 12 meses",
     "Note": "Nota",
-    "No funding listed yet: the whole budget is the gap.": "Todavía no hay financiación indicada: todo el presupuesto es déficit.",
+    "No funding listed yet: the whole budget is the gap.": "Todavía no hay financiación indicada: todo el presupuesto es necesidad de financiación.",
     # --- search tab
     "Search settings (region, pages, theme, months)": "Ajustes de búsqueda (región, páginas, tema, meses)",
     "Region (national calls are always included)": "Región (las convocatorias nacionales siempre se incluyen)",
@@ -154,7 +154,7 @@ ES: dict[str, str] = {
     "Leave the keywords empty to browse everything for the chosen region(s).": "Deja las palabras clave vacías para ver todo lo de la región o regiones elegidas.",
     "Sort the results by": "Ordenar los resultados por",
     "Only changes the order shown. 'Best timing' needs the funding gap (tab 2): calls whose money would arrive before yours runs out come first.":
-        "Solo cambia el orden en que se muestran. «Mejor momento» necesita el déficit de financiación (pestaña 2): primero van las convocatorias cuyo dinero llegaría antes de que se te acabe el tuyo.",
+        "Solo cambia el orden en que se muestran. «Mejor encaje con tus plazos» necesita la necesidad de financiación (pestaña 2): primero van las convocatorias cuyos fondos llegarían antes de que se acabe tu financiación actual.",
     "**Exactly these words will be sent when you search.** BDNS: ": "**Estas son exactamente las palabras que se enviarán al buscar.** BDNS: ",
     "none (browse)": "ninguna (ver todo)",
     ". EU portal: ": ". Portal de la UE: ",
@@ -216,12 +216,12 @@ ES: dict[str, str] = {
     "EU calls often need partners from several countries and co-financing: check the call conditions before applying.":
         "Las convocatorias de la UE suelen requerir socios de varios países y cofinanciación: comprueba las condiciones de la convocatoria antes de solicitar.",
     "Official call page (EU Funding & Tenders Portal)": "Página oficial de la convocatoria (Portal de Financiación y Licitaciones de la UE)",
-    "**Funding gap fit**": "**Encaje con el déficit de financiación**",
+    "**Funding gap fit**": "**Encaje con tu necesidad de financiación**",
     "Fit (AI)": "Encaje (IA)",
     "**Eligibility (AI)**": "**Elegibilidad (IA)**",
     "**Deadline (checked in code)**": "**Plazo (comprobado por la aplicación)**",
     "Looks eligible": "Parece elegible",
-    "Eligibility unclear: check": "Elegibilidad poco clara: comprueba",
+    "Eligibility unclear: check": "Requisitos por confirmar: compruébalo",
     "Probably not eligible": "Probablemente no elegible",
     "yes": "sí",
     "no": "no",
@@ -266,7 +266,7 @@ ES: dict[str, str] = {
     "{n} calls without a usable AI ranking": "{n} convocatorias sin una clasificación utilizable de la IA",
     "Best fit (AI)": "Mejor encaje (IA)",
     "Earliest deadline": "Plazo más próximo",
-    "Best timing for the gap": "Mejor momento para el déficit",
+    "Best timing for the gap": "Mejor encaje con tus plazos",
     # --- draft tab
     "No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back.":
         "Todavía no has elegido ninguna subvención. Elige una en **4 · Priorizar** (botón «Elegir esta subvención») y vuelve.",
@@ -314,29 +314,29 @@ ES: dict[str, str] = {
     "Download the run log (CSV)": "Descargar el registro de ejecuciones (CSV)",
     "Online, this log lives on the server and starts again if the server restarts.": "En línea, este registro vive en el servidor y empieza de nuevo si el servidor se reinicia.",
     # --- gap_fit
-    "Estimate: deadline + your lead time, not a promise.": "Estimación: plazo + tu plazo de cobro, no una promesa.",
-    "Calculate your funding gap (tab 2) to see how this call fits in time.": "Calcula tu déficit de financiación (pestaña 2) para ver cómo encaja esta convocatoria en el tiempo.",
+    "Estimate: deadline + your lead time, not a promise.": "Estimación: fecha límite + tu plazo de cobro; no es una garantía.",
+    "Calculate your funding gap (tab 2) to see how this call fits in time.": "Calcula tu necesidad de financiación (pestaña 2) para ver cómo encaja esta convocatoria en el tiempo.",
     "No valid deadline: the timing cannot be estimated.": "Sin plazo válido: no se puede estimar el momento.",
     "Money would arrive about {arrival}; yours runs out {out}. But this call closes too soon to prepare a good application.":
-        "El dinero llegaría hacia {arrival}; el tuyo se acaba en {out}. Pero esta convocatoria cierra demasiado pronto para preparar una buena solicitud.",
-    "Money would arrive about {arrival}; yours runs out {out}: in time.": "El dinero llegaría hacia {arrival}; el tuyo se acaba en {out}: a tiempo.",
+        "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}. Pero esta convocatoria cierra demasiado pronto para preparar una buena solicitud.",
+    "Money would arrive about {arrival}; yours runs out {out}: in time.": "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: a tiempo.",
     "Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered months.":
-        "El dinero llegaría hacia {arrival}; el tuyo se acaba en {out}: unos {n} meses sin cubrir.",
+        "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: unos {n} meses sin cubrir.",
     "Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered month.":
-        "El dinero llegaría hacia {arrival}; el tuyo se acaba en {out}: aproximadamente {n} mes sin cubrir.",
+        "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: aproximadamente {n} mes sin cubrir.",
     " The date to apply by ({date}) has already passed, so no call can close in time for the current gap.":
-        " La fecha límite para solicitar ({date}) ya ha pasado, así que ninguna convocatoria puede cerrar a tiempo para el déficit actual.",
+        " La fecha límite para solicitar ({date}) ya ha pasado, así que ninguna convocatoria puede cerrar a tiempo para la necesidad de financiación actual.",
     "The whole budget of this call ({total}, shared by all applicants) is smaller than your gap ({gap}).":
-        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que tu déficit ({gap}).",
+        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que tu necesidad de financiación ({gap}).",
     "Amount per grant: not in the data, check the rules.": "Importe por ayuda: no consta en los datos, consulta las bases.",
     "Grant size: not stated.": "Importe de la ayuda: no consta.",
     "Grant size per project: {range}.": "Importe de la ayuda por proyecto: {range}.",
     "Grant size per project: {range}. Covers at most about {share} of your gap ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de tu déficit ({gap}).",
+        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de tu necesidad de financiación ({gap}).",
     "Grant size per project: {range}. The minimum is above your gap ({gap}): more than you need.":
-        "Importe de la ayuda por proyecto: {range}. El mínimo supera tu déficit ({gap}): más de lo que necesitas.",
+        "Importe de la ayuda por proyecto: {range}. El mínimo supera tu necesidad de financiación ({gap}): más de lo que necesitas.",
     "Grant size per project: {range}. Could cover your whole gap ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Podría cubrir todo tu déficit ({gap}).",
+        "Importe de la ayuda por proyecto: {range}. Podría cubrir toda tu necesidad de financiación ({gap}).",
     # --- guardrails, online, cost_log
     "today": "hoy",
     "tomorrow": "mañana",
@@ -378,13 +378,13 @@ ES: dict[str, str] = {
     "starts later: counted from its start date": "empieza más tarde: se cuenta desde su fecha de inicio",
     "Assumptions: 12-month window from today; the budget is spent evenly; each grant is spread evenly over its dates (12 months ending on the end date if no start date is given); lead time {months} months.":
         "Supuestos: periodo de 12 meses desde hoy; el presupuesto se gasta de forma uniforme; cada subvención se reparte de forma uniforme entre sus fechas (12 meses que terminan en la fecha de fin si no se indica inicio); plazo de cobro de {months} meses.",
-    "Enter an annual budget to calculate the funding gap.": "Introduce un presupuesto anual para calcular el déficit de financiación.",
+    "Enter an annual budget to calculate the funding gap.": "Introduce un presupuesto anual para calcular la necesidad de financiación.",
     "No funding gap in the next 12 months, but funding falls short from {date}. Apply as soon as possible: with a {months}-month lead time the date to apply by has passed.":
-        "No hay déficit de financiación en los próximos 12 meses, pero la financiación se queda corta a partir del {date}. Solicita lo antes posible: con un plazo de cobro de {months} meses, la fecha límite para solicitar ya ha pasado.",
+        "No hay necesidad de financiación en los próximos 12 meses, pero la financiación se queda corta a partir del {date}. Solicita lo antes posible: con un plazo de cobro de {months} meses, la fecha límite para solicitar ya ha pasado.",
     "You need about {need}. Apply as soon as possible: the date to apply by has already passed.":
         "Necesitas unos {need}. Solicita lo antes posible: la fecha límite para solicitar ya ha pasado.",
     "No funding gap in the next 12 months. Funding falls short from {date}: apply by {apply_by}.":
-        "No hay déficit de financiación en los próximos 12 meses. La financiación se queda corta a partir del {date}: solicita antes del {apply_by}.",
+        "No hay necesidad de financiación en los próximos 12 meses. La financiación se queda corta a partir del {date}: solicita antes del {apply_by}.",
     "You need about {need}, apply by {apply_by}.": "Necesitas unos {need}; solicita antes del {apply_by}.",
     "Give the profile a name made of letters or numbers.": "Pon al perfil un nombre formado por letras o números.",
     "{what} must be a whole number, 0 or more.": "{what} debe ser un número entero, 0 o más.",

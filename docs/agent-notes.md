@@ -414,3 +414,9 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 **How we tested it**
 - `pytest`: 413 pass (10 new language tests + 5 table tests + 1 lint), no real API. English page unchanged; Spanish tabs, cards, headline, money format, per-session language, switching back, Spanish rank asks for Spanish and uses its own cache entry, English prompt and cache key unchanged, draft language independent of the page language.
 - **Two real Haiku runs** (example profile, Spanish, live search 7 BDNS + 15 EU open calls): Rank 4,656 in / 3,889 out tokens, $0.0024: reasons, questions, missing requirements and notes all came back in Spanish with the JSON valid. Draft (a Diputació de Barcelona call, draft language Spanish, questions in Spanish): 17,220 in / 1,809 out tokens, $0.0026; the questions list was in Spanish in three groups. Total $0.0050.
+
+**Spanish changes after the browser test (before merging)**
+- "Déficit de financiación" is now "Necesidad de financiación" everywhere (tab, labels, "Encaje con tu necesidad de financiación", the explanation, messages), with the grammar adjusted ("la necesidad actual", "toda tu necesidad").
+- Timing lines now say "Los fondos llegarían hacia …; tu financiación actual se acaba en …" in all four variants; estimate line "Estimación: fecha límite + tu plazo de cobro; no es una garantía."; sort option "Mejor encaje con tus plazos"; "Requisitos por confirmar: compruébalo".
+- One extra for consistency: the metric "Money runs out" is now "Se acaba tu financiación actual".
+- Kept: "Priorizar", informal "tú" on the page, formal "usted" in the draft disclaimer. Texts only: 413 tests still pass.
