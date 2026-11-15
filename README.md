@@ -20,6 +20,8 @@ how it was built: [`docs/agent-notes.md`](docs/agent-notes.md).
 
 The **Costs** tab shows runs, tokens and dollars per step (search is free).
 
+**Fill the profile from a document:** the Profile tab can read a PDF (for example an annual report; max 20 MB, the first 40 pages) and fill the form. The text is sent to Claude Haiku once, only when you click "Read the document" (the note before the upload says so). The PDF is read in memory and never stored; the form fields are validated in code (region from our list, numbers as numbers, a figure is kept only if it really appears in the document, empty stays empty), marked "filled from your document - please review", and nothing is saved until you click Save or Download. By default only empty fields are filled ("Replace what I already typed" overwrites). If the PDF has little text (a scan or slides made of images), the app says so and makes no AI call.
+
 **Language:** an English / Español switch at the top of the page (default English) changes every label, instruction, message and the questions list. All Spanish texts are in `i18n_es.py`; `tests/test_i18n.py` checks that every text in the code has a Spanish entry with the same placeholders. In Spanish the AI is asked to write its free text (ranking reasons, questions) in Spanish. Not translated: call titles and texts from BDNS / the EU portal, the draft itself (it has its own language box, which the page language does not change), the contents of your profile, and the server log. The sidebar ("Advanced settings": offline switch and connection check) is collapsed by default.
 Search and Rank cards show a "Funding gap fit" block (estimated money arrival against the date your money runs out, and grant size against the gap), worked out in code from your Funding gap tab, with a sort choice. It is an estimate: deadline + your lead time, not a promise.
 
@@ -152,6 +154,7 @@ profile_store.py       profile validation + JSON save/load/download/upload
 ranking.py             AI ranking: selection, prompt, validation, cache
 keywords.py            AI keyword suggestions (Haiku) + code checks on the words
 gap_fit.py             timing and size of a call against the funding gap, sorting (code only)
+profile_doc.py         fill the profile form from a PDF (Haiku, in memory, code-validated fields)
 i18n.py / i18n_es.py   language switch (English / Español): the English text is the key, one Spanish table
 drafting.py            AI draft: prompt, [VERIFY], questions, export
 guardrails.py          link/deadline checks, [VERIFY] marking, names and language checks
