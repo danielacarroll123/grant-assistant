@@ -114,7 +114,7 @@ def test_online_profile_tab_has_no_server_save_and_nothing_is_written(online_env
     at = login(gate())
     assert not any(b.label == "Save profile" for b in at.button) and not any(t.label == "Save as" for t in at.text_input)
     assert [b.proto.label for b in at.get("download_button") if "profile" in b.proto.label] == ["Download my profile (JSON)"]
-    assert len(at.get("file_uploader")) == 1
+    assert sorted(u.key for u in at.get("file_uploader")) == ["profile_doc", "profile_upload"]
     sel = next(s for s in at.selectbox if s.key == "profile_to_load")
     assert len(sel.options) == 1 and sel.options[0].startswith(example)   # only the committed example, never other testers' files
     start_online(at)
@@ -125,7 +125,7 @@ def test_online_profile_tab_has_no_server_save_and_nothing_is_written(online_env
 
 def test_local_profile_tab_still_saves_to_disk(denv):
     at = gate()
-    assert any(b.label == "Save profile" for b in at.button) and len(at.get("file_uploader")) == 0
+    assert any(b.label == "Save profile" for b in at.button) and [u.key for u in at.get("file_uploader")] == ["profile_doc"]   # no JSON upload locally, only the document box
     assert any("Saved only on this computer" in c.value for c in at.caption)
 
 
