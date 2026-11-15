@@ -19,6 +19,7 @@ how it was built: [`docs/agent-notes.md`](docs/agent-notes.md).
 | **5 · Draft** | For the chosen grant only, the app reads the call's rules (PDF) and Claude writes a first draft (summary, objectives, activities, beneficiaries and impact, timeline; no budget) in Spanish, Catalan or English. Every figure not in your profile is marked `[VERIFY]`. Editable, downloadable as `.md` / `.txt`. | AI drafts, you edit and submit |
 
 The **Costs** tab shows runs, tokens and dollars per step (search is free).
+Search and Rank cards show a "Funding gap fit" block (estimated money arrival against the date your money runs out, and grant size against the gap), worked out in code from your Funding gap tab, with a sort choice. It is an estimate: deadline + your lead time, not a promise.
 
 ## Run it locally
 
@@ -148,6 +149,7 @@ funding_gap.py         gap, money-runs-out and must-apply-by date
 profile_store.py       profile validation + JSON save/load/download/upload
 ranking.py             AI ranking: selection, prompt, validation, cache
 keywords.py            AI keyword suggestions (Haiku) + code checks on the words
+gap_fit.py             timing and size of a call against the funding gap, sorting (code only)
 drafting.py            AI draft: prompt, [VERIFY], questions, export
 guardrails.py          link/deadline checks, [VERIFY] marking, names and language checks
 cost_log.py            tokens and cost per run, model choice, spending limits

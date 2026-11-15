@@ -87,16 +87,15 @@ def test_empty_profile_asks_for_text_and_makes_no_call(env):
     assert not at.exception and env.n_calls == 0 and any("Fill in" in e.value for e in at.error)
 
 
-def test_costs_tab_tables_convert_to_arrow_one_type_per_column(env):
-    """The browser showed 'ArrowTypeError ... column Billed runs': a column mixing '-' and numbers."""
-    import pyarrow as pa
-    at = start()
-    button(at).click().run()
-    assert at.table
-    for t in at.table:
-        pa.Table.from_pandas(t.value)      # raises ArrowTypeError on a mixed-type column
-    costs = next(t.value for t in at.table if "Billed runs" in t.value.columns)
-    assert costs["Billed runs"].map(type).nunique() == 1
+def test_costs_tab_tables_convert_to_arrow_without_streamlit_repairing_them(env, caplog):
+    """The browser log showed 'ArrowTypeError ... column Billed runs' (a column mixing '-' and numbers). Streamlit
+    repairs such a table itself and logs it, so the finished table looks fine: the test looks for that log line."""
+    import logging
+    with caplog.at_level(logging.INFO):
+        at = start()
+        button(at).click().run()
+    assert at.table and not at.exception
+    assert not [r for r in caplog.records if "Arrow" in r.getMessage()], "a table column mixes types"
 
 
 def test_search_settings_are_in_the_search_tab_not_the_sidebar(env):

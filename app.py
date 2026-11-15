@@ -19,6 +19,7 @@ import streamlit as st
 import cost_log
 import drafting
 import funding_gap as fg
+import gap_fit
 import guardrails
 import keywords as kw_mod
 import online
@@ -150,6 +151,17 @@ def show_closing(c: dict) -> None:
         (st.warning if note[1] else st.caption)(note[0])
 
 
+def show_gap_fit(c: dict) -> None:
+    """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated."""
+    if not gap_fit.usable(result):
+        return
+    f = gap_fit.assess(c, result)
+    icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
+    size_icon = {"ok": "🟢", "warn": "🟠", "info": "⚪"}[f.size_level]
+    st.markdown(f"**Funding gap fit**  \n{icon} {f.timing}  \n{size_icon} {f.size}")
+    st.caption(gap_fit.ESTIMATE_LINE)
+
+
 def show_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or '(no title)'}**")
@@ -159,6 +171,7 @@ def show_call(c: dict, deadline_note: str) -> None:
         cols[2].markdown(f"**Body**  \n{c['body'] or 'not stated'}")
         cols[3].markdown(f"**Region**  \n{', '.join(r.split(' - ')[-1].strip() for r in c['regions']) or 'not stated'}")
         show_closing(c)
+        show_gap_fit(c)
         if c.get("text_end") or c.get("text_start"):
             st.text("Application period (text from the call, not a date):\n"
                     f"  opens:  {c.get('text_start') or 'not stated'}\n"
@@ -193,6 +206,7 @@ def show_ranked(row: dict) -> None:
         b.markdown(f"**Eligibility (AI)**  \n{icon} {label}")
         d.markdown(f"**Deadline (checked in code)**  \n{guardrails.call_deadline(c).strftime('%d %b %Y')}")
         show_closing(c)
+        show_gap_fit(c)
         st.write(ai["reason"])
         if ai["questions"]:
             st.markdown("**Questions for you:**\n" + "\n".join(f"- {q}" for q in ai["questions"]))
@@ -236,6 +250,7 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
         # EU calls are chosen by programme (NGO-relevant ones), not by keyword: only say "matches" when it does
         cols[3].markdown("**Your keywords**  \n" + ("matches" if c["keyword_match"] else "listed by NGO programme"))
         show_closing(c)
+        show_gap_fit(c)
         st.markdown(f"[Official call page (EU Funding & Tenders Portal)]({c['link']})")
         st.caption(f"{c['id']} · {c['type_of_action'] or 'type not stated'} · portal status: {c['portal_status']}")
         st.info("EU calls often need partners from several countries and co-financing: "
@@ -555,6 +570,9 @@ with tab_search, guarded("Search"):
     eu_keywords = st.text_input("EU portal keywords (in English)", key="search_eu_keywords", placeholder="e.g. social inclusion, disability",
                                 help="The EU portal is in English. Leave empty to skip the EU search.")
     st.caption("Leave the keywords empty to browse everything for the chosen region(s).")
+    search_sort = st.selectbox("Sort the results by", [gap_fit.SORT_DEADLINE, gap_fit.SORT_TIMING], key="search_sort",
+                               help="Only changes the order shown. 'Best timing' needs the funding gap (tab 2): calls "
+                                    "whose money would arrive before yours runs out come first.")
     st.caption("**Exactly these words will be sent when you search.** BDNS: "
                + (", ".join(f"`{k}`" for k in bdns.parse_keywords(keywords)) or "none (browse)")
                + ". EU portal: " + (", ".join(f"`{k}`" for k in eu_portal.parse_keywords(eu_keywords)) or "none (skipped)") + ".")
@@ -599,12 +617,13 @@ with tab_search, guarded("Search"):
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
         what = ", ".join(kws) if kws else "all topics"
-        st.subheader(f"{len(res.open_calls)} open calls · {what}")
+        st.subheader(f"{len(res.open_calls)} open calls")
         st.caption(f"Region: {', '.join(chosen_regions) or 'national only'} + national. "
                    f"{res.searched} calls found by the search, {sum(res.removed.values())} removed by the filters.")
 
         if res.queries:
             with st.expander(f"{len(res.queries)} searches were run (Spanish + Catalan + generic NGO terms)"):
+                st.write(f"**Keywords:** {what}")
                 st.write(", ".join(res.queries))
 
         if res.searched == 0:
@@ -612,7 +631,7 @@ with tab_search, guarded("Search"):
         elif not res.open_calls and not res.verify_calls:
             st.info("Nothing left after filtering. Try other keywords, a wider region or more pages.")
 
-        for c in res.open_calls:
+        for c in gap_fit.sort_calls(res.open_calls, search_sort, result):
             show_call(c, f"{c['end_date']}")
 
         if res.verify_calls:
@@ -642,7 +661,7 @@ with tab_search, guarded("Search"):
         if not eu_res.open_calls and not eu_res.verify_calls:
             st.info("No open EU calls left after filtering. Try other keywords.")
         st.subheader(f"{len(eu_res.open_calls)} open EU calls")
-        for c in eu_res.open_calls:
+        for c in gap_fit.sort_calls(eu_res.open_calls, search_sort, result):
             more = [d for d in c["deadlines"] if d > c["next_deadline"]]
             show_eu_call(c, c["next_deadline"] + (f" (later stage: {', '.join(more)})" if more else ""))
         if eu_res.verify_calls:
@@ -710,7 +729,12 @@ with tab_rank, guarded("Rank"):
                        "Go to **5 · Draft** to write a first draft.")
         if not rr.rows:
             st.info("The AI returned no usable ranking. Try again.")
-        for row in rr.rows:
+        rank_sort = st.selectbox("Sort the shortlist by", [gap_fit.SORT_FIT, gap_fit.SORT_DEADLINE, gap_fit.SORT_TIMING],
+                                 key="rank_sort",
+                                 help="Only changes the order shown (no new AI run). The AI's fit score is about your "
+                                      "profile only; timing and size are worked out by the app. Probably-not-eligible "
+                                      "calls stay last.")
+        for row in gap_fit.sort_ranked(rr.rows, rank_sort, result):
             show_ranked(row)
         if rr.unranked:
             with st.expander(f"{len(rr.unranked)} calls without a usable AI ranking"):
