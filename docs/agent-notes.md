@@ -485,3 +485,22 @@ Reading: the AI keywords found 2 more open BDNS calls and lost none; the EU port
 
 **How we tested it**
 - `pytest`: 473 pass (24 new), no real API for the tests: old and example profiles load, round trip, bad amounts, defaults leave prompts and cache keys unchanged, chosen needs reach the prompt and change the cache key, amount-sought wording, EU partners note, draft prompt per type, conflict questions only when chosen (English and Spanish), AppTest (form, saving to JSON and loading again, amount note on the form only, EU card note, card wording, the ranking request contains `funding_sought`, Spanish labels), document pre-fill.
+
+**Noise check: run A repeated (same settings, same day), for the evaluation section**
+
+Run A2: identical profile and settings as A ("specific project", partners "maybe", model claude-haiku-5-5, forced new run), $0.0024 (4,841 in / 3,859 out). Caveat: the live search was repeated and the EU portal returned **15** open calls this time instead of 13 (two extra EU calls, among them CERV-2026-CITIZENS-VALUES), so the input was not byte-identical; the 7 BDNS calls and the other EU calls were the same. A third run on A2's exact input would give a cleaner noise figure (about $0.0025): not done.
+
+| Call | A (run 1) | A (run 2) | A1 to A2 | B (running costs, no partners) | A1 to B |
+|---|---|---|---|---|---|
+| Diputació de Barcelona (941902) | 60 | 45 | -15 | 45 | -15 |
+| Sant Julià de Vilatorta (906549) | 35 | 30 | -5 | 35 | 0 |
+| Moià (908247) | 30 | 30 | 0 | 35 | +5 |
+| Salou youth (938269) | 20 | 25 | +5 | 20 | 0 |
+| EU4H operating grants | 25 | 20 | -5 | 15 | -10 |
+| Mean absolute change vs A1 | | | **6.0** | | **6.0** |
+| Mean fit score of all 20 calls | 14.1 | 12.8 | | 12.5 | |
+
+- **Top 5:** the top-1 call is the same in all three runs. A1 and A2 contain the same five calls once the two calls that only exist in A2's input are ignored, but in a different order (the EU4H call is #4 in A1 and #6 in A2, the new CERV call is #2 in A2). A and B also differ in one call each way, so the top-5 change between A and B is **as large as the change between two identical runs**.
+- **Scores:** between two identical runs the scores of the five comparable calls moved by 0 to 15 points (mean 6.0); between A and B they moved by 0 to 15 points (mean 6.0). The biggest A/B change (Diputació, 60 to 45) is exactly the size of the A/A change (60 to 45).
+- **Conclusion for the report:** with Haiku and about 20 calls, the effect of the funding-type setting on the fit scores is **not distinguishable from run-to-run noise** in this test (one profile, one day, short call data). What the settings reliably do is change the wording of the reasons ("check whether running costs are covered") and the prompts, cache keys, cards and draft instructions around them. A real test of the benefit would need many repeated runs per setting or calls with fuller text; we have not done it. The AI still returns "unknown" for co-funding and consortium for almost every call because the short call data does not contain them.
+- Cost of the whole comparison: three Rank runs, $0.0049 + $0.0024 = $0.0073.
