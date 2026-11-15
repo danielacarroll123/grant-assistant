@@ -558,4 +558,6 @@ ES: dict[str, str] = {
         "La región del documento no es una de nuestras regiones: elígela tú.",
     "A figure the AI gave ({field}) is not in the document and was dropped.":
         "Una cifra que dio la IA ({field}) no figura en el documento y se ha descartado.",
+    "The budget in your document is in another currency ({currency}) - please enter it in euros.":
+        "El presupuesto de tu documento está en otra moneda ({currency}): introdúcelo en euros.",
 }

@@ -191,3 +191,25 @@ def test_merge_fills_only_empty_fields_unless_replace():
     assert updates["mission"] == "NEW" and not skipped
     current["legal_form"] = "other"
     assert "legal_form" not in pd.merge(fields, current, False)[0]               # the user chose something: kept
+
+
+def test_text_fields_are_asked_for_in_the_page_language_and_focus_areas_in_spanish(tmp_path):
+    _, en = go(tmp_path)
+    assert 'in English, whatever language the document is in' in en.requests[0]["system"]
+    assert "Keep proper names" in en.requests[0]["system"] and "in SPANISH" in en.requests[0]["system"]
+    _, es = go(tmp_path / "es", language="es")
+    assert 'in Spanish, whatever language the document is in' in es.requests[0]["system"]
+    assert "in SPANISH" in es.requests[0]["system"]                       # focus areas stay Spanish: BDNS keywords
+    assert pd.cache_key("x", REGIONS, "en") != pd.cache_key("x", REGIONS, "es")
+
+
+def test_budget_in_another_currency_gets_a_clear_message(tmp_path):
+    czech = make_pdf([REPORT_LINES + ["Rozpočet organizace v roce 2025 činil 4 200 000 Kč."]])
+    res, _ = go(tmp_path, data=czech, client=FakeClient(reply(annual_budget=4200000, annual_budget_currency="CZK")))
+    assert "annual_budget" not in res.fill.fields
+    assert any("another currency (CZK)" in n and "euros" in n for n in res.fill.notes)
+    assert not any("is not in the document" in n for n in res.fill.notes)         # not the generic "dropped"
+    res, _ = go(tmp_path / "eur", client=FakeClient(reply(annual_budget_currency="EUR")))
+    assert res.fill.fields["annual_budget"] == 185000 and not res.fill.notes
+    res, _ = go(tmp_path / "sym", client=FakeClient(reply(annual_budget_currency="€")))
+    assert res.fill.fields["annual_budget"] == 185000
