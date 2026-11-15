@@ -24,6 +24,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from i18n import mark, t
+
 URL = "https://api.tech.ec.europa.eu/search-api/prod/rest/search"
 API_KEY = "SEDIA"  # public key used by the portal's own website
 TIMEOUT = 40
@@ -60,14 +62,14 @@ def ping(timeout: float = 8.0) -> tuple[bool, str, float]:
                           files=files, timeout=timeout)
         r.raise_for_status()
         if not isinstance(r.json().get("results"), list):
-            return False, "The EU portal returned an unexpected answer.", time.monotonic() - t0
-        return True, "The EU portal answers.", time.monotonic() - t0
+            return False, t("The EU portal returned an unexpected answer."), time.monotonic() - t0
+        return True, t("The EU portal answers."), time.monotonic() - t0
     except requests.Timeout:
-        return False, "The EU portal did not answer in time.", time.monotonic() - t0
+        return False, t("The EU portal did not answer in time."), time.monotonic() - t0
     except requests.HTTPError as ex:
-        return False, f"The EU portal returned an error (HTTP {ex.response.status_code}).", time.monotonic() - t0
+        return False, t("The EU portal returned an error (HTTP {status}).", status=ex.response.status_code), time.monotonic() - t0
     except (requests.RequestException, ValueError, AttributeError):
-        return False, "Could not reach the EU portal or read its answer.", time.monotonic() - t0
+        return False, t("Could not reach the EU portal or read its answer."), time.monotonic() - t0
 
 
 def _post(text: str, page: int, page_size: int) -> dict:
@@ -81,13 +83,13 @@ def _post(text: str, page: int, page_size: int) -> dict:
         r.raise_for_status()
         data = r.json()
     except requests.Timeout as e:
-        raise EUPortalError("The EU portal did not answer in time. Try again in a moment.") from e
+        raise EUPortalError(t("The EU portal did not answer in time. Try again in a moment.")) from e
     except requests.HTTPError as e:
-        raise EUPortalError(f"The EU portal returned an error (HTTP {e.response.status_code}).") from e
+        raise EUPortalError(t("The EU portal returned an error (HTTP {status}).", status=e.response.status_code)) from e
     except (requests.RequestException, ValueError) as e:
-        raise EUPortalError("Could not reach the EU portal or read its answer.") from e
+        raise EUPortalError(t("Could not reach the EU portal or read its answer.")) from e
     if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-        raise EUPortalError("The EU portal returned an unexpected search answer.")
+        raise EUPortalError(t("The EU portal returned an unexpected search answer."))
     return data
 
 
@@ -99,7 +101,7 @@ def search(text: str, pages: int = 25, page_size: int = 50, offline: bool = Fals
         try:
             return json.loads((SAMPLE_DIR / name).read_text(encoding="utf-8"))["results"]
         except (OSError, ValueError, KeyError) as e:
-            raise EUPortalError(f"Sample data file data/eu/{name} is missing or unreadable.") from e
+            raise EUPortalError(t("Sample data file data/eu/{name} is missing or unreadable.", name=name)) from e
     results: list[dict] = []
     for page in range(1, pages + 1):  # pageNumber starts at 1
         data = _post(text, page, page_size)
@@ -204,6 +206,13 @@ def to_call(result: dict, today: date) -> dict:
     }
 
 
+REMOVAL_REASONS = (mark("other programme (e.g. research)"), mark("no official link"), mark("deadline passed"))
+
+
+def reason_text(reason: str) -> str:
+    return t(reason)
+
+
 @dataclass
 class EUResult:
     open_calls: list[dict] = field(default_factory=list)    # a deadline in the future
@@ -274,11 +283,11 @@ def find_calls(keywords: str | list[str] | None, today: date | None = None, page
     today = today or date.today()
     kws = parse_keywords(keywords)
     if not kws and not browse:
-        raise EUPortalError("Enter at least one keyword for the EU search.")
+        raise EUPortalError(t("Enter at least one keyword for the EU search."))
     texts = kws + ([BROWSE_TEXT] if browse else [])
     merged: dict[str, dict] = {}
-    for t in texts:
-        for r in search(t, pages=pages, offline=offline):
+    for query in texts:
+        for r in search(query, pages=pages, offline=offline):
             ident = first(r.get("metadata") or {}, "identifier") or r.get("reference") or str(len(merged))
             merged.setdefault(ident, r)
     out = filter_results(list(merged.values()), today, prefixes)

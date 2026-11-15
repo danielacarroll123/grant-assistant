@@ -23,6 +23,9 @@ import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
+import i18n
+from i18n import mark, t
+
 WINDOW_MONTHS = 12
 DEFAULT_LEAD_MONTHS = 6
 MAX_LEAD_MONTHS = 60
@@ -73,21 +76,21 @@ def parse_date(v) -> date | None:
                 return datetime.strptime(s, fmt).date()
             except ValueError:
                 pass
-    raise FundingGapError(f"'{v}' is not a valid date (use YYYY-MM-DD or DD/MM/YYYY).")
+    raise FundingGapError(t("'{value}' is not a valid date (use YYYY-MM-DD or DD/MM/YYYY).", value=v))
 
 
-def parse_money(v, what: str = "amount") -> float:
+def parse_money(v, what: str = mark("amount")) -> float:
     """A finite number >= 0 (numbers or plain numeric text) -> float; anything else -> FundingGapError."""
     if _blank(v) or isinstance(v, bool):
-        raise FundingGapError(f"The {what} is missing.")
+        raise FundingGapError(t("The {what} is missing.", what=t(what)))
     try:
         x = float(v.replace(" ", "") if isinstance(v, str) else v)
     except (TypeError, ValueError):
-        raise FundingGapError(f"The {what} '{v}' is not a number.") from None
+        raise FundingGapError(t("The {what} '{value}' is not a number.", what=t(what), value=v)) from None
     if not math.isfinite(x):
-        raise FundingGapError(f"The {what} '{v}' is not a valid number.")
+        raise FundingGapError(t("The {what} '{value}' is not a valid number.", what=t(what), value=v))
     if x < 0:
-        raise FundingGapError(f"The {what} cannot be negative.")
+        raise FundingGapError(t("The {what} cannot be negative.", what=t(what)))
     return x
 
 
@@ -121,24 +124,24 @@ def clean_grants(rows) -> tuple[list[Grant], list[str]]:
     errors: list[str] = []
     for i, row in enumerate(rows or [], 1):
         if not isinstance(row, dict):
-            errors.append(f"Row {i}: not a valid row.")
+            errors.append(t("Row {i}: not a valid row.", i=i))
             continue
         if all(_blank(row.get(k)) for k in ("name", "amount", "start", "end")):
             continue
         name = "" if _blank(row.get("name")) else str(row["name"]).strip()
-        label = f"Row {i}" + (f" ({name})" if name else "")
+        label = t("Row {i}", i=i) + (f" ({name})" if name else "")
         try:
-            amount = parse_money(row.get("amount"), "amount")
+            amount = parse_money(row.get("amount"), mark("amount"))
             end = parse_date(row.get("end"))
             if end is None:
-                raise FundingGapError("The end date is missing.")
+                raise FundingGapError(t("The end date is missing."))
             start = parse_date(row.get("start"))
             if start is not None and start > end:
-                raise FundingGapError("The start date is after the end date.")
+                raise FundingGapError(t("The start date is after the end date."))
         except FundingGapError as e:
             errors.append(f"{label}: {e}")
             continue
-        grants.append(Grant(name or f"Grant {i}", amount, end, start))
+        grants.append(Grant(name or t("Grant {i}", i=i), amount, end, start))
     return grants, errors
 
 
@@ -179,9 +182,9 @@ def compute_gap(budget, grants, today: date | None = None,
                 lead_months: int = DEFAULT_LEAD_MONTHS) -> GapResult:
     """See the module docstring for the model. `grants`: Grant objects or table rows (dicts)."""
     today = today or date.today()
-    budget = parse_money(budget, "annual budget")
+    budget = parse_money(budget, mark("annual budget"))
     if isinstance(lead_months, bool) or not isinstance(lead_months, int) or not 0 <= lead_months <= MAX_LEAD_MONTHS:
-        raise FundingGapError(f"The lead time must be a whole number of months between 0 and {MAX_LEAD_MONTHS}.")
+        raise FundingGapError(t("The lead time must be a whole number of months between 0 and {max}.", max=MAX_LEAD_MONTHS))
     if any(not isinstance(g, Grant) for g in grants or []):
         grants, errors = clean_grants(grants)
         if errors:
@@ -198,12 +201,12 @@ def compute_gap(budget, grants, today: date | None = None,
     for g in grants:
         start, end = g.effective_start, g.end
         if end < today:
-            note = f"ended on {end.isoformat()}: not counted"
+            note = t("ended on {date}: not counted", date=end.isoformat())
             counted = 0.0
         else:
             overlap = (min(end, window_last) - max(start, today)).days + 1
             counted = g.amount * max(0, overlap) / g.period_days
-            note = "starts later: counted from its start date" if start > today else ""
+            note = t("starts later: counted from its start date") if start > today else ""
             active.append(g)
         confirmed += counted
         lines.append(GrantLine(g.name, g.amount, start, end, g.start_assumed, round(counted, 2), note))
@@ -243,27 +246,29 @@ def compute_gap(budget, grants, today: date | None = None,
 # ------------------------------------------------------------------- user text
 
 
-def fmt_date(d: date) -> str:
-    return f"{d.day} {d.strftime('%b %Y')}"
+def fmt_date(d: date, lang: str | None = None) -> str:
+    return i18n.short_date(d, lang)
 
 
-def assumptions_line(lead_months: int) -> str:
-    return (f"Assumptions: 12-month window from today; the budget is spent evenly; each grant is spread evenly "
-            f"over its dates (12 months ending on the end date if no start date is given); "
-            f"lead time {lead_months} months.")
+def assumptions_line(lead_months: int, lang: str | None = None) -> str:
+    return t("Assumptions: 12-month window from today; the budget is spent evenly; each grant is spread evenly "
+             "over its dates (12 months ending on the end date if no start date is given); "
+             "lead time {months} months.", lang, months=lead_months)
 
 
-def headline(r: GapResult) -> str:
-    """The sentence shown to the user."""
+def headline(r: GapResult, lang: str | None = None) -> str:
+    """The sentence shown to the user (lang='en' fixes English, e.g. for the text sent to the AI)."""
     if r.budget == 0:
-        return "Enter an annual budget to calculate the funding gap."
+        return t("Enter an annual budget to calculate the funding gap.", lang)
     need = f"€{r.gap:,.0f}"
     if r.apply_asap and r.gap == 0:
-        return (f"No funding gap in the next 12 months, but funding falls short from {fmt_date(r.runs_out)}. "
-                f"Apply as soon as possible: with a {r.lead_months}-month lead time the date to apply by has passed.")
+        return t("No funding gap in the next 12 months, but funding falls short from {date}. "
+                 "Apply as soon as possible: with a {months}-month lead time the date to apply by has passed.", lang,
+                 date=fmt_date(r.runs_out, lang), months=r.lead_months)
     if r.apply_asap:
-        return f"You need about {need}. Apply as soon as possible: the date to apply by has already passed."
+        return t("You need about {need}. Apply as soon as possible: the date to apply by has already passed.", lang,
+                 need=need)
     if r.gap == 0:
-        return (f"No funding gap in the next 12 months. Funding falls short from {fmt_date(r.runs_out)}: "
-                f"apply by {fmt_date(r.apply_by)}.")
-    return f"You need about {need}, apply by {fmt_date(r.apply_by)}."
+        return t("No funding gap in the next 12 months. Funding falls short from {date}: apply by {apply_by}.", lang,
+                 date=fmt_date(r.runs_out, lang), apply_by=fmt_date(r.apply_by, lang))
+    return t("You need about {need}, apply by {apply_by}.", lang, need=need, apply_by=fmt_date(r.apply_by, lang))

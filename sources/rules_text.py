@@ -17,6 +17,7 @@ from pathlib import Path
 
 import requests
 
+from i18n import t
 from sources import bdns, eu_portal
 from sources.bdns import pick_document  # noqa: F401  (kept importable from here)
 
@@ -116,18 +117,18 @@ def get_bdns_rules(call: dict, language: str = "es", offline: bool = False) -> R
     try:
         detail = bdns.get_detail(str(call.get("bdns_code")), offline=offline)
     except bdns.BDNSError as e:
-        out.notes.append(f"The call details could not be loaded again ({e}). The draft uses the short call data only.")
+        out.notes.append(t("The call details could not be loaded again ({error}). The draft uses the short call data only.", error=e))
         return out
     out.text = _bdns_fields_text(detail)
     docs = detail.get("documentos") or []
     out.documents = [str(d.get("descripcion") or d.get("nombreFic")) for d in docs if d.get("descripcion") or d.get("nombreFic")]
     doc = pick_document(docs, language)
     if doc is None:
-        out.notes.append("The call lists no PDF document, so the rules were not read: check them yourself.")
+        out.notes.append(t("The call lists no PDF document, so the rules were not read: check them yourself."))
         return out
     out.doc_name = doc.get("nombreFic")
     if offline:
-        out.notes.append("Offline mode: the rules document was not downloaded. Check the rules yourself.")
+        out.notes.append(t("Offline mode: the rules document was not downloaded. Check the rules yourself."))
         return out
     key = f"bdns_{doc['id']}"
     cached = _cache_read(key)
@@ -138,19 +139,19 @@ def get_bdns_rules(call: dict, language: str = "es", offline: bool = False) -> R
             text, truncated = extract_pdf_text(_download(doc["id"]))
             _cache_write(key, {"text": text, "truncated": truncated})
     except ImportError:
-        out.notes.append("The PDF reader (pypdf) is not installed, so the rules were not read: "
-                         "run `pip install -r requirements.txt` or check the rules yourself.")
+        out.notes.append(t("The PDF reader (pypdf) is not installed, so the rules were not read: "
+                           "run `pip install -r requirements.txt` or check the rules yourself."))
         return out
     except ValueError as e:
-        out.notes.append(f"The rules document could not be read ({e}). Check the rules yourself.")
+        out.notes.append(t("The rules document could not be read ({error}). Check the rules yourself.", error=e))
         return out
     if len(text.strip()) < 200:
-        out.notes.append("The rules PDF has no readable text (probably a scan). Check the rules yourself.")
+        out.notes.append(t("The rules PDF has no readable text (probably a scan). Check the rules yourself."))
         return out
     out.text += f"\n\nRules document ({out.doc_name}):\n{text}"
     out.read_rules, out.truncated = True, truncated
     if truncated:
-        out.notes.append(f"Only the first {MAX_CHARS:,} characters of the rules were read. Read the rest yourself.")
+        out.notes.append(t("Only the first {n} characters of the rules were read. Read the rest yourself.", n=f"{MAX_CHARS:,}"))
     return out
 
 
@@ -161,22 +162,22 @@ def get_eu_rules(call: dict, offline: bool = False) -> RulesText:
             ("Min grant (EUR)", call.get("min_grant")), ("Max grant (EUR)", call.get("max_grant"))]
     out.text = "\n".join(f"{k}: {v}" for k, v in base if v not in (None, "", []))
     if offline:
-        out.notes.append("Offline mode: the EU conditions were not loaded. Check the call yourself.")
+        out.notes.append(t("Offline mode: the EU conditions were not loaded. Check the call yourself."))
         return out
     try:
         results = eu_portal._post(str(call.get("id")), 1, 5)["results"]
         match = next((r for r in results if eu_portal.first(r.get("metadata") or {}, "identifier") == call.get("id")), None)
     except eu_portal.EUPortalError as e:
-        out.notes.append(f"The EU conditions could not be loaded ({e}). The draft uses the short call data only.")
+        out.notes.append(t("The EU conditions could not be loaded ({error}). The draft uses the short call data only.", error=e))
         return out
     cond = _html_to_text(eu_portal.first((match or {}).get("metadata") or {}, "topicConditions") or "")
     if len(cond) < 50:
-        out.notes.append("The EU portal published no conditions text for this topic. Read the call document yourself.")
+        out.notes.append(t("The EU portal published no conditions text for this topic. Read the call document yourself."))
         return out
     out.text += "\n\nConditions published by the portal:\n" + cond[:MAX_CHARS]
     out.read_rules = True
-    out.notes.append("Only the conditions published in the portal were read, not the full call document: "
-                     "read the call document for objectives, expected outcomes and award criteria.")
+    out.notes.append(t("Only the conditions published in the portal were read, not the full call document: "
+                       "read the call document for objectives, expected outcomes and award criteria."))
     return out
 
 

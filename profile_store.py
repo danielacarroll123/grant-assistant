@@ -13,6 +13,7 @@ import unicodedata
 from pathlib import Path
 
 from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, clean_grants, is_blank
+from i18n import mark, t
 
 PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
 EXAMPLE_SLUG = "example_ngo_catalonia"  # committed, fictional; never overwritten by the app
@@ -35,7 +36,7 @@ def slugify(name: str) -> str:
     text = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:60]
     if not slug:
-        raise ProfileError("Give the profile a name made of letters or numbers.")
+        raise ProfileError(t("Give the profile a name made of letters or numbers."))
     return slug
 
 
@@ -57,38 +58,38 @@ def _count(v, what: str) -> int:
             raise ValueError
         return int(n)
     except (TypeError, ValueError, OverflowError):
-        raise ProfileError(f"{what} must be a whole number, 0 or more.") from None
+        raise ProfileError(t("{what} must be a whole number, 0 or more.", what=t(what))) from None
 
 
 def normalise(raw: dict) -> dict:
     """Validate and complete a profile dict (missing fields get defaults). Raises ProfileError."""
     if not isinstance(raw, dict):
-        raise ProfileError("A profile must be a JSON object.")
+        raise ProfileError(t("A profile must be a JSON object."))
     p = empty_profile()
     for key in ("name", "mission", "region", "beneficiaries", "project_idea"):
         p[key] = str(raw.get(key) or "").strip()
     legal = str(raw.get("legal_form") or "association").strip().lower()
     p["legal_form"] = legal if legal in LEGAL_FORMS else "other"
-    p["staff"] = _count(raw.get("staff", 0), "Staff")
-    p["volunteers"] = _count(raw.get("volunteers", 0), "Volunteers")
+    p["staff"] = _count(raw.get("staff", 0), mark("Staff"))
+    p["volunteers"] = _count(raw.get("volunteers", 0), mark("Volunteers"))
     try:
         budget = float(raw.get("annual_budget", 0) or 0)
         if isinstance(raw.get("annual_budget"), bool) or budget != budget or budget < 0 or budget == float("inf"):
             raise ValueError
     except (TypeError, ValueError):
-        raise ProfileError("The annual budget must be a number, 0 or more.") from None
+        raise ProfileError(t("The annual budget must be a number, 0 or more.")) from None
     p["annual_budget"] = budget
     p["focus_areas"] = parse_list(raw.get("focus_areas"))
     lead = raw.get("lead_months", DEFAULT_LEAD_MONTHS)
     if isinstance(lead, bool) or not isinstance(lead, int) or not 0 <= lead <= MAX_LEAD_MONTHS:
-        raise ProfileError(f"The lead time must be a whole number of months between 0 and {MAX_LEAD_MONTHS}.")
+        raise ProfileError(t("The lead time must be a whole number of months between 0 and {max}.", max=MAX_LEAD_MONTHS))
     p["lead_months"] = lead
     funding = raw.get("funding") or []
     if not isinstance(funding, list):
-        raise ProfileError("'funding' must be a list of grants.")
+        raise ProfileError(t("'funding' must be a list of grants."))
     _, errors = clean_grants(funding)   # same rules as the funding-gap table
     if errors:
-        raise ProfileError("Funding list: " + " ".join(errors))
+        raise ProfileError(t("Funding list: ") + " ".join(errors))
     p["funding"] = [{"name": str(r.get("name") or "").strip(), "amount": r.get("amount"),
                      "start": _iso(r.get("start")), "end": _iso(r.get("end"))}
                     for r in funding if isinstance(r, dict) and not all(is_blank(r.get(k)) for k in ("name", "amount", "start", "end"))]
@@ -126,13 +127,13 @@ def loads(data) -> dict:
     """A profile from uploaded JSON (bytes or text): size-capped, parsed, validated. Raises ProfileError."""
     raw = data.encode("utf-8") if isinstance(data, str) else bytes(data or b"")
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise ProfileError("That file is too big to be a profile (the limit is 1 MB).")
+        raise ProfileError(t("That file is too big to be a profile (the limit is 1 MB)."))
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        raise ProfileError("That file is not a valid profile: it is not readable JSON.") from None
+        raise ProfileError(t("That file is not a valid profile: it is not readable JSON.")) from None
     if not isinstance(parsed, dict):
-        raise ProfileError("That file is not a valid profile: a profile is a JSON object.")
+        raise ProfileError(t("That file is not a valid profile: a profile is a JSON object."))
     return normalise(parsed)
 
 
@@ -142,13 +143,13 @@ def save_profile(profile: dict, name: str | None = None, directory: Path | None 
     if directory is None:
         from online import is_online
         if is_online():
-            raise ProfileError("Profiles are not saved on the server when the app runs online. "
-                               "Use 'Download my profile' and upload it next time.")
+            raise ProfileError(t("Profiles are not saved on the server when the app runs online. "
+                                 "Use 'Download my profile' and upload it next time."))
     d = directory or PROFILE_DIR
     p = normalise(profile)
     slug = slugify(name or p["name"])
     if slug == EXAMPLE_SLUG:
-        raise ProfileError("The example profile cannot be overwritten. Save under another name.")
+        raise ProfileError(t("The example profile cannot be overwritten. Save under another name."))
     p["name"] = p["name"] or name or slug
     try:
         d.mkdir(parents=True, exist_ok=True)
@@ -157,19 +158,19 @@ def save_profile(profile: dict, name: str | None = None, directory: Path | None 
         tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     except OSError as e:
-        raise ProfileError(f"Could not save the profile ({e.strerror or 'file error'}).") from e
+        raise ProfileError(t("Could not save the profile ({reason}).", reason=e.strerror or t("file error"))) from e
     return path
 
 
 def load_profile(slug: str, directory: Path | None = None) -> dict:
     d = directory or PROFILE_DIR
     if not re.fullmatch(r"[a-z0-9_]+", slug or ""):
-        raise ProfileError("Not a valid profile name.")
+        raise ProfileError(t("Not a valid profile name."))
     path = d / f"{slug}.json"
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise ProfileError(f"Profile '{slug}' was not found.") from None
+        raise ProfileError(t("Profile '{slug}' was not found.", slug=slug)) from None
     except (OSError, ValueError) as e:
-        raise ProfileError(f"Profile '{slug}' could not be read: the file is damaged.") from e
+        raise ProfileError(t("Profile '{slug}' could not be read: the file is damaged.", slug=slug)) from e
     return normalise(raw)

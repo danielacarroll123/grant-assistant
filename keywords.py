@@ -17,6 +17,7 @@ from pathlib import Path
 
 import cost_log
 import ranking
+from i18n import mark, t
 from ranking import RankingError
 
 MODEL = "claude-haiku-5-5"
@@ -90,21 +91,21 @@ _BAD = re.compile(r"https?:|www\.|@|\.(?:com|org|net|es|eu|cat|gov)\b|[\"'“”
 def check_keyword(raw, forbidden: set[str]) -> tuple[str | None, str]:
     """-> (clean keyword or None, reason when removed)."""
     if not isinstance(raw, str):
-        return None, "not text"
+        return None, mark("not text")
     kw = re.sub(r"\s+", " ", raw).strip().strip(",;.:-")
     if not kw:
-        return None, "empty"
+        return None, mark("empty")
     if _BAD.search(kw):
-        return None, "digit, link, email or quote"
+        return None, mark("digit, link, email or quote")
     if len(kw) > MAX_WORD_CHARS * MAX_WORDS:
-        return None, "too long"
+        return None, mark("too long")
     words = kw.split(" ")
     if len(words) > MAX_WORDS:
-        return None, f"more than {MAX_WORDS} words"
+        return None, mark("more than 3 words")   # MAX_WORDS = 3
     if not all(re.fullmatch(r"[^\W\d_]+(?:[-’][^\W\d_]+)*", w) for w in words):
-        return None, "not plain words"
+        return None, mark("not plain words")
     if any(w in forbidden for w in re.findall(r"[^\W\d_]+", _norm(kw))):
-        return None, "word from the organisation name"
+        return None, mark("word from the organisation name")
     return kw, ""
 
 
@@ -121,9 +122,9 @@ def clean_list(raw, forbidden: set[str], limit: int, seen: set[str] | None = Non
         if kw is None:
             dropped.append((str(item)[:60], why))
         elif _norm(kw) in seen:
-            dropped.append((kw, "duplicate"))
+            dropped.append((kw, mark("duplicate")))
         elif len(out) >= limit:
-            dropped.append((kw, "over the limit"))
+            dropped.append((kw, mark("over the limit")))
         else:
             seen.add(_norm(kw))
             out.append(kw)
@@ -134,14 +135,14 @@ def validate(reply_text: str, org_name: str = "") -> Suggestion:
     data = ranking.parse_json_block(reply_text)
     keys = ("bdns_es", "bdns_ca", "eu")
     if not isinstance(data, dict) or not any(isinstance(data.get(k), list) for k in keys):
-        raise KeywordError("The AI answer was not in the expected format. Nothing was filled in. Try again.")
+        raise KeywordError(t("The AI answer was not in the expected format. Nothing was filled in. Try again."))
     forbidden = name_words(org_name)
     seen: set[str] = set()      # shared by Spanish and Catalan: the same word is not searched twice
     es, d1 = clean_list(data.get("bdns_es"), forbidden, MAX_ES, seen)
     ca, d2 = clean_list(data.get("bdns_ca"), forbidden, MAX_CA, seen)
     en, d3 = clean_list(data.get("eu"), forbidden, MAX_EU)
     if not es and not ca and not en:
-        raise KeywordError("The AI gave no usable keywords. Write them yourself or try again.")
+        raise KeywordError(t("The AI gave no usable keywords. Write them yourself or try again."))
     return Suggestion(es, ca, en, d1 + d2 + d3)
 
 
@@ -177,7 +178,7 @@ def suggest(profile: dict, client=None, force: bool = False, cache_dir: Path | N
     cache_dir = cache_dir or CACHE_DIR
     system, user = build_messages(profile)
     if not any(profile_view(profile).values()):
-        raise KeywordError("Fill in the mission, focus areas or project idea first: the keywords come from them.")
+        raise KeywordError(t("Fill in the mission, focus areas or project idea first: the keywords come from them."))
     org_name = str(profile.get("name") or "")
     key = cache_key(profile)
 
@@ -195,7 +196,7 @@ def suggest(profile: dict, client=None, force: bool = False, cache_dir: Path | N
     if budget:
         budget.check(MODEL, est, MAX_TOKENS)
     client = client or ranking.make_client()
-    with cost_log.Timer() as t:
+    with cost_log.Timer() as timer:
         try:
             resp = client.messages.create(model=MODEL, max_tokens=MAX_TOKENS, system=system,
                                           **cost_log.request_settings(MODEL),
@@ -208,14 +209,14 @@ def suggest(profile: dict, client=None, force: bool = False, cache_dir: Path | N
     usage = getattr(resp, "usage", None)
     tin = int(getattr(usage, "input_tokens", 0) or 0)
     tout = int(getattr(usage, "output_tokens", 0) or 0)
-    run = cost_log.log_run("keywords", MODEL, tin, tout, seconds=t.seconds, path=log_path,
+    run = cost_log.log_run("keywords", MODEL, tin, tout, seconds=timer.seconds, path=log_path,
                            cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
                            cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0))
     if budget:
         budget.record(run)
     stop = getattr(resp, "stop_reason", None)
     if stop == "refusal":
-        raise KeywordError("The AI declined to answer this request. Nothing was filled in.")
+        raise KeywordError(t("The AI declined to answer this request. Nothing was filled in."))
     reply = ranking._reply_text(resp)   # noqa: SLF001
     s = validate(reply, org_name)
     s.cost, s.stop_reason = run, stop

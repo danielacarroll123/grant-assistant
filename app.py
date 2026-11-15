@@ -167,7 +167,7 @@ def show_gap_fit(c: dict) -> None:
     icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
     size_icon = {"ok": "🟢", "warn": "🟠", "info": "⚪"}[f.size_level]
     st.markdown(t("**Funding gap fit**") + f"  \n{icon} {f.timing}  \n{size_icon} {f.size}")
-    st.caption(gap_fit.ESTIMATE_LINE)
+    st.caption(t(gap_fit.ESTIMATE_LINE))
 
 
 def show_call(c: dict, deadline_note: str) -> None:
@@ -824,7 +824,7 @@ with tab_draft, guarded(mark("Draft")):
             st.caption(online.budget_line(BUDGET))
         if has_draft:
             res_ = stored["result"]
-            st.warning(drafting.DISCLAIMER["en"])
+            st.warning(drafting.DISCLAIMER[i18n.current()])
             st.info(t("**This run:** ") + res_.cost.line())
             for n in res_.rules.notes:
                 st.warning(n)
@@ -850,9 +850,9 @@ with tab_draft, guarded(mark("Draft")):
                     st.markdown(f"**{t(g)}**\n" + "\n".join(f"- {q}" for q in res_.questions[g]))
             d1, d2 = st.columns(2)
             base = f"draft_{c.get('bdns_code') or c.get('id')}_{lang}"
-            d1.download_button(t("Download .md"), drafting.export(c, lang, texts, res_.questions, "md"),
+            d1.download_button(t("Download .md"), drafting.export(c, lang, texts, res_.questions, "md", qlang=res_.ui_language),
                                file_name=base + ".md", mime="text/markdown")
-            d2.download_button(t("Download .txt"), drafting.export(c, lang, texts, res_.questions, "txt"),
+            d2.download_button(t("Download .txt"), drafting.export(c, lang, texts, res_.questions, "txt", qlang=res_.ui_language),
                                file_name=base + ".txt", mime="text/plain")
 
 
