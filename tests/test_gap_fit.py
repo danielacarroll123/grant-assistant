@@ -133,3 +133,39 @@ def test_sort_by_timing_puts_calls_closing_soon_last():
              bdns(4, end=fg.add_months(fg.add_months(R.runs_out, 3), -R.lead_months).isoformat())]
     out = gf.sort_calls(calls, gf.SORT_TIMING, R, TODAY)
     assert [c["bdns_code"] for c in out] == ["1002", "1004", "1001", "1003"]   # in time, late, then the two too-soon ones
+
+
+# ------------------------------------------------------------------ Step F5: amount sought and partners
+
+
+def test_size_uses_the_amount_sought_instead_of_the_gap_when_it_is_set():
+    c = eu(1)
+    c.update(min_grant=None, max_grant=20_000)
+    sought = {"amount": 80_000}
+    f = gf.assess(c, R, needs=sought)
+    assert "25%" in f.size and "the amount you are seeking" in f.size and "your gap" not in f.size
+    assert "your gap" in gf.assess(c, R).size                                  # no amount: the gap, as before
+    c.update(min_grant=90_000, max_grant=120_000)
+    f = gf.assess(c, R, needs=sought)
+    assert f.size_level == "warn" and "above the amount you are seeking" in f.size
+    c.update(min_grant=10_000, max_grant=200_000)
+    assert "the whole amount you are seeking" in gf.assess(c, R, needs=sought).size
+
+
+def test_bdns_budget_below_the_amount_sought_is_a_warning():
+    f = gf.assess(bdns(1, budget=50_000), R, needs={"amount": 400_000})
+    assert f.size_level == "warn" and "smaller than the amount you are seeking" in f.size
+    assert gf.assess(bdns(1, budget=50_000), R, needs={"amount": 0}).size_level == "info"
+
+
+def test_amount_sought_works_without_a_calculated_gap():
+    c = eu(1)
+    c.update(min_grant=None, max_grant=20_000)
+    assert "25%" in gf.assess(c, None, needs={"amount": 80_000}).size
+
+
+def test_eu_call_with_partners_no_gets_a_note_but_not_bdns_and_not_maybe():
+    assert gf.assess(eu(1), R, needs={"partners": "no"}).partners_note.startswith("EU calls usually need partners")
+    assert gf.assess(bdns(1), R, needs={"partners": "no"}).partners_note == ""
+    assert gf.assess(eu(1), R, needs={"partners": "maybe"}).partners_note == ""
+    assert gf.assess(eu(1), R).partners_note == ""

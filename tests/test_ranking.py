@@ -7,6 +7,7 @@ import pytest
 
 import cost_log
 import guardrails as gr
+import profile_store as ps
 import ranking as rk
 from tests.fakes import FakeClient, ids_in_request, make_response, ranking_json
 
@@ -410,3 +411,31 @@ def test_a_paid_run_is_added_to_the_session_spend_and_total(tmp_path):
     res = rk.rank(PROFILE, GAP, [bdns(1)], [], today=TODAY, client=client, cache_dir=tmp_path / "c", log_path=log, budget=budget)
     assert budget.session_spent == pytest.approx(res.cost.cost_usd) and res.cost.cost_usd > 0
     assert cost_log.total_spent(log) == pytest.approx(res.cost.cost_usd)
+
+
+# ------------------------------------------------------------------ Step F5: funding needs reach the AI only when chosen
+
+NEEDS = {"type": "running", "amount": 30000, "cofunding": "10", "partners": "no", "note": "core staff"}
+
+
+def test_default_needs_change_nothing_in_the_prompt_or_the_cache_key():
+    plain = {**PROFILE}
+    with_default = {**PROFILE, "funding_needs": dict(ps.DEFAULT_NEEDS)}
+    assert rk.profile_view(plain) == rk.profile_view(with_default) and "funding_sought" not in rk.profile_view(with_default)
+    items = rk.select_candidates([bdns(1)], [], PROFILE, TODAY).items
+    assert rk.build_messages(with_default, GAP, items) == rk.build_messages(plain, GAP, items)
+    assert rk.cache_key("m", with_default, GAP, items) == rk.cache_key("m", plain, GAP, items)
+
+
+def test_chosen_needs_are_sent_in_words_with_a_usage_line_and_change_the_cache_key():
+    items = rk.select_candidates([bdns(1)], [], PROFILE, TODAY).items
+    chosen = {**PROFILE, "funding_needs": NEEDS}
+    view = rk.profile_view(chosen)["funding_sought"]
+    assert view == {"looking_for": "running costs (core funding of the organisation)", "cofunding_capacity": "up to 10% of the project",
+                    "open_to_partners_or_a_consortium": "no", "amount_sought_eur": 30000.0, "note": "core staff"}
+    system, user = rk.build_messages(chosen, GAP, items)
+    assert system.startswith(rk.SYSTEM_PROMPT) and rk.NEEDS_LINE in system and '"funding_sought"' in user
+    assert rk.cache_key("m", chosen, GAP, items) != rk.cache_key("m", PROFILE, GAP, items)
+    other = {**PROFILE, "funding_needs": {**NEEDS, "type": "project"}}
+    assert rk.cache_key("m", chosen, GAP, items) != rk.cache_key("m", other, GAP, items)
+    assert "SECRET-ORG-NAME" not in user

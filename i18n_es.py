@@ -326,17 +326,17 @@ ES: dict[str, str] = {
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: aproximadamente {n} mes sin cubrir.",
     " The date to apply by ({date}) has already passed, so no call can close in time for the current gap.":
         " La fecha límite para solicitar ({date}) ya ha pasado, así que ninguna convocatoria puede cerrar a tiempo para la necesidad de financiación actual.",
-    "The whole budget of this call ({total}, shared by all applicants) is smaller than your gap ({gap}).":
-        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que tu necesidad de financiación ({gap}).",
+    "The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
+        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
     "Amount per grant: not in the data, check the rules.": "Importe por ayuda: no consta en los datos, consulta las bases.",
     "Grant size: not stated.": "Importe de la ayuda: no consta.",
     "Grant size per project: {range}.": "Importe de la ayuda por proyecto: {range}.",
-    "Grant size per project: {range}. Covers at most about {share} of your gap ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de tu necesidad de financiación ({gap}).",
-    "Grant size per project: {range}. The minimum is above your gap ({gap}): more than you need.":
-        "Importe de la ayuda por proyecto: {range}. El mínimo supera tu necesidad de financiación ({gap}): más de lo que necesitas.",
-    "Grant size per project: {range}. Could cover your whole gap ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Podría cubrir toda tu necesidad de financiación ({gap}).",
+    "Grant size per project: {range}. Covers at most about {share} of {what} ({gap}).":
+        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de {what} ({gap}).",
+    "Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.":
+        "Importe de la ayuda por proyecto: {range}. El mínimo supera {what} ({gap}): más de lo que necesitas.",
+    "Grant size per project: {range}. Could cover {whole} ({gap}).":
+        "Importe de la ayuda por proyecto: {range}. Podría cubrir {whole} ({gap}).",
     # --- guardrails, online, cost_log
     "today": "hoy",
     "tomorrow": "mañana",
@@ -560,4 +560,15 @@ ES: dict[str, str] = {
         "Una cifra que dio la IA ({field}) no figura en el documento y se ha descartado.",
     "The budget in your document is in another currency ({currency}) - please enter it in euros.":
         "El presupuesto de tu documento está en otra moneda ({currency}): introdúcelo en euros.",
+    "your gap": "tu necesidad de financiación",
+    "the amount you are seeking": "la cantidad que buscas",
+    "your whole gap": "toda tu necesidad de financiación",
+    "the whole amount you are seeking": "toda la cantidad que buscas",
+    "EU calls usually need partners from several countries, and you said you do not want partners.":
+        "Las convocatorias de la UE suelen requerir socios de varios países, y has indicado que no quieres socios.",
+    "The amount you are looking for must be a number, 0 or more.": "La cantidad que buscas debe ser un número, 0 o más.",
+    "The call seems to require co-funding, and you said you cannot offer any: check how much is required.":
+        "La convocatoria parece exigir cofinanciación y has indicado que no puedes aportar ninguna: comprueba cuánto se exige.",
+    "The call seems to need partners or a consortium, and you said you do not want partners.":
+        "La convocatoria parece requerir socios o un consorcio y has indicado que no quieres socios.",
 }
