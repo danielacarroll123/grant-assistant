@@ -30,7 +30,7 @@ def test_no_grants_whole_budget_is_the_gap_and_apply_asap():
     assert r.gap == 100_000 and r.confirmed == 0
     assert r.runs_out == TODAY            # nothing covers the budget, so it "runs out" today
     assert r.apply_asap and r.apply_by is None
-    assert "as soon as possible" in fg.headline(r)
+    assert "faster routes" in fg.headline(r) and r.too_close
 
 
 def test_fully_funded_for_the_year_has_no_gap():
@@ -112,7 +112,7 @@ def test_apply_by_date_in_the_past_shows_warning_not_a_date():
     r = fg.compute_gap(100_000, [g(100_000, "2027-02-11")], TODAY)   # runs out Feb 2027, lead 6m -> Aug 2026
     assert r.apply_asap and r.apply_by is None
     assert r.apply_by_computed < TODAY
-    assert "as soon as possible" in fg.headline(r) and "2026" not in fg.headline(r)
+    assert "faster routes" in fg.headline(r) and "2026" not in fg.headline(r)
 
 
 def test_lead_time_is_adjustable():
@@ -130,7 +130,7 @@ def test_lead_time_is_adjustable():
 def test_zero_budget_has_nothing_to_fund():
     r = fg.compute_gap(0, [], TODAY)
     assert r.gap == 0 and r.runs_out is None and r.apply_by is None and not r.apply_asap
-    assert "Enter an annual budget" in fg.headline(r)
+    assert "Enter the amount you are looking for" in fg.headline(r)
 
 
 # ---- wrong inputs ---------------------------------------------------------------------------

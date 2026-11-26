@@ -30,7 +30,7 @@ def load_example(at):
 
 def test_empty_start_asks_for_a_budget(app):
     assert not app.exception
-    assert any("Enter an annual budget" in i.value for i in app.info)
+    assert any("Enter the amount you are looking for" in i.value for i in app.info)
 
 
 def test_example_profile_shows_need_and_apply_by_date(app):
@@ -45,13 +45,13 @@ def test_example_profile_shows_need_and_apply_by_date(app):
 def test_budget_without_funding_warns_to_apply_asap(app):
     app.number_input(key="p_budget").set_value(60000).run()
     assert not app.exception
-    assert any("as soon as possible" in w.value for w in app.warning)
+    assert any("faster routes" in w.value for w in app.warning)
 
 
 def test_lead_time_change_updates_result(app):
     at = load_example(app)
     at.number_input(key="p_lead").set_value(12).run()
-    assert any("as soon as possible" in w.value for w in at.warning)
+    assert any("faster routes" in w.value for w in at.warning)
 
 
 def test_loading_example_prefills_keywords_and_region_but_only_topics(app):

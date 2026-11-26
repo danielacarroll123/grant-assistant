@@ -163,7 +163,7 @@ def show_closing(c: dict) -> None:
 
 def show_gap_fit(c: dict) -> None:
     """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated."""
-    if not gap_fit.usable(result):
+    if not gap_fit.showable(result):
         return
     f = gap_fit.assess(c, result, needs=current_needs())
     icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
@@ -454,16 +454,6 @@ def current_needs() -> dict:
         return dict(ps.DEFAULT_NEEDS)
 
 
-def quick_gap():
-    """The funding gap from the form as it is now (None when it cannot be calculated). Used for one note on the form."""
-    try:
-        grants, errors = fg.clean_grants(st.session_state.get("p_funding_current", []))
-        return None if errors else fg.compute_gap(st.session_state.get("p_budget"), grants, date.today(),
-                                                 int(st.session_state.get("p_lead") or fg.DEFAULT_LEAD_MONTHS))
-    except (fg.FundingGapError, TypeError, ValueError):
-        return None
-
-
 @safe_callback
 def load_selected_profile() -> None:
     try:
@@ -751,14 +741,12 @@ with tab_gap, guarded(mark("Funding needs")):
     st.date_input(t("Date you need the money by"), value=None, key="n_need_by", format="YYYY-MM-DD",
                   help=t("Optional. Grant money arrives months after the deadline: the apply-by date is this date "
                          "minus the lead time below."))
-    _qg, _amount = quick_gap(), st.session_state.get("n_amount") or 0
-    if _qg is not None and _amount and _amount > _qg.gap > 0:
-        st.caption(t("The amount you are looking for is more than your funding gap ({gap}).", gap=i18n.money(_qg.gap)))
 
 
     st.caption(t("Annual budget from your profile: **€{budget}**. "
                  "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))
     st.markdown(t("**Current funding**"))
+    st.caption(t("Used only when you give no amount above: then the gap is your annual budget minus this funding."))
     edited = st.data_editor(
         st.session_state["p_funding_initial"], num_rows="dynamic", width="stretch",
         key=f"funding_editor_{st.session_state['editor_version']}",
@@ -776,46 +764,64 @@ with tab_gap, guarded(mark("Funding needs")):
 
     lead = st.number_input(t("Lead time (months)"), min_value=0, max_value=fg.MAX_LEAD_MONTHS, step=1, key="p_lead",
                            help=t("Grant money arrives months after the deadline. The apply-by date is the date "
-                                  "your money runs out minus this lead time."))
+                                  "you need the money by (or, without one, the date your money runs out) minus this lead time."))
 
     grants, row_errors = fg.clean_grants(rows)
     if row_errors:
         st.warning(t("These rows are ignored in the calculation until you fix them:") + "\n\n"
                    + "\n".join(f"- {e}" for e in row_errors))
+    _needs = current_needs()
     try:
-        result = fg.compute_gap(st.session_state["p_budget"], grants, date.today(), int(lead))
+        result = fg.compute_gap(st.session_state["p_budget"], grants, date.today(), int(lead),
+                                amount_requested=_needs["amount"], need_by=_needs["need_by"])
     except fg.FundingGapError as e:
         result = None
         st.error(str(e))
 
     if result is not None:
-        (st.warning if result.apply_asap else st.info if result.budget == 0 else st.success)(fg.headline(result))
-        if result.budget > 0:
-            m = st.columns(4)
-            m[0].metric(t("Funding gap (12 months)"), i18n.money(result.gap))
-            m[1].metric(t("Confirmed funding (12 months)"), i18n.money(result.confirmed))
-            m[2].metric(t("Money runs out"), fg.fmt_date(result.runs_out))
-            m[3].metric(t("Apply by"), t("As soon as possible") if result.apply_asap else fg.fmt_date(result.apply_by))
-            st.caption(fg.assumptions_line(result.lead_months))
+        no_input = result.source == "budget" and result.budget == 0
+        (st.warning if result.too_close else st.info if no_input or result.runs_out is None else st.success)(fg.headline(result))
+        if result.too_close:
+            st.markdown("\n".join(f"- {r}" for r in fg.faster_routes()))
+        if not no_input:
+            apply_text = t("Too soon for a grant") if result.too_close else fg.fmt_date(result.apply_by) if result.apply_by else "–"
+            need_text = fg.fmt_date(result.runs_out) if result.runs_out else "–"
+            m = st.columns(4 if result.source == "budget" else 3)
+            if result.source == "budget":
+                m[0].metric(t("Funding gap (12 months)"), i18n.money(result.gap))
+                m[1].metric(t("Confirmed funding (12 months)"), i18n.money(result.confirmed))
+                m[2].metric(t("Money runs out") if result.need_by is None else t("Need by"), need_text)
+                m[3].metric(t("Apply by"), apply_text)
+                st.caption(fg.assumptions_line(result.lead_months))
+            else:
+                m[0].metric(t("Amount you need"), i18n.money(result.gap))
+                m[1].metric(t("Need by"), need_text)
+                m[2].metric(t("Apply by"), apply_text)
             with st.expander(t("How was this calculated?")):
-                st.markdown(
-                    t("- Budget for the next 12 months ({start} to {end}): **€{budget}**", start=fg.fmt_date(result.today),
-                      end=fg.fmt_date(result.window_end), budget=i18n.num(result.budget)) + "\n"
-                    + t("- Confirmed funding inside that window (table below): **€{confirmed}**",
-                        confirmed=i18n.num(result.confirmed)) + "\n"
-                    + t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=i18n.num(result.gap)) + "\n"
-                    + t("- Money runs out on **{date}**: the first day the funding received "
-                        "since today is lower than the spending since today", date=fg.fmt_date(result.runs_out)) + "\n"
-                    + t("- Apply by = that date − {months} months = ", months=result.lead_months)
-                    + (t("**already in the past: apply as soon as possible**") if result.apply_asap
-                       else f"**{fg.fmt_date(result.apply_by)}**"))
-                if result.lines:
+                if result.source == "requested":
+                    lines_ = [t("- Need = the amount you are looking for: **€{gap}**. Funding you already have is not subtracted, "
+                                "because you asked for a specific amount.", gap=i18n.num(result.gap)),
+                              t("- Date you need the money by: **{date}**", date=need_text)]
+                else:
+                    lines_ = [t("- Budget for the next 12 months ({start} to {end}): **€{budget}**", start=fg.fmt_date(result.today),
+                                end=fg.fmt_date(result.window_end), budget=i18n.num(result.budget)),
+                              t("- Confirmed funding inside that window (table below): **€{confirmed}**",
+                                confirmed=i18n.num(result.confirmed)),
+                              t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=i18n.num(result.gap)),
+                              (t("- Date you need the money by: **{date}**", date=need_text) if result.need_by else
+                               t("- Money runs out on **{date}**: the first day the funding received "
+                                 "since today is lower than the spending since today", date=need_text))]
+                lines_.append(t("- Apply by = that date − {months} months = ", months=result.lead_months)
+                              + (t("**too soon: the date would already be in the past**") if result.too_close
+                                 else f"**{apply_text}**"))
+                st.markdown("\n".join(lines_))
+                if result.lines and result.source == "budget":
                     st.table([{t("Grant"): ln.name, t("Amount"): i18n.money(ln.amount),
                                t("Period used"): t("{start} to {end}", start=fg.fmt_date(ln.start), end=fg.fmt_date(ln.end))
                                                  + (t(" (start assumed)") if ln.start_assumed else ""),
                                t("Counted in the 12 months"): i18n.money(ln.counted), t("Note"): ln.note}
                               for ln in result.lines])
-                else:
+                elif result.source == "budget":
                     st.write(t("No funding listed yet: the whole budget is the gap."))
 
     nav(1)

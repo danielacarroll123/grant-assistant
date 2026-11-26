@@ -55,7 +55,13 @@ def months_between(start: date, end: date) -> int:
 
 
 def usable(result) -> bool:
-    return result is not None and result.budget > 0 and result.runs_out is not None
+    return (result is not None and result.runs_out is not None
+            and (result.budget > 0 or getattr(result, "source", "budget") == "requested"))
+
+
+def showable(result) -> bool:
+    """Show the gap-fit block when there is something to say: a need amount (size) or dates (timing)."""
+    return result is not None and (usable(result) or result.gap > 0)
 
 
 def too_soon(call: dict, today: date) -> bool:
@@ -65,7 +71,9 @@ def too_soon(call: dict, today: date) -> bool:
 
 def timing(call: dict, result, today: date | None = None) -> tuple[str, str, int | None]:
     if not usable(result):
-        return t("Calculate your funding gap (tab 2) to see how this call fits in time."), "unknown", None
+        if result is not None and result.gap > 0 and result.runs_out is None:
+            return t("Add the date you need the money by (step 2) to see how this call fits in time."), "unknown", None
+        return t("Fill in your funding needs (step 2) to see how this call fits in time."), "unknown", None
     deadline = gr.call_deadline(call)
     if deadline is None:
         return t("No valid deadline: the timing cannot be estimated."), "unknown", None
@@ -82,8 +90,7 @@ def timing(call: dict, result, today: date | None = None) -> tuple[str, str, int
             if n != 1 else
             t("Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered month.", arrival=arr, out=out, n=n))
     if result.apply_asap:
-        text += t(" The date to apply by ({date}) has already passed, "
-                  "so no call can close in time for the current gap.", date=fg.fmt_date(result.apply_by_computed))
+        text += t(" Your need date is closer than the lead time, so a public grant alone will probably not arrive in time.")
     return text, "late", n
 
 
@@ -98,7 +105,7 @@ def amount_sought(needs: dict | None) -> float | None:
 def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
     """Grant size against the amount the NGO is looking for (Step F5), or against the funding gap when none is given."""
     sought = amount_sought(needs)
-    gap = sought or (result.gap if usable(result) else None)
+    gap = sought or (result.gap if result is not None and result.gap > 0 else None)
     what = t("the amount you are seeking") if sought else t("your gap")
     whole = t("the whole amount you are seeking") if sought else t("your whole gap")
     if "bdns_code" in call:

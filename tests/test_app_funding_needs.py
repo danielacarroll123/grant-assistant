@@ -63,16 +63,6 @@ def test_choices_are_saved_in_the_profile_json_and_load_again(env):
     assert at2.session_state["n_type"] == "running" and at2.session_state["n_partners"] == "no" and at2.session_state["n_amount"] == 30000.0
 
 
-def test_amount_above_the_gap_gets_a_note_on_the_form_only(env):
-    at = start(env)
-    at.number_input(key="n_amount").set_value(500000.0).run()
-    assert any("more than your funding gap" in c.value for c in at.caption)
-    at.session_state["result"] = (bdns.SearchResult(open_calls=[make_call(1, type="Concurrencia competitiva", text_start=None, text_end=None)], searched=1), ["x"], [])
-    at.run()
-    cards = [m.value for m in at.markdown if m.value.startswith("**Funding gap fit**")]
-    assert cards and not any("more than your funding gap" in c for c in cards)
-
-
 def test_eu_card_warns_when_the_ngo_does_not_want_partners(env):
     at = start(env)
     c = make_eu(1)

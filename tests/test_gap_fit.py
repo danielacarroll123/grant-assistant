@@ -50,13 +50,13 @@ def test_apply_by_already_passed_is_said_clearly():
     r = res(100_000, [], lead=6)                  # no grants: runs out today, apply-by passed
     assert r.apply_asap
     f = gf.assess(bdns(1, end="2027-01-15"), r)
-    assert f.timing_level == "late" and "already passed" in f.timing
+    assert f.timing_level == "late" and "closer than the lead time" in f.timing
 
 
 def test_no_gap_result_or_no_budget_asks_for_the_calculation():
     for r in (None, res(0)):
         f = gf.assess(bdns(1), r)
-        assert f.timing_level == "unknown" and f.uncovered_months is None and "Calculate your funding gap" in f.timing
+        assert f.timing_level == "unknown" and f.uncovered_months is None and "Fill in your funding needs" in f.timing
 
 
 def test_call_without_a_valid_deadline_is_not_estimated():
