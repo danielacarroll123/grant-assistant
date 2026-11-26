@@ -526,3 +526,21 @@ Run A2: identical profile and settings as A ("specific project", partners "maybe
 
 **How we tested it**
 - `pytest`: 493 pass (473 before). Not run: a real browser session, real API calls.
+
+
+---
+
+## 26 Nov 2026: Iteration batch 2, flow and funding needs (branch `iteration`, on top of `iter-1-trust`)
+
+**What we asked**: steps as a timeline with Next / Back (5 steps); step 2 "Funding needs" (the gap plus "What funding are you looking for?" moved out of Profile, plus "Date you need the money by"); the funding-gap fix (the need is the amount requested, apply-by = need date minus lead time, never a past apply-by date as the main message, faster routes); "What will the money be used for?" (multi-select) replacing the funding type; exact co-funding with a calculated percentage. Old profiles must load.
+
+**What the agent did**
+- Steps: `st.tabs(..., key="step_tab", on_change="rerun")` is the step bar, so all steps are still computed on every run (no widget state is lost, which a "render only the current step" design would lose). Next / Back / the checklist buttons only set `step_tab` in a callback; the old JavaScript link is gone. The step number is remembered (`step_idx`) so a language switch keeps the step. A one-line timeline above shows done / current / to do.
+- `funding_gap.compute_gap(..., amount_requested, need_by)`: requested amount = the need (confirmed grants are not subtracted); the budget model is used only without an amount; an explicit date beats the model's runs-out date; `too_close` replaces "apply as soon as possible". `headline()` never prints a past apply-by date; `faster_routes()` and `other_routes()` give the bullets.
+- `profile_store`: `uses` (7 fixed values), `need_by`, `project_budget`, `cofunding_amount`, `cofunding_percent()`; old `type` becomes `uses` (project -> programme, running -> running_costs, equipment -> equipment); the old co-funding bands are dropped (no euros can be guessed from "25%"). `ranking.needs_view`, the draft prompt (one paragraph per use) and the draft questions use the new fields; the need date is never sent to the AI (it does not judge dates). `profile_doc` pre-selects a use from the document's "type" and no longer asks for co-funding.
+
+**What went wrong / open points**
+- The old model made the gap equal the whole budget when no grants were listed and money "ran out today", so the apply-by date was always in the past. Now a budget-only need without a date reports "your current funding is already short" with the faster routes instead.
+- With an amount but no date there is no timing on the cards, only the size line (`gap_fit.showable`).
+- AppTest cannot re-run a page after a language switch when a selectbox has translated option labels (a test-tool limit), so the language test sets the session state directly.
+- Tests: 518 pass. No paid calls in this batch.
