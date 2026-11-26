@@ -86,7 +86,7 @@ def test_switching_to_spanish_translates_tabs_cards_and_messages_without_a_crash
     at = start("es")
     assert not at.exception and at.radio(key="ui_lang").value == "es"
     assert [t.label for t in at.tabs] == ["1 · Perfil", "2 · Necesidad de financiación", "3 · Búsqueda", "4 · Priorizar",
-                                          "5 · Borrador", "Costes"]
+                                          "5 · Borrador"]
     assert any(h.value == "Ajustes avanzados" for h in at.sidebar.header)
     text = " ".join(all_text(at))
     for fragment in ("Encaje con tu necesidad de financiación", "convocatoria(s) abierta(s)", "Estimación: fecha límite + tu plazo de cobro; no es una garantía."):

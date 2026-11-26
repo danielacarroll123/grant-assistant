@@ -104,7 +104,7 @@ def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
     if "bdns_code" in call:
         total = _num(call.get("budget"))
         if gap and total is not None and total < gap:
-            return (t("The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).",
+            return (t("Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).",
                       total=_money(total), what=what, gap=_money(gap)), "warn")
         return t("Amount per grant: not in the data, check the rules."), "info"
     lo, hi = _num(call.get("min_grant")), _num(call.get("max_grant"))
@@ -115,7 +115,7 @@ def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
     if not gap:
         return t("Grant size per project: {range}.", range=rng), "info"
     if hi is not None and hi < gap:
-        return t("Grant size per project: {range}. Covers at most about {share} of {what} ({gap}).", range=rng,
+        return t("Grant size per project: {range}. Smaller than what you need: could cover part of it (at most about {share} of {what}, {gap}).", range=rng,
                  share=f"{hi / gap:.0%}", what=what, gap=_money(gap)), "info"
     if lo is not None and lo > gap:
         return t("Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.",

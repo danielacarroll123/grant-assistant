@@ -70,6 +70,7 @@ def test_click_fills_empty_fields_marks_them_and_saves_nothing(env, tmp_path):
     assert any("filled from your document - please review" in l for l in labels)
     assert any("from your document - check" in l for l in labels if "budget" in l.lower())
     assert not (tmp_path / "profiles").exists() or not list((tmp_path / "profiles").glob("*"))      # nothing saved
+    at.checkbox(key="dev_view").check().run()          # the cost line is Developer view only
     read_button(at).click().run()
     assert env.n_calls == 1 and any("From cache" in c.value for c in at.caption)
 
@@ -122,6 +123,7 @@ def test_injection_through_the_app_does_not_change_the_budget(env):
 
 def test_costs_tab_has_a_profile_row(env):
     at = start()
+    at.checkbox(key="dev_view").check().run()
     upload(at, make_pdf([REPORT_LINES]))
     read_button(at).click().run()
     rows = [r for t in at.table for r in t.value.to_dict("records")]

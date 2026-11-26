@@ -76,15 +76,19 @@ def test_connection_check_when_all_is_well_shows_no_warning(env, monkeypatch):
 def test_the_sidebar_says_whether_the_ai_key_is_there(env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not any("AI key" in c.value for c in at.caption)       # Developer view only
+    at.checkbox(key="dev_view").check().run()
     assert any("AI key: found" in c.value and "claude-haiku-5-5" in c.value for c in at.caption)
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     at = AppTest.from_file(APP, default_timeout=60).run()
+    at.checkbox(key="dev_view").check().run()
     assert any("AI key: NOT found" in c.value for c in at.caption)
 
 
 def test_invalid_ai_model_setting_is_a_message_not_a_crash(env, monkeypatch):
     monkeypatch.setenv("AI_MODEL", "claude-nonsense")
     at = start()
+    at.checkbox(key="dev_view").check().run()
     assert not at.exception and any("invalid AI_MODEL" in c.value for c in at.caption)
 
 
@@ -94,7 +98,7 @@ def test_bdns_search_failure_is_a_message_with_a_sample_button(env, monkeypatch)
     def down(*a, **k):
         raise bdns.BDNSError("BDNS did not answer in time. Try again in a moment.")
     monkeypatch.setattr(bdns, "find_calls", down)
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    at = start()
     next(b for b in at.button if b.label == "Search").click().run()
     assert not at.exception and any("Search failed: BDNS did not answer" in e.value for e in at.error)
     next(b for b in at.button if b.label == "Use the saved sample data instead").click().run()
@@ -106,7 +110,7 @@ def test_eu_search_failure_keeps_spanish_results_and_offers_the_sample(env, monk
     def down(*a, **k):
         raise eu_portal.EUPortalError("The EU portal did not answer in time.")
     monkeypatch.setattr(eu_portal, "find_calls", down)
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    at = start()
     next(t for t in at.text_input if t.label.startswith("EU portal keywords")).set_value("social inclusion")
     next(b for b in at.button if b.label == "Search").click().run()
     assert not at.exception and any("EU search failed" in e.value for e in at.error)
@@ -132,7 +136,7 @@ def test_the_rest_of_the_page_still_works_after_a_tab_failed(env, monkeypatch):
     at = start()
     monkeypatch.setattr(ps, "normalise", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
     rank_button(at).click().run()
-    assert len(at.tabs) == 6 and any(b.label == "Search" for b in at.button)    # the other tabs are intact
+    assert len(at.tabs) == 5 and any(b.label == "Search" for b in at.button)    # the other tabs are intact
     assert any(b.label == "Rank with AI" for b in at.button)                    # and this one is still usable
 
 
@@ -143,7 +147,7 @@ def test_an_error_inside_a_button_callback_is_a_message_too(env, monkeypatch, ca
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
     with caplog.at_level(logging.ERROR, logger="grant_finder"):
-        at.button[0].click().run()
+        next(b for b in at.button if b.label == "Load").click().run()
     assert not at.exception
     assert any("Something went wrong (RuntimeError)" in e.value for e in at.error)
     assert "ZZZ999" not in caplog.text and "ZZZ999" not in " ".join(e.value for e in at.error)
@@ -165,6 +169,8 @@ def tables_text(at):
 
 def test_costs_tab_with_no_runs_is_not_empty_or_broken(env):
     at = AppTest.from_file(APP, default_timeout=60).run()
+    assert len(at.tabs) == 5                                       # the Costs tab is Developer view only
+    at.checkbox(key="dev_view").check().run()
     assert not at.exception and len(at.tabs) == 6
     txt = tables_text(at)
     assert "3 · Search" in txt and "0.0000 (free)" in txt and "4 · Rank" in txt and "5 · Draft" in txt
@@ -174,6 +180,7 @@ def test_costs_tab_with_no_runs_is_not_empty_or_broken(env):
 
 def test_costs_tab_shows_per_step_totals_and_cost_per_task_after_runs(env):
     at = start()
+    at.checkbox(key="dev_view").check().run()
     rank_button(at).click().run()
     txt = tables_text(at)
     assert "4 · Rank" in txt and "Billed runs" in txt

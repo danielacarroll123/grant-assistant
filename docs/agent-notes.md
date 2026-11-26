@@ -504,3 +504,25 @@ Run A2: identical profile and settings as A ("specific project", partners "maybe
 - **Scores:** between two identical runs the scores of the five comparable calls moved by 0 to 15 points (mean 6.0); between A and B they moved by 0 to 15 points (mean 6.0). The biggest A/B change (Diputació, 60 to 45) is exactly the size of the A/A change (60 to 45).
 - **Conclusion for the report:** with Haiku and about 20 calls, the effect of the funding-type setting on the fit scores is **not distinguishable from run-to-run noise** in this test (one profile, one day, short call data). What the settings reliably do is change the wording of the reasons ("check whether running costs are covered") and the prompts, cache keys, cards and draft instructions around them. A real test of the benefit would need many repeated runs per setting or calls with fuller text; we have not done it. The AI still returns "unknown" for co-funding and consortium for almost every call because the short call data does not contain them.
 - Cost of the whole comparison: three Rank runs, $0.0049 + $0.0024 = $0.0073.
+
+
+---
+
+## 26 Nov 2026: Iteration 1 (batch 1 of 4), trust fixes after user testing (branch `iter-1-trust`)
+
+**What we asked**
+- After user testing (average 49.7/100; trust good, relevance and usefulness weak): (1) loading, uploading or document-filling a profile clears search results, ranking, chosen grant and draft; plain edits keep the results but warn "Your profile changed since these results - run again to update" on Search, Rank and Draft; "Results for: [name]" on Rank and Draft. (2) Minimum profile (mission, region, focus areas, budget or amount sought) before Search and Rank, as ONE checklist with a link back to Profile; keyword prompt limited to topics present in the profile. (3) Developer view switch (off by default, also online) for tokens, model names, spending limits, cost boxes and the Costs tab. (4) No magnifying glass in title and page icon. (5) Profile page: "Upload a document about your NGO (PDF)" or "Fill in the form yourself"; the saved-profile load and JSON upload become a smaller "Continue with a saved profile" block. (6) "Smaller than what you need: could cover part of it" on small grants (never hidden); BDNS funding instrument on each Spanish card.
+
+**What the agent did**
+- `app.py`: `reset_results()` (called by `apply_profile_to_state`, so saved-profile load, JSON upload and the example all clear; also after a document fill) and a profile fingerprint (`stamp` / `show_stale`) saved when a search, ranking or draft is made; an edit changes the fingerprint, so the old results stay and a warning appears. `DEV` switch in the sidebar; the Costs tab is only created in the Developer view. `show_missing()` is the single checklist. Instrument comes from `instrumentos` in the BDNS detail we already fetch (`bdns.to_call` -> `instruments`), no extra call; known words become Grant / Loan / Prize / Guarantee, anything else is shown as the call words.
+- `profile_store.missing_for_search`, `gap_fit.size` (new wording, also for the BDNS "whole budget below the need" case), `keywords.py` (new rule, `PROMPT_VERSION` 3 so cached suggestions from the old prompt are not reused), English and Spanish texts. Texts that named the model ("Claude Haiku", "AI model: ...") were rewritten without it.
+- Tests: 20 new in `tests/test_app_iteration1.py` (fake client, no paid calls); about 35 existing app tests adjusted: the Load button is found by label (the document button is now first on the page), and cost / model / spending checks switch the Developer view on first (and check that they are hidden before).
+
+**What went wrong / open points**
+- Streamlit cannot switch tabs from Python. The "link back to Profile" is a small `st.iframe` snippet that clicks the first tab in the page (`window.parent`). It is covered only by AppTest (which does not run JavaScript): **check it once in a real browser**. The checklist text names the tab anyway.
+- `st.components.v1.html` is deprecated in Streamlit 1.67, so `st.iframe` is used.
+- The keyword prompt change is not evaluated with real calls (no paid calls in this batch); it only has a prompt-content test.
+- The document upload and the "Fill in the form yourself" box are side by side; on a narrow screen they stack.
+
+**How we tested it**
+- `pytest`: 493 pass (473 before). Not run: a real browser session, real API calls.

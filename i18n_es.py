@@ -141,8 +141,8 @@ ES: dict[str, str] = {
     "Copies the focus areas into the keyword box. You can still edit them. Only these keywords are sent to the search, never names, budgets or funding.":
         "Copia las áreas de actuación en el cuadro de palabras clave. Aún puedes editarlas. Solo estas palabras clave se envían a la búsqueda, nunca nombres, presupuestos ni financiación.",
     "Suggest keywords from my profile (AI)": "Sugerir palabras clave a partir de mi perfil (IA)",
-    "Sends only your mission, focus areas and project idea to Claude Haiku (not the name, budget or funding). Fills both keyword boxes with topic words; you can edit them before searching.":
-        "Envía solo tu misión, áreas de actuación e idea de proyecto a Claude Haiku (no el nombre, el presupuesto ni la financiación). Rellena los dos cuadros de palabras clave con palabras temáticas; puedes editarlas antes de buscar.",
+    "Sends only your mission, focus areas and project idea to Claude (not the name, budget or funding). Fills both keyword boxes with topic words; you can edit them before searching.":
+        "Envía solo tu misión, áreas de actuación e idea de proyecto a Claude (no el nombre, el presupuesto ni la financiación). Rellena los dos cuadros de palabras clave con palabras temáticas; puedes editarlas antes de buscar.",
     "**Suggestion:** ": "**Sugerencia:** ",
     "Removed by the app's checks: ": "Eliminadas por las comprobaciones de la aplicación: ",
     "Keywords (comma-separated, one search per keyword)": "Palabras clave (separadas por comas, una búsqueda por palabra)",
@@ -242,8 +242,8 @@ ES: dict[str, str] = {
     # --- rank tab
     "To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). Your organisation name is not sent.":
         "Para priorizar, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas se envían a Claude (Anthropic). El nombre de tu entidad no se envía.",
-    "AI model: `{model}`. The AI only recommends: you choose the grant. Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.":
-        "Modelo de IA: `{model}`. La IA solo recomienda: tú eliges la subvención. Los plazos y los enlaces los comprueba la aplicación, no la IA. Los textos de las convocatorias se tratan como datos no fiables.",
+    "The AI only recommends: you choose the grant. Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.":
+        "La IA solo recomienda: tú eliges la subvención. Los plazos y los enlaces los comprueba la aplicación, no la IA. Los textos de las convocatorias se tratan como datos no fiables.",
     "Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode (sample data has old calls), more months or pages, or Spanish/Catalan keywords. Calls without an end date ('verify') are not ranked.":
         "Tu búsqueda ha encontrado **0 convocatorias abiertas**, así que no hay nada que priorizar. Prueba a desmarcar el modo sin conexión (los datos de ejemplo tienen convocatorias antiguas), más meses o páginas, o palabras clave en castellano o catalán. Las convocatorias sin fecha de fin («verifica») no se priorizan.",
     "No open calls to rank yet. Run a search in the Search tab first. Calls without an end date ('verify') are not ranked.":
@@ -272,8 +272,8 @@ ES: dict[str, str] = {
         "Todavía no has elegido ninguna subvención. Elige una en **4 · Priorizar** (botón «Elegir esta subvención») y vuelve.",
     "Deadline (checked in code): **{date}**": "Plazo (comprobado por la aplicación): **{date}**",
     "not found": "no encontrado",
-    "To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. AI model: `{model}`. Section: no budget (out of scope).":
-        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Modelo de IA: `{model}`. Apartado: sin presupuesto (fuera del alcance).",
+    "To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. Section: no budget (out of scope).":
+        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Apartado: sin presupuesto (fuera del alcance).",
     "Language of the draft": "Idioma del borrador",
     "Spanish by default for Spanish calls, English for EU calls.": "Castellano por defecto para las convocatorias de España, inglés para las de la UE.",
     "Replace my edits with a new draft": "Sustituir mis ediciones por un borrador nuevo",
@@ -326,13 +326,13 @@ ES: dict[str, str] = {
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: aproximadamente {n} mes sin cubrir.",
     " The date to apply by ({date}) has already passed, so no call can close in time for the current gap.":
         " La fecha límite para solicitar ({date}) ya ha pasado, así que ninguna convocatoria puede cerrar a tiempo para la necesidad de financiación actual.",
-    "The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
-        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
+    "Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
+        "Menor de lo que necesitas: podría cubrir una parte. El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
     "Amount per grant: not in the data, check the rules.": "Importe por ayuda: no consta en los datos, consulta las bases.",
     "Grant size: not stated.": "Importe de la ayuda: no consta.",
     "Grant size per project: {range}.": "Importe de la ayuda por proyecto: {range}.",
-    "Grant size per project: {range}. Covers at most about {share} of {what} ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de {what} ({gap}).",
+    "Grant size per project: {range}. Smaller than what you need: could cover part of it (at most about {share} of {what}, {gap}).":
+        "Importe de la ayuda por proyecto: {range}. Menor de lo que necesitas: podría cubrir una parte (como máximo un {share} de {what}, {gap}).",
     "Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.":
         "Importe de la ayuda por proyecto: {range}. El mínimo supera {what} ({gap}): más de lo que necesitas.",
     "Grant size per project: {range}. Could cover {whole} ({gap}).":
@@ -512,12 +512,12 @@ ES: dict[str, str] = {
         "del documento - comprueba",
     "filled from your document - please review":
         "rellenado desde tu documento - revísalo",
-    "**Fill my profile from a document (PDF)**":
-        "**Rellenar mi perfil desde un documento (PDF)**",
+    "**Upload a document about your NGO (PDF)**":
+        "**Sube un documento sobre tu entidad (PDF)**",
     "The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents.":
         "El texto de este documento se envía a Claude (Anthropic) para rellenar el formulario. No subas documentos confidenciales.",
-    "Fill my profile from a document (PDF)":
-        "Rellenar mi perfil desde un documento (PDF)",
+    "Upload a document about your NGO (PDF)":
+        "Sube un documento sobre tu entidad (PDF)",
     "Replace what I already typed":
         "Sustituir lo que ya he escrito",
     "Read the document":
@@ -532,8 +532,8 @@ ES: dict[str, str] = {
         "Por ejemplo, una memoria anual (máx. 20 MB; se leen las 40 primeras páginas). El PDF se lee en memoria y nunca se guarda. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
     "Normally only empty fields are filled; fields that already have text are left alone.":
         "Normalmente solo se rellenan los campos vacíos; los que ya tienen texto no se tocan.",
-    "Sends the document text to Claude Haiku once (about 0.1 cents). Nothing is sent on upload.":
-        "Envía el texto del documento a Claude Haiku una vez (unos 0,1 céntimos). Al subir el archivo no se envía nada.",
+    "Sends the document text to Claude once. Nothing is sent on upload.":
+        "Envía el texto del documento a Claude una vez. Al subir el archivo no se envía nada.",
     "**Filled from your document - please review:** {fields}. Nothing is saved until you click Save or Download.":
         "**Rellenado desde tu documento - revísalo:** {fields}. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
     "Numbers taken from your document - check them: {fields}.":
@@ -613,4 +613,27 @@ ES: dict[str, str] = {
     "Optional. Leave 0 to use your funding gap.": "Opcional. Deja 0 para usar tu necesidad de financiación.",
     "A short note, for example the project in one line or what the money is for.":
         "Una nota breve, por ejemplo el proyecto en una línea o para qué es el dinero.",
+    # --- Iteration 1: trust
+    "Focus areas": "Áreas de actuación",
+    "Annual budget, or the amount you are looking for": "Presupuesto anual o la cantidad que buscas",
+    "Loan": "Préstamo",
+    "Prize": "Premio",
+    "Guarantee": "Garantía",
+    "Other aid instrument": "Otro instrumento de ayuda",
+    "**Funding instrument:** {instrument}": "**Instrumento de financiación:** {instrument}",
+    "(unnamed profile)": "(perfil sin nombre)",
+    "Developer view": "Vista de desarrollador",
+    "Shows technical details: AI model, tokens, cost per run, spending limits and the Costs tab.":
+        "Muestra detalles técnicos: modelo de IA, tokens, coste por ejecución, límites de gasto y la pestaña Costes.",
+    "**How do you want to start?**": "**¿Cómo quieres empezar?**",
+    "**Fill in the form yourself**": "**Rellena el formulario tú mismo/a**",
+    "Type your answers in the fields below. To search and rank you need at least the mission, the region, the focus areas and a budget or the amount you are looking for.":
+        "Escribe tus respuestas en los campos de abajo. Para buscar y ordenar necesitas al menos la misión, la región, las áreas de actuación y un presupuesto o la cantidad que buscas.",
+    "Continue with a saved profile": "Continuar con un perfil guardado",
+    "Before you search or rank, please fill in these in **1 · Profile**:":
+        "Antes de buscar u ordenar, rellena esto en **1 · Perfil**:",
+    "Go to 1 · Profile": "Ir a 1 · Perfil",
+    "Your profile changed since these results - run again to update.":
+        "Tu perfil ha cambiado desde estos resultados: ejecútalo de nuevo para actualizarlos.",
+    "Results for: **{name}**": "Resultados para: **{name}**",
 }

@@ -359,6 +359,9 @@ def to_call(detail: dict, today: date) -> dict:
                       for d in detail.get("documentos") or [] if isinstance(d, dict)],
         "type": detail.get("tipoConvocatoria"),
         "theme": detail.get("descripcionFinalidad"),
+        # funding instrument(s) from the detail response (grant, loan, prize ...): shown on the card, no extra call
+        "instruments": [" ".join(str(i.get("descripcion") or "").split()) for i in detail.get("instrumentos") or []
+                        if isinstance(i, dict) and (i.get("descripcion") or "").strip()],
     }
 
 

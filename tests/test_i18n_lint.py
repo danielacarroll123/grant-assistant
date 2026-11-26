@@ -7,7 +7,7 @@ APP = Path(__file__).resolve().parent.parent / "app.py"
 UI = {"caption", "markdown", "info", "warning", "error", "success", "write", "subheader", "header", "title", "button",
       "text_input", "text_area", "number_input", "selectbox", "checkbox", "expander", "metric", "download_button",
       "file_uploader", "multiselect", "slider", "spinner", "text", "progress", "form_submit_button", "radio"}
-ALLOWED = {"🔎 Grant Finder",      # the product name
+ALLOWED = {"Grant Finder",      # the product name
            "Language / Idioma",    # the switch itself is bilingual
            "BDNS  · "}             # "BDNS <code> · <type from the call>": a name and call data
 

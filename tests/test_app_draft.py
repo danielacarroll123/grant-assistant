@@ -64,6 +64,8 @@ def test_click_writes_an_editable_draft_with_disclaimer_questions_and_downloads(
     areas = [t for t in at.text_area if t.key and t.key.startswith("draft_BDNS")]
     assert len(areas) == 5 and areas[0].value == SECS["summary"]
     assert any("never submits" in w.value for w in at.warning)
+    assert not any("This run:" in i.value for i in at.info)       # technical details are hidden by default
+    at.checkbox(key="dev_view").check().run()
     assert any("This run:" in i.value for i in at.info)
     md = " ".join(m.value for m in at.markdown)
     assert "Questions before you submit" in md and "**From the call rules**" in md and "co-funding" in md

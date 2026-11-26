@@ -24,7 +24,7 @@ def app(monkeypatch):
 
 def load_example(at):
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
-    at.button[0].click().run()
+    next(b for b in at.button if b.label == "Load").click().run()
     return at
 
 

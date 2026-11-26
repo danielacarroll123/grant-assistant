@@ -135,6 +135,29 @@ def _iso(v) -> str | None:
     return v.isoformat() if hasattr(v, "isoformat") else str(v)
 
 
+MIN_FIELDS = ("mission", "region", "focus_areas", "amount")   # what Search and Rank need (Iteration 1)
+
+
+def missing_for_search(profile: dict) -> list[str]:
+    """Which of MIN_FIELDS are still empty in a profile as typed (not yet validated). 'amount' is satisfied by the annual
+    budget or by the amount the NGO is looking for. An empty list means Search and Rank may run."""
+    def num(v) -> float:
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    missing = []
+    if is_blank(profile.get("mission")):
+        missing.append("mission")
+    if is_blank(profile.get("region")):
+        missing.append("region")
+    if not parse_list(profile.get("focus_areas")):
+        missing.append("focus_areas")
+    if num(profile.get("annual_budget")) <= 0 and num((profile.get("funding_needs") or {}).get("amount")) <= 0:
+        missing.append("amount")
+    return missing
+
+
 def focus_keywords(profile: dict) -> str:
     """The only part of the profile that may go into a search: focus areas as comma-separated keywords."""
     return ", ".join(parse_list(profile.get("focus_areas")))
