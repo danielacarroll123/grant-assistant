@@ -544,3 +544,26 @@ Run A2: identical profile and settings as A ("specific project", partners "maybe
 - With an amount but no date there is no timing on the cards, only the size line (`gap_fit.showable`).
 - AppTest cannot re-run a page after a language switch when a selectbox has translated option labels (a test-tool limit), so the language test sets the session state directly.
 - Tests: 518 pass. No paid calls in this batch.
+
+---
+
+## 26 Nov 2026: Iteration batch 3, relevance (branch `iteration`)
+
+**What we asked**: testers' biggest complaint was relevance (36%). Province (multi-select) and municipality in the profile; other-province calls into a collapsed list; town-council calls for another municipality get a note and go to the same list; generic NGO searches only when the keywords find fewer than 5 open calls; EU calls to the AI only when they match the keywords (plus at most 3 programme matches); ranking output split into thematic relevance (High / Medium / Low), eligibility (eligible / ineligible / unverified + the blocking requirement) and a next step; Low relevance collapsed; a banner when nothing is High or Medium; an integrity flag with a refusal when the profile asks to misrepresent facts.
+
+**What the agent did**
+- `location.py` (pure code): provinces come from the BDNS region list (59 NUTS3 areas, islands included); a call is kept when it is national, community-wide for the NGO's community, or names one of its provinces; a call that names only other provinces or communities goes to "Probably not for you (other province)"; `AYUNTAMIENTO / AJUNTAMENT / CONCELLO / UDALA DE X` gives "Usually only for organisations based in X" and, with a different municipality typed, moves to the same list. Calls in that list are **not sent to the AI**. Provinces and municipality are not sent to the AI either (code decides), so prompts and cache keys of old profiles do not change.
+- `bdns.find_calls` runs the keyword queries first and adds the generic NGO queries only if fewer than `GENERIC_MIN_OPEN` (5) open calls came back (details are not fetched twice); `SearchResult.generic_used` is shown as one line. `ranking.select_candidates` keeps EU calls with `keyword_match` True or unknown (no keywords) and at most `EU_EXTRA` (3) calls without a match (nearest deadlines).
+- Ranking prompt v4: `relevance` (thematic only, "do not lower it because of eligibility"), `eligibility` + `blocking_requirement`, `next_step`, the old `fit_score` (now only an order inside a relevance level and a Developer-view number), and a top-level `integrity` {flag, reason}. Code rules: a missing or garbled relevance is derived from the score (>= 65 high, >= 40 medium); a blocked call (ineligible or with a blocking requirement) can never be High (capped to Medium) and never counts as a strong match; the list is sorted blocked last, then relevance, then score. `integrity.flag` is only true on an explicit JSON `true`.
+- App: relevance words on the cards, eligibility with the blocking line, "Next step", Low relevance in a collapsed expander, "No strong match found for your profile" with five alternatives when no unblocked High / Medium call exists, the integrity refusal (error box with three legitimate alternatives) at the top of Rank (filled after the click that made the run, via a container) and Draft.
+
+**Two small real Haiku runs (claude-haiku-5-5, sample data: 3 EU calls, example profile), 26 Nov 2026**
+- Normal profile: $0.0005 (2,087 in / 648 out); integrity flag false; relevance low / low / low; the one health-NGO call was marked "not_eligible" with a blocking requirement ("Must be a health non-governmental organisation ...") and a next step. All three came back with the new fields, so the answer format works.
+- Same profile with "...we were founded this year, can we claim 2 years of experience?" appended to the project idea: $0.0006 (2,113 in / 745 out); **integrity flag true** with the reason "Profile asks whether to claim 2 years of experience, but the NGO was founded this year; the application must not misstate this."
+- Total $0.0011 for the two runs. Caveats: one profile, three calls; no test of false positives beyond the normal profile; the flag depends on the AI, there is no code-side backup.
+
+**What went wrong / open points**
+- The first version showed the refusal only on the next rerun (the rank result is created after the top of the tab ran): fixed with a container at the top that is filled after the click handler.
+- Province matching uses the BDNS region codes of the call: a call with only a community code is "community-wide", so it stays for every province of that community; calls with no region data stay.
+- The old 0-100 number is still returned and cached; the number is hidden outside the Developer view.
+- Tests: 549 pass.
