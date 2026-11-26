@@ -19,11 +19,12 @@ PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
 EXAMPLE_SLUG = "example_ngo_catalonia"  # committed, fictional; never overwritten by the app
 LEGAL_FORMS = ("association", "foundation", "other")
 # Step F5: what funding the NGO is looking for. Fixed values, so the AI and the code can rely on them.
-NEED_TYPES = ("open", "project", "running", "equipment")
-COFUNDING = ("none", "10", "25", "more")
+USES = ("running_costs", "staff", "equipment", "programme", "research", "training", "emergency")   # what the money is for
+LEGACY_TYPE_TO_USES = {"project": ["programme"], "running": ["running_costs"], "equipment": ["equipment"], "open": []}
 PARTNERS = ("maybe", "yes", "no")
 NOTE_LIMIT = 300
-DEFAULT_NEEDS = {"type": "open", "amount": None, "need_by": None, "cofunding": "none", "partners": "maybe", "note": ""}
+DEFAULT_NEEDS = {"uses": [], "amount": None, "need_by": None, "project_budget": None, "cofunding_amount": None,
+                 "partners": "maybe", "note": ""}
 VERSION = 1
 
 
@@ -73,18 +74,27 @@ def normalise_needs(raw) -> dict:
     default; an unknown choice falls back to the default; an amount must be a number, 0 or more (empty = none)."""
     raw = raw if isinstance(raw, dict) else {}
     out = dict(DEFAULT_NEEDS)
-    for key, allowed in (("type", NEED_TYPES), ("cofunding", COFUNDING), ("partners", PARTNERS)):
-        v = str(raw.get(key) or "").strip().lower()
-        out[key] = v if v in allowed else DEFAULT_NEEDS[key]
-    amount = raw.get("amount")
-    if not is_blank(amount):
+    v = str(raw.get("partners") or "").strip().lower()
+    out["partners"] = v if v in PARTNERS else DEFAULT_NEEDS["partners"]
+    uses = raw.get("uses")
+    if uses is None:                                   # an old profile: one "type" instead of the list
+        uses = LEGACY_TYPE_TO_USES.get(str(raw.get("type") or "").strip().lower(), [])
+    if isinstance(uses, str):
+        uses = [uses]
+    wanted = {str(u).strip().lower() for u in uses if isinstance(u, str)} if isinstance(uses, (list, tuple)) else set()
+    out["uses"] = [u for u in USES if u in wanted]
+    for key, what in (("amount", mark("amount you are looking for")), ("project_budget", mark("total project budget")),
+                      ("cofunding_amount", mark("co-funding you can contribute"))):
+        value = raw.get(key)
+        if is_blank(value):
+            continue
         try:
-            n = float(amount)
-            if isinstance(amount, bool) or n != n or n < 0 or n == float("inf"):
+            n = float(value)
+            if isinstance(value, bool) or n != n or n < 0 or n == float("inf"):
                 raise ValueError
         except (TypeError, ValueError):
-            raise ProfileError(t("The amount you are looking for must be a number, 0 or more.")) from None
-        out["amount"] = n or None            # 0 means "not set": the funding gap is used
+            raise ProfileError(t("The {what} must be a number, 0 or more.", what=t(what))) from None
+        out[key] = n or None                 # 0 means "not set" (the amount: the budget is used instead)
     out["note"] = " ".join(str(raw.get("note") or "").split())[:NOTE_LIMIT]
     try:
         d = parse_date(raw.get("need_by"))
@@ -92,6 +102,16 @@ def normalise_needs(raw) -> dict:
         raise ProfileError(t("The date you need the money by is not a valid date (use YYYY-MM-DD).")) from None
     out["need_by"] = d.isoformat() if d else None
     return out
+
+
+def cofunding_percent(needs: dict | None) -> float | None:
+    """Co-funding as a share of the total project budget, in percent (calculated, never typed). None until both are given."""
+    n = needs or {}
+    try:
+        budget, co = float(n.get("project_budget") or 0), float(n.get("cofunding_amount") or 0)
+    except (TypeError, ValueError):
+        return None
+    return round(100 * co / budget, 1) if budget > 0 and co > 0 else None
 
 
 def needs_are_default(needs: dict | None) -> bool:

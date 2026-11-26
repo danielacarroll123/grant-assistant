@@ -411,24 +411,30 @@ def test_draft_counts_towards_the_session_and_cached_draft_is_free(tmp_path):
 def test_draft_prompt_follows_the_funding_type_only_when_chosen(tmp_path):
     base = {**PROFILE}
     sys_default, _ = dr.build_messages(base, item(), RULES, "es")
-    assert "SPECIFIC PROJECT" not in sys_default and "RUNNING COSTS" not in sys_default
-    for kind, marker in (("project", "SPECIFIC PROJECT"), ("running", "RUNNING COSTS"), ("equipment", "EQUIPMENT OR INVESTMENT")):
-        p = {**PROFILE, "funding_needs": {"type": kind, "amount": None, "cofunding": "none", "partners": "maybe", "note": ""}}
+    assert "PROGRAMME ACTIVITIES" not in sys_default and "RUNNING COSTS" not in sys_default
+    for kind, marker in (("programme", "PROGRAMME ACTIVITIES"), ("running_costs", "RUNNING COSTS"), ("equipment", "EQUIPMENT OR INVESTMENT"),
+                         ("staff", "STAFF AND SALARIES"), ("research", "RESEARCH AND INNOVATION"), ("training", "TRAINING"),
+                         ("emergency", "EMERGENCY")):
+        p = {**PROFILE, "funding_needs": {**ps.DEFAULT_NEEDS, "uses": [kind]}}
         system, user = dr.build_messages(p, item(), RULES, "es")
         assert marker in system and "funding_sought" in user
-    p = {**PROFILE, "funding_needs": {"type": "open", "amount": 5000, "cofunding": "none", "partners": "maybe", "note": ""}}
-    assert "SPECIFIC PROJECT" not in dr.build_messages(p, item(), RULES, "es")[0]
+    p = {**PROFILE, "funding_needs": {**ps.DEFAULT_NEEDS, "amount": 5000}}
+    assert "PROGRAMME ACTIVITIES" not in dr.build_messages(p, item(), RULES, "es")[0]
+    two = {**PROFILE, "funding_needs": {**ps.DEFAULT_NEEDS, "uses": ["running_costs", "staff"]}}
+    assert "RUNNING COSTS" in dr.build_messages(two, item(), RULES, "es")[0] and "STAFF AND SALARIES" in dr.build_messages(two, item(), RULES, "es")[0]
     assert dr.cache_key("m", "es", PROFILE, item(), RULES) != dr.cache_key("m", "es", p, item(), RULES)
 
 
 def test_questions_flag_cofunding_and_partners_conflicts_only_when_needs_were_chosen():
     rank_ai = {"cofunding_needed": "yes", "consortium_needed": "yes", "grant_size_vs_budget": "fits"}
-    chosen = {"type": "project", "amount": None, "cofunding": "none", "partners": "no", "note": ""}
+    chosen = {**ps.DEFAULT_NEEDS, "uses": ["programme"], "partners": "no"}
     q = dr.build_questions([], [], item(), RULES, rank_ai, "en", chosen)
     flat = " ".join(dr.flat_questions(q))
-    assert "require co-funding, and you said you cannot offer any" in flat and "you said you do not want partners" in flat
+    assert "require co-funding, and you did not enter any co-funding" in flat and "you said you do not want partners" in flat
     q = dr.build_questions([], [], item(), RULES, rank_ai, "en", dict(ps.DEFAULT_NEEDS))
     assert "you said" not in " ".join(dr.flat_questions(q))
     assert "you said" not in " ".join(dr.flat_questions(dr.build_questions([], [], item(), RULES, rank_ai, "en", None)))
     es = " ".join(dr.flat_questions(dr.build_questions([], [], item(), RULES, rank_ai, "es", chosen)))
     assert "cofinanciación" in es and "no quieres socios" in es
+    with_cofund = {**chosen, "project_budget": 50000, "cofunding_amount": 5000}
+    assert "co-funding" not in " ".join(dr.flat_questions(dr.build_questions([], [], item(), RULES, rank_ai, "en", with_cofund)))

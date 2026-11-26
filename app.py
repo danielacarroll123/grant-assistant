@@ -209,9 +209,9 @@ def show_call(c: dict, deadline_note: str) -> None:
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
 
 
-NEED_LABELS = {"open": mark("Open to anything"), "project": mark("A specific project"), "running": mark("Running costs"),
-               "equipment": mark("Equipment or investment")}
-COFUND_LABELS = {"none": mark("None"), "10": mark("Up to 10%"), "25": mark("Up to 25%"), "more": mark("More than 25%")}
+USE_LABELS = {"running_costs": mark("Running costs"), "staff": mark("Staff and salaries"), "equipment": mark("Equipment"),
+              "programme": mark("Programme activities"), "research": mark("Research and innovation"),
+              "training": mark("Training"), "emergency": mark("Emergency")}
 PARTNER_LABELS = {"yes": mark("Yes"), "maybe": mark("Maybe"), "no": mark("No")}
 LEGAL_LABELS = {"association": mark("association"), "foundation": mark("foundation"), "other": mark("other")}
 ELIG_LABEL = {"eligible": ("🟢", mark("Looks eligible")), "unclear": ("🟡", mark("Eligibility unclear: check")),
@@ -323,7 +323,9 @@ def apply_profile_to_state(p: dict) -> None:
         st.session_state[key] = p[field_name]
     st.session_state["p_focus"] = ", ".join(p["focus_areas"])
     needs = p.get("funding_needs") or ps.DEFAULT_NEEDS
-    st.session_state["n_type"], st.session_state["n_cofund"] = needs["type"], needs["cofunding"]
+    st.session_state["n_uses"] = list(needs["uses"])
+    st.session_state["n_project_budget"] = float(needs["project_budget"] or 0.0)
+    st.session_state["n_cofund_amount"] = float(needs["cofunding_amount"] or 0.0)
     st.session_state["n_partners"], st.session_state["n_note"] = needs["partners"], needs["note"]
     st.session_state["n_amount"] = float(needs["amount"] or 0.0)
     st.session_state["n_need_by"] = fg.parse_date(needs.get("need_by"))
@@ -369,8 +371,11 @@ def current_profile() -> dict:
     """The profile as currently typed into the form (not yet validated)."""
     p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
     p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
-    p["funding_needs"] = {"type": st.session_state.get("n_type"), "amount": st.session_state.get("n_amount") or None, "need_by": st.session_state.get("n_need_by"),
-                          "cofunding": st.session_state.get("n_cofund"), "partners": st.session_state.get("n_partners"),
+    p["funding_needs"] = {"uses": st.session_state.get("n_uses"), "amount": st.session_state.get("n_amount") or None,
+                          "need_by": st.session_state.get("n_need_by"),
+                          "project_budget": st.session_state.get("n_project_budget") or None,
+                          "cofunding_amount": st.session_state.get("n_cofund_amount") or None,
+                          "partners": st.session_state.get("n_partners"),
                           "note": st.session_state.get("n_note")}
     p["funding"] = [{**r, "start": ps._iso(r.get("start")), "end": ps._iso(r.get("end"))}
                     for r in st.session_state.get("p_funding_current", [])]
@@ -486,12 +491,12 @@ def session_cache_dir(name: str) -> Path | None:
     return Path(st.session_state["session_tmp"].name) / name
 
 
-DOC_KEYS = {"funding_type": "n_type", "funding_amount": "n_amount", "cofunding": "n_cofund", "partners": "n_partners",
+DOC_KEYS = {"funding_uses": "n_uses", "funding_amount": "n_amount", "partners": "n_partners",
             "funding_note": "n_note", "name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal", "staff": "p_staff",
             "volunteers": "p_volunteers", "annual_budget": "p_budget", "beneficiaries": "p_beneficiaries",
             "focus_areas": "p_focus", "project_idea": "p_idea"}
-DOC_LABELS = {"funding_type": mark("Type of funding"), "funding_amount": mark("Amount you are looking for (€)"),
-              "cofunding": mark("Co-funding you can contribute"), "partners": mark("Open to partners or a consortium?"),
+DOC_LABELS = {"funding_uses": mark("What will the money be used for?"), "funding_amount": mark("Amount you are looking for (€)"),
+              "partners": mark("Open to partners or a consortium?"),
               "funding_note": mark("Note (optional)"), "name": mark("Organisation name"), "mission": mark("Mission"), "region": mark("Region"),
               "legal_form": mark("Legal form"), "staff": mark("Staff (people)"), "volunteers": mark("Volunteers (people)"),
               "annual_budget": mark("Annual budget (€)"), "beneficiaries": mark("Beneficiaries (who you serve)"),
@@ -726,22 +731,44 @@ with tab_gap, guarded(mark("Funding needs")):
     st.markdown(t("**What funding are you looking for?**"))
     st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
                  "which calls fit. The need is the amount you ask for; your annual budget is used only if you give no amount."))
-    n1, n2, n3 = st.columns(3)
-    n1.selectbox(doc_label("funding_type", t("Type of funding")), list(ps.NEED_TYPES), key="n_type",
-                 format_func=lambda v: t(NEED_LABELS[v]))
-    n2.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
-                    key="n_amount", help=t("Optional. Leave 0 to use your funding gap."))
-    n3.selectbox(doc_label("cofunding", t("Co-funding you can contribute")), list(ps.COFUNDING), key="n_cofund",
-                 format_func=lambda v: t(COFUND_LABELS[v]))
+    st.multiselect(doc_label("funding_uses", t("What will the money be used for?")), list(ps.USES), key="n_uses",
+                   format_func=lambda v: t(USE_LABELS[v]), placeholder=t("Choose one or more"))
+    st.info(t("This app searches public grants and subsidies. For loans, sponsorship or impact investment, see "
+              "Other funding routes."))
+    n1, n2 = st.columns(2)
+    n1.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
+                    key="n_amount", help=t("Optional. Leave 0 to use your annual budget."))
+    n2.date_input(t("Date you need the money by"), value=None, key="n_need_by", format="YYYY-MM-DD",
+                  help=t("Optional. Grant money arrives months after the deadline: the apply-by date is this date "
+                         "minus the lead time below."))
+    st.markdown(t("**Co-funding**"))
+    c1, c2, c3 = st.columns(3)
+    c1.number_input(t("Total project budget (€)"), min_value=0.0, step=1000.0, format="%.0f", key="n_project_budget",
+                    help=t("The whole cost of the project, including the part you ask for."))
+    c2.number_input(t("Co-funding you can contribute (€)"), min_value=0.0, step=500.0, format="%.0f", key="n_cofund_amount",
+                    help=t("Money you already have or will put in yourself (own funds, other grants). 0 if none."))
+    _n = current_needs()
+    _pct = ps.cofunding_percent(_n)
+    c3.metric(t("Co-funding share of the project"), f"{i18n.num(_pct, 1)} %" if _pct else "–")
+    _plan = (_n["amount"] or 0) + (_n["cofunding_amount"] or 0)
+    if _n["project_budget"] and _n["amount"]:
+        if _plan < _n["project_budget"]:
+            st.warning(t("The amount you ask for plus your co-funding ({plan}) is {diff} less than the total project budget: "
+                         "part of the project is not financed yet.", plan=i18n.money(_plan),
+                         diff=i18n.money(_n["project_budget"] - _plan)))
+        elif _plan > _n["project_budget"]:
+            st.warning(t("The amount you ask for plus your co-funding ({plan}) is more than the total project budget "
+                         "({budget}): check the figures.", plan=i18n.money(_plan), budget=i18n.money(_n["project_budget"])))
+    elif _n["cofunding_amount"] and not _n["project_budget"]:
+        st.caption(t("Enter the total project budget to see the co-funding share."))
     m1, m2 = st.columns([1, 2])
     m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
                  format_func=lambda v: t(PARTNER_LABELS[v]))
     m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
                   help=t("A short note, for example the project in one line or what the money is for."))
-    st.date_input(t("Date you need the money by"), value=None, key="n_need_by", format="YYYY-MM-DD",
-                  help=t("Optional. Grant money arrives months after the deadline: the apply-by date is this date "
-                         "minus the lead time below."))
-
+    with st.expander(t("Other funding routes")):
+        st.markdown(t("This app only covers public grants and subsidies. Other routes to look at:") + "\n"
+                    + "\n".join(f"- {r}" for r in fg.other_routes()))
 
     st.caption(t("Annual budget from your profile: **€{budget}**. "
                  "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))

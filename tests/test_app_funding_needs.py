@@ -41,26 +41,28 @@ def start(env):
 def test_form_has_the_section_with_defaults_and_old_profiles_load(env):
     at = start(env)
     assert not at.exception
-    assert (at.session_state["n_type"], at.session_state["n_amount"], at.session_state["n_cofund"],
-            at.session_state["n_partners"], at.session_state["n_note"]) == ("open", 0.0, "none", "maybe", "")
+    assert (at.session_state["n_uses"], at.session_state["n_amount"], at.session_state["n_project_budget"],
+            at.session_state["n_cofund_amount"], at.session_state["n_partners"], at.session_state["n_note"]) == ([], 0.0, 0.0, 0.0, "maybe", "")
     assert any(m.value == "**What funding are you looking for?**" for m in at.markdown)
 
 
 def test_choices_are_saved_in_the_profile_json_and_load_again(env):
     at = start(env)
-    at.selectbox(key="n_type").select("running")
+    at.multiselect(key="n_uses").set_value(["running_costs", "staff"])
     at.number_input(key="n_amount").set_value(30000.0)
-    at.selectbox(key="n_cofund").select("25")
+    at.number_input(key="n_project_budget").set_value(40000.0)
+    at.number_input(key="n_cofund_amount").set_value(10000.0)
     at.selectbox(key="n_partners").select("no")
     at.text_input(key="n_note").set_value("core staff")
     at.text_input(key="save_name").set_value("mine").run()
     next(b for b in at.button if b.label == "Save profile").click().run()
     saved = json.loads((env / "profiles" / "mine.json").read_text(encoding="utf-8"))
-    assert saved["funding_needs"] == {"type": "running", "amount": 30000.0, "need_by": None, "cofunding": "25", "partners": "no", "note": "core staff"}
+    assert saved["funding_needs"] == {"uses": ["running_costs", "staff"], "amount": 30000.0, "need_by": None, "project_budget": 40000.0,
+                                      "cofunding_amount": 10000.0, "partners": "no", "note": "core staff"}
     at2 = AppTest.from_file(APP, default_timeout=60).run()
     at2.selectbox(key="profile_to_load").select("mine").run()
     next(b for b in at2.button if b.label == "Load").click().run()
-    assert at2.session_state["n_type"] == "running" and at2.session_state["n_partners"] == "no" and at2.session_state["n_amount"] == 30000.0
+    assert at2.session_state["n_uses"] == ["running_costs", "staff"] and at2.session_state["n_cofund_amount"] == 10000.0 and at2.session_state["n_partners"] == "no" and at2.session_state["n_amount"] == 30000.0
 
 
 def test_eu_card_warns_when_the_ngo_does_not_want_partners(env):
@@ -86,7 +88,7 @@ def test_card_size_line_uses_the_amount_sought(env):
 
 def test_ranking_sends_the_choices_and_the_privacy_line_says_so(env):
     at = start(env)
-    at.selectbox(key="n_type").select("project")
+    at.multiselect(key="n_uses").set_value(["programme"])
     at.selectbox(key="n_partners").select("no").run()
     calls = [make_call(i, type="Concurrencia competitiva", text_start=None, text_end=None) for i in (1, 2)]
     at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=2), ["x"], [])
@@ -102,4 +104,4 @@ def test_spanish_labels(env):
     at = start(env)
     at.radio(key="ui_lang").set_value("es").run()
     labels = [s.label for s in at.selectbox] + [n.label for n in at.number_input]
-    assert "Tipo de financiación" in labels and "Cantidad que buscas (€)" in labels
+    assert "Cantidad que buscas (€)" in labels and "¿Para qué se usará el dinero?" in [m.label for m in at.multiselect]

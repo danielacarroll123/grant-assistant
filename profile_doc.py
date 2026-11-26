@@ -26,7 +26,7 @@ from ranking import RankingError
 from sources import rules_text
 
 MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 MAX_TOKENS = 1500
 MAX_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 40
@@ -36,7 +36,7 @@ CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "profile"   # g
 
 TEXT_LIMITS = {"name": 120, "mission": 1500, "beneficiaries": 800, "project_idea": 1500}
 FIELDS = ("name", "mission", "region", "legal_form", "staff", "volunteers", "annual_budget", "beneficiaries",
-          "focus_areas", "project_idea", "funding_type", "funding_amount", "cofunding", "partners", "funding_note")
+          "focus_areas", "project_idea", "funding_uses", "funding_amount", "partners", "funding_note")
 NUMBER_FIELDS = ("staff", "volunteers", "annual_budget", "funding_amount")
 MAX_FOCUS = 8
 
@@ -53,12 +53,12 @@ Rules:
 - "annual_budget": the organisation's total yearly budget or income as a plain number exactly as written in the document (do NOT convert currencies), or null. "annual_budget_currency": the currency written in the document (for example "EUR", "CZK", "USD"), or "" if not stated.
 - "focus_areas": up to 8 topic words (one to three words each, no numbers, no names) in SPANISH whatever the other languages are, because they are used as search keywords in a Spanish grants database.
 
-- "funding_type": what the organisation says it is looking for: "project" (a specific project), "running" (running or core costs), "equipment" (equipment or investment), "open", or "" if the document does not say. "funding_amount": the amount it says it is looking for (same currency rules as the budget), or null. "cofunding": the share of co-funding it says it can contribute: "none", "10", "25" or "more" (more than 25%), or "" if not stated. "open_to_partners": "yes", "maybe" or "no", or "" if not stated. "funding_note": at most 25 words, or "".
+- "funding_type": what the organisation says it is looking for: "project" (a specific project), "running" (running or core costs), "equipment" (equipment or investment), "open", or "" if the document does not say. "funding_amount": the amount it says it is looking for (same currency rules as the budget), or null. "open_to_partners": "yes", "maybe" or "no", or "" if not stated. "funding_note": at most 25 words, or "".
 
 Allowed regions: {regions}
 
 Reply with JSON only, no other text, in exactly this shape:
-{{"name": "", "mission": "", "region": "", "legal_form": "", "staff": null, "volunteers": null, "annual_budget": null, "annual_budget_currency": "", "beneficiaries": "", "focus_areas": [], "project_idea": "", "funding_type": "", "funding_amount": null, "cofunding": "", "open_to_partners": "", "funding_note": ""}}"""
+{{"name": "", "mission": "", "region": "", "legal_form": "", "staff": null, "volunteers": null, "annual_budget": null, "annual_budget_currency": "", "beneficiaries": "", "focus_areas": [], "project_idea": "", "funding_type": "", "funding_amount": null, "open_to_partners": "", "funding_note": ""}}"""
 
 
 class ProfileDocError(RankingError):
@@ -197,11 +197,12 @@ def validate(reply_text: str, doc_text: str, regions: list[str]) -> Fill:
             continue
         out.fields[k] = v
         out.numbers_from_doc.append(k)
-    for k, allowed, src in (("funding_type", ps.NEED_TYPES, "funding_type"), ("cofunding", ps.COFUNDING, "cofunding"),
-                            ("partners", ps.PARTNERS, "open_to_partners")):
-        v = str(data.get(src) or "").strip().lower()
-        if v in allowed:
-            out.fields[k] = v
+    uses = ps.LEGACY_TYPE_TO_USES.get(str(data.get("funding_type") or "").strip().lower())
+    if uses:
+        out.fields["funding_uses"] = list(uses)       # the document says one kind of need: it pre-selects that use
+    v = str(data.get("open_to_partners") or "").strip().lower()
+    if v in ps.PARTNERS:
+        out.fields["partners"] = v
     note = _text(data.get("funding_note"), ps.NOTE_LIMIT, single_line=True)
     if note:
         out.fields["funding_note"] = note
@@ -298,10 +299,8 @@ def is_empty(field_name: str, value) -> bool:
     """A form value counts as empty when the user has not typed anything (the legal form's default is 'association')."""
     if field_name == "legal_form":
         return value in (None, "", "association")
-    if field_name == "funding_type":
-        return value in (None, "", "open")
-    if field_name == "cofunding":
-        return value in (None, "", "none")
+    if field_name == "funding_uses":
+        return not value
     if field_name == "partners":
         return value in (None, "", "maybe")
     if field_name in NUMBER_FIELDS:

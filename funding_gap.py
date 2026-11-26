@@ -310,3 +310,12 @@ def faster_routes(lang: str | None = None) -> list[str]:
     return [t("Donations: a campaign to individuals, companies or your own members and volunteers.", lang),
             t("Emergency philanthropy: emergency or rapid-response funds of foundations (they decide faster than public calls).", lang),
             t("Bridge financing: a short-term loan or credit line that you repay when a confirmed grant is paid.", lang)]
+
+
+def other_routes(lang: str | None = None) -> list[str]:
+    """Funding that is not a public grant: this app does not search it, so the user is only pointed to it."""
+    return [t("Loans and credit lines from ethical banks or public lending bodies.", lang),
+            t("Corporate sponsorship and company partnerships.", lang),
+            t("Impact investment (for projects that earn some income).", lang),
+            t("Crowdfunding and regular individual donations.", lang),
+            t("Private foundations and their own calls.", lang)]

@@ -554,47 +554,25 @@ ES: dict[str, str] = {
     "the whole amount you are seeking": "toda la cantidad que buscas",
     "EU calls usually need partners from several countries, and you said you do not want partners.":
         "Las convocatorias de la UE suelen requerir socios de varios países, y has indicado que no quieres socios.",
-    "The amount you are looking for must be a number, 0 or more.": "La cantidad que buscas debe ser un número, 0 o más.",
-    "The call seems to require co-funding, and you said you cannot offer any: check how much is required.":
-        "La convocatoria parece exigir cofinanciación y has indicado que no puedes aportar ninguna: comprueba cuánto se exige.",
     "The call seems to need partners or a consortium, and you said you do not want partners.":
         "La convocatoria parece requerir socios o un consorcio y has indicado que no quieres socios.",
     # --- funding needs (F5)
-    "Open to anything":
-        "Abierta a cualquier cosa",
-    "A specific project":
-        "Un proyecto concreto",
     "Running costs":
         "Gastos de funcionamiento",
-    "Equipment or investment":
-        "Equipamiento o inversión",
-    "None":
-        "Ninguna",
-    "Up to 10%":
-        "Hasta el 10 %",
-    "Up to 25%":
-        "Hasta el 25 %",
-    "More than 25%":
-        "Más del 25 %",
     "Yes":
         "Sí",
     "Maybe":
         "Quizá",
     "No":
         "No",
-    "Type of funding":
-        "Tipo de financiación",
     "Amount you are looking for (€)":
         "Cantidad que buscas (€)",
-    "Co-funding you can contribute":
-        "Cofinanciación que puedes aportar",
     "Open to partners or a consortium?":
         "¿Abierta a socios o a un consorcio?",
     "Note (optional)":
         "Nota (opcional)",
     "**What funding are you looking for?**":
         "**¿Qué financiación buscas?**",
-    "Optional. Leave 0 to use your funding gap.": "Opcional. Deja 0 para usar tu necesidad de financiación.",
     "A short note, for example the project in one line or what the money is for.":
         "Una nota breve, por ejemplo el proyecto en una línea o para qué es el dinero.",
     # --- Iteration 1: trust
@@ -675,4 +653,65 @@ ES: dict[str, str] = {
         "Añade la fecha en la que necesitas el dinero (paso 2) para ver cómo encaja esta convocatoria en el tiempo.",
     "Fill in your funding needs (step 2) to see how this call fits in time.":
         "Rellena tus necesidades de financiación (paso 2) para ver cómo encaja esta convocatoria en el tiempo.",
+    # --- Iteration 2: uses and exact co-funding
+    "total project budget":
+        "presupuesto total del proyecto",
+    "co-funding you can contribute":
+        "cofinanciación que puedes aportar",
+    "The {what} must be a number, 0 or more.":
+        "La {what} debe ser un número, 0 o más.",
+    "Loans and credit lines from ethical banks or public lending bodies.":
+        "Préstamos y líneas de crédito de banca ética u organismos públicos de crédito.",
+    "Corporate sponsorship and company partnerships.":
+        "Patrocinio empresarial y alianzas con empresas.",
+    "Impact investment (for projects that earn some income).":
+        "Inversión de impacto (para proyectos que generan algún ingreso).",
+    "Crowdfunding and regular individual donations.":
+        "Micromecenazgo y donaciones periódicas de particulares.",
+    "Private foundations and their own calls.":
+        "Fundaciones privadas y sus propias convocatorias.",
+    "Staff and salaries":
+        "Personal y salarios",
+    "Equipment":
+        "Equipamiento",
+    "Programme activities":
+        "Actividades del programa",
+    "Research and innovation":
+        "Investigación e innovación",
+    "Training":
+        "Formación",
+    "Emergency":
+        "Emergencia",
+    "What will the money be used for?":
+        "¿Para qué se usará el dinero?",
+    "This app searches public grants and subsidies. For loans, sponsorship or impact investment, see Other funding routes.":
+        "Esta aplicación busca subvenciones y ayudas públicas. Para préstamos, patrocinio o inversión de impacto, mira Otras vías de financiación.",
+    "**Co-funding**":
+        "**Cofinanciación**",
+    "Total project budget (€)":
+        "Presupuesto total del proyecto (€)",
+    "Co-funding you can contribute (€)":
+        "Cofinanciación que puedes aportar (€)",
+    "Co-funding share of the project":
+        "Parte de cofinanciación del proyecto",
+    "Choose one or more":
+        "Elige una o varias",
+    "Optional. Leave 0 to use your annual budget.":
+        "Opcional. Deja 0 para usar tu presupuesto anual.",
+    "The whole cost of the project, including the part you ask for.":
+        "El coste total del proyecto, incluida la parte que pides.",
+    "Money you already have or will put in yourself (own funds, other grants). 0 if none.":
+        "Dinero que ya tienes o que pondrás tú (fondos propios, otras ayudas). 0 si no hay.",
+    "Other funding routes":
+        "Otras vías de financiación",
+    "The amount you ask for plus your co-funding ({plan}) is {diff} less than the total project budget: part of the project is not financed yet.":
+        "La cantidad que pides más tu cofinanciación ({plan}) es {diff} menor que el presupuesto total del proyecto: una parte del proyecto aún no está financiada.",
+    "The amount you ask for plus your co-funding ({plan}) is more than the total project budget ({budget}): check the figures.":
+        "La cantidad que pides más tu cofinanciación ({plan}) es mayor que el presupuesto total del proyecto ({budget}): revisa las cifras.",
+    "Enter the total project budget to see the co-funding share.":
+        "Introduce el presupuesto total del proyecto para ver la parte de cofinanciación.",
+    "This app only covers public grants and subsidies. Other routes to look at:":
+        "Esta aplicación solo cubre subvenciones y ayudas públicas. Otras vías que puedes mirar:",
+    "The call seems to require co-funding, and you did not enter any co-funding you can contribute: check how much is required.":
+        "La convocatoria parece exigir cofinanciación y no has indicado ninguna que puedas aportar: comprueba cuánto se exige.",
 }

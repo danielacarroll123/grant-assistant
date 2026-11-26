@@ -415,7 +415,8 @@ def test_a_paid_run_is_added_to_the_session_spend_and_total(tmp_path):
 
 # ------------------------------------------------------------------ Step F5: funding needs reach the AI only when chosen
 
-NEEDS = {"type": "running", "amount": 30000, "cofunding": "10", "partners": "no", "note": "core staff"}
+NEEDS = {"uses": ["running_costs", "staff"], "amount": 30000, "project_budget": 40000, "cofunding_amount": 4000, "partners": "no",
+         "note": "core staff"}
 
 
 def test_default_needs_change_nothing_in_the_prompt_or_the_cache_key():
@@ -431,11 +432,12 @@ def test_chosen_needs_are_sent_in_words_with_a_usage_line_and_change_the_cache_k
     items = rk.select_candidates([bdns(1)], [], PROFILE, TODAY).items
     chosen = {**PROFILE, "funding_needs": NEEDS}
     view = rk.profile_view(chosen)["funding_sought"]
-    assert view == {"looking_for": "running costs (core funding of the organisation)", "cofunding_capacity": "up to 10% of the project",
-                    "open_to_partners_or_a_consortium": "no", "amount_sought_eur": 30000.0, "note": "core staff"}
+    assert view == {"money_will_be_used_for": ["running costs (core funding of the organisation)", "staff and salaries"],
+                    "open_to_partners_or_a_consortium": "no", "amount_sought_eur": 30000.0, "total_project_budget_eur": 40000.0,
+                    "cofunding_available_eur": 4000.0, "cofunding_share_of_project_percent": 10.0, "note": "core staff"}
     system, user = rk.build_messages(chosen, GAP, items)
     assert system.startswith(rk.SYSTEM_PROMPT) and rk.NEEDS_LINE in system and '"funding_sought"' in user
     assert rk.cache_key("m", chosen, GAP, items) != rk.cache_key("m", PROFILE, GAP, items)
-    other = {**PROFILE, "funding_needs": {**NEEDS, "type": "project"}}
+    other = {**PROFILE, "funding_needs": {**NEEDS, "uses": ["programme"]}}
     assert rk.cache_key("m", chosen, GAP, items) != rk.cache_key("m", other, GAP, items)
     assert "SECRET-ORG-NAME" not in user

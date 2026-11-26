@@ -125,3 +125,71 @@ def test_app_amount_and_date_give_an_apply_by_date(env):
     at.run()
     assert any(m.label == "Apply by" and m.value != "–" for m in at.tabs[1].metric)
     assert any("apply by" in s.value for s in at.tabs[1].success)
+
+
+# ---- 2.4 what the money is used for ---------------------------------------------------------------------------
+
+def test_old_profiles_with_a_type_still_load_and_become_uses():
+    assert ps.normalise({"funding_needs": {"type": "running", "cofunding": "25"}})["funding_needs"]["uses"] == ["running_costs"]
+    assert ps.normalise({"funding_needs": {"type": "project"}})["funding_needs"]["uses"] == ["programme"]
+    assert ps.normalise({"funding_needs": {"type": "equipment"}})["funding_needs"]["uses"] == ["equipment"]
+    assert ps.normalise({"funding_needs": {"type": "open"}})["funding_needs"]["uses"] == []
+    old = ps.normalise({"funding_needs": {"type": "running", "cofunding": "25", "amount": 1000}})["funding_needs"]
+    assert "type" not in old and "cofunding" not in old and old["cofunding_amount"] is None     # the old bands are not guessed into euros
+    assert ps.normalise({"mission": "x"})["funding_needs"] == ps.DEFAULT_NEEDS
+
+
+def test_uses_multiselect_with_the_public_grants_line_and_other_routes(env):
+    at = start()
+    need = at.tabs[1]
+    ms = next(m for m in need.multiselect if m.key == "n_uses")
+    assert ms.label == "What will the money be used for?" and len(ms.options) == 7
+    assert any("This app searches public grants and subsidies. For loans, sponsorship or impact investment, see Other funding routes."
+               in i.value for i in need.info)
+    assert need.expander[0].label == "Other funding routes"
+    assert "Corporate sponsorship" in texts(need.expander[0].markdown)
+
+
+def test_uses_reach_the_ranking_view_as_words():
+    import ranking
+    view = ranking.needs_view({"uses": ["research", "emergency"]})
+    assert view["money_will_be_used_for"] == ["research and innovation", "emergency or urgent needs"]
+
+
+def test_spanish_uses(env):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["ui_lang"] = "es"
+    at.run()
+    assert any(m.label == "¿Para qué se usará el dinero?" for m in at.multiselect)
+
+
+# ---- 2.5 exact co-funding -------------------------------------------------------------------------------------
+
+def test_cofunding_percent_is_calculated():
+    assert ps.cofunding_percent({"project_budget": 50000, "cofunding_amount": 10000}) == 20.0
+    assert ps.cofunding_percent({"project_budget": 30000, "cofunding_amount": 1000}) == 3.3
+    assert ps.cofunding_percent({"project_budget": 0, "cofunding_amount": 1000}) is None
+    assert ps.cofunding_percent({"project_budget": 50000, "cofunding_amount": 0}) is None
+    assert ps.cofunding_percent(None) is None
+
+
+def test_cofunding_fields_in_the_app_show_the_calculated_share_and_check_the_total(env):
+    at = start()
+    at.number_input(key="n_amount").set_value(40000.0)
+    at.number_input(key="n_project_budget").set_value(50000.0)
+    at.number_input(key="n_cofund_amount").set_value(10000.0).run()
+    need = at.tabs[1]
+    assert any(m.label == "Co-funding share of the project" and m.value == "20.0 %" for m in need.metric)
+    assert not any("part of the project is not financed" in w.value or "check the figures" in w.value for w in need.warning)
+    at.number_input(key="n_cofund_amount").set_value(2000.0).run()
+    assert any("is €8,000 less than the total project budget" in w.value for w in at.tabs[1].warning)
+    at.number_input(key="n_cofund_amount").set_value(20000.0).run()
+    assert any("more than the total project budget" in w.value for w in at.tabs[1].warning)
+
+
+def test_cofunding_reaches_the_ranking_view_and_the_draft_questions():
+    import ranking
+    v = ranking.needs_view({"amount": 40000, "project_budget": 50000, "cofunding_amount": 10000})
+    assert v["total_project_budget_eur"] == 50000.0 and v["cofunding_available_eur"] == 10000.0
+    assert v["cofunding_share_of_project_percent"] == 20.0
+    assert ranking.needs_view({"project_budget": 50000})["cofunding_available_eur"] == 0       # a budget with no co-funding = none

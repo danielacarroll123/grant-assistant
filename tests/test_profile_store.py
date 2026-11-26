@@ -137,17 +137,18 @@ def test_the_example_profile_still_loads():
 
 
 def test_needs_roundtrip_and_validation():
-    needs = {"type": "project", "amount": 40000, "cofunding": "25", "partners": "no", "note": "  two years,  school  partners "}
+    needs = {"uses": ["training", "staff", "bogus"], "amount": 40000, "project_budget": 50000, "cofunding_amount": 10000,
+             "partners": "no", "note": "  two years,  school  partners "}
     p = ps.normalise({"funding_needs": needs})
-    assert p["funding_needs"] == {"type": "project", "amount": 40000.0, "need_by": None, "cofunding": "25", "partners": "no",
-                                  "note": "two years, school partners"}
+    assert p["funding_needs"] == {"uses": ["staff", "training"], "amount": 40000.0, "need_by": None, "project_budget": 50000.0,
+                                  "cofunding_amount": 10000.0, "partners": "no", "note": "two years, school partners"}
     assert ps.loads(ps.dumps(p))["funding_needs"] == p["funding_needs"]
     assert not ps.needs_are_default(p["funding_needs"])
 
 
 def test_unknown_choices_fall_back_to_the_default_and_amount_zero_means_not_set():
-    n = ps.normalise_needs({"type": "lottery", "cofunding": "everything", "partners": "", "amount": 0, "note": "x" * 999})
-    assert n["type"] == "open" and n["cofunding"] == "none" and n["partners"] == "maybe" and n["amount"] is None
+    n = ps.normalise_needs({"uses": ["lottery"], "partners": "", "amount": 0, "project_budget": 0, "note": "x" * 999})
+    assert n["uses"] == [] and n["partners"] == "maybe" and n["amount"] is None and n["project_budget"] is None
     assert len(n["note"]) == ps.NOTE_LIMIT
     assert ps.normalise_needs("garbage") == ps.DEFAULT_NEEDS and ps.normalise_needs(None) == ps.DEFAULT_NEEDS
 

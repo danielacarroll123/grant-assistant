@@ -158,21 +158,30 @@ def select_candidates(bdns_calls, eu_calls, profile: dict, today: date, cap: int
 # ---------------------------------------------------------------------- 2. prompt
 
 
-NEED_TEXT = {"open": "open to any kind of funding", "project": "a specific project",
-             "running": "running costs (core funding of the organisation)", "equipment": "equipment or investment"}
-COFUNDING_TEXT = {"none": "none", "10": "up to 10% of the project", "25": "up to 25% of the project",
-                  "more": "more than 25% of the project"}
+USE_TEXT = {"running_costs": "running costs (core funding of the organisation)", "staff": "staff and salaries",
+            "equipment": "equipment or investment", "programme": "programme activities (a specific project)",
+            "research": "research and innovation", "training": "training", "emergency": "emergency or urgent needs"}
 
 
 def needs_view(needs: dict | None) -> dict | None:
     """The funding the NGO is looking for, in words for the AI. None when it is all default (nothing was chosen):
-    then the prompts and the cache keys are exactly what they were before Step F5."""
-    from profile_store import needs_are_default, normalise_needs
+    then the prompts and the cache keys are exactly what they were before. The need DATE is never sent: the AI
+    does not judge dates (the app does)."""
+    from profile_store import cofunding_percent, needs_are_default, normalise_needs
     if needs_are_default(needs):
         return None
     n = normalise_needs(needs)
-    view = {"looking_for": NEED_TEXT[n["type"]], "cofunding_capacity": COFUNDING_TEXT[n["cofunding"]],
-            "open_to_partners_or_a_consortium": n["partners"]}
+    view = {"open_to_partners_or_a_consortium": n["partners"]}
+    if n["project_budget"]:
+        view["total_project_budget_eur"] = n["project_budget"]
+        view["cofunding_available_eur"] = n["cofunding_amount"] or 0
+        pct = cofunding_percent(n)
+        if pct:
+            view["cofunding_share_of_project_percent"] = pct
+    elif n["cofunding_amount"]:
+        view["cofunding_available_eur"] = n["cofunding_amount"]
+    if n["uses"]:
+        view["money_will_be_used_for"] = [USE_TEXT[u] for u in n["uses"]]
     if n["amount"]:
         view["amount_sought_eur"] = n["amount"]
     if n["note"]:
@@ -188,9 +197,9 @@ def profile_view(profile: dict) -> dict:
     return view
 
 
-NEEDS_LINE = ("\n\nFunding sought: the profile may contain \"funding_sought\" (what kind of funding the NGO wants, "
-              "an amount in euros, how much co-funding it can put in, and whether it is open to partners or a consortium). "
-              "Use it in the fit judgement: a call that only finances projects fits poorly if the NGO wants running costs, "
+NEEDS_LINE = ("\n\nFunding sought: the profile may contain \"funding_sought\" (what the money will be used for, "
+              "an amount in euros, the total project budget and the co-funding it can put in, and whether it is open to partners or a consortium). "
+              "Use it in the fit judgement: a call that only finances projects fits poorly if the NGO wants running costs or salaries, "
               "and the reverse; a call that needs co-funding the NGO cannot offer, or partners or a consortium it does not "
               "want, is a weaker fit (say so in \"reason\" and set cofunding_needed / consortium_needed). Do not use it for "
               "dates, and do not invent what the call finances: if the call text does not say, answer \"unknown\".")
