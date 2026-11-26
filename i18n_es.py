@@ -782,4 +782,11 @@ ES: dict[str, str] = {
         "Busca convocatorias pensadas para entidades nuevas (muchas aceptan asociaciones recién creadas).",
     "Describe what you really have: your team's own experience, pilots and partners, truthfully.":
         "Describe lo que realmente tienes: la experiencia de tu equipo, pilotos y socios, con veracidad.",
+    # --- Batch 4.1
+    "Year founded":
+        "Año de fundación",
+    "Optional (0 = not set). Many calls ask for a minimum number of years of activity.":
+        "Opcional (0 = sin indicar). Muchas convocatorias piden un mínimo de años de actividad.",
+    "The year founded must be a year between {low} and {high}.":
+        "El año de fundación debe ser un año entre {low} y {high}.",
 }

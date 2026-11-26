@@ -10,6 +10,7 @@ import json
 import os
 import re
 import unicodedata
+from datetime import date
 from pathlib import Path
 
 from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, FundingGapError, clean_grants, is_blank, parse_date
@@ -23,6 +24,7 @@ USES = ("running_costs", "staff", "equipment", "programme", "research", "trainin
 LEGACY_TYPE_TO_USES = {"project": ["programme"], "running": ["running_costs"], "equipment": ["equipment"], "open": []}
 PARTNERS = ("maybe", "yes", "no")
 NOTE_LIMIT = 300
+MIN_YEAR = 1800
 DEFAULT_NEEDS = {"uses": [], "amount": None, "need_by": None, "project_budget": None, "cofunding_amount": None,
                  "partners": "maybe", "note": ""}
 VERSION = 1
@@ -34,7 +36,7 @@ class ProfileError(ValueError):
 
 def empty_profile() -> dict:
     return {"version": VERSION, "name": "", "mission": "", "region": "", "legal_form": "association",
-            "provinces": [], "municipality": "", "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
+            "provinces": [], "municipality": "", "year_founded": None, "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
             "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS,
             "funding_needs": dict(DEFAULT_NEEDS)}
 
@@ -127,6 +129,17 @@ def normalise(raw: dict) -> dict:
         p[key] = str(raw.get(key) or "").strip()
     p["provinces"] = parse_list(raw.get("provinces"))
     p["municipality"] = " ".join(str(raw.get("municipality") or "").split())[:120]
+    year = raw.get("year_founded")
+    p["year_founded"] = None
+    if not is_blank(year) and year != 0:
+        try:
+            y = float(year)
+            if isinstance(year, bool) or y != int(y) or not MIN_YEAR <= y <= date.today().year:
+                raise ValueError
+        except (TypeError, ValueError, OverflowError):
+            raise ProfileError(t("The year founded must be a year between {low} and {high}.", low=MIN_YEAR,
+                                 high=date.today().year)) from None
+        p["year_founded"] = int(y)
     legal = str(raw.get("legal_form") or "association").strip().lower()
     p["legal_form"] = legal if legal in LEGAL_FORMS else "other"
     p["staff"] = _count(raw.get("staff", 0), mark("Staff"))

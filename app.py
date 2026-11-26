@@ -350,7 +350,7 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
 PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal",
                 "staff": "p_staff", "volunteers": "p_volunteers", "annual_budget": "p_budget",
                 "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead",
-                "municipality": "p_municipality"}
+                "municipality": "p_municipality", "year_founded": "p_year"}
 
 
 RESULT_KEYS = ("result", "eu_result", "eu_error", "rank_result", "chosen_grant", "chosen_title", "draft",
@@ -371,6 +371,7 @@ def apply_profile_to_state(p: dict) -> None:
     reset_results()
     for field_name, key in PROFILE_KEYS.items():
         st.session_state[key] = p[field_name]
+    st.session_state["p_year"] = int(p.get("year_founded") or 0)
     st.session_state["p_focus"] = ", ".join(p["focus_areas"])
     st.session_state["p_provinces"] = list(p.get("provinces") or [])
     needs = p.get("funding_needs") or ps.DEFAULT_NEEDS
@@ -755,6 +756,9 @@ with tab_profile, guarded(mark("Profile")):
     a.number_input(doc_label("staff", t("Staff (people)")), min_value=0, step=1, key="p_staff")
     b.number_input(doc_label("volunteers", t("Volunteers (people)")), min_value=0, step=1, key="p_volunteers")
     c.number_input(doc_label("annual_budget", t("Annual budget (€)")), min_value=0.0, step=1000.0, format="%.0f", key="p_budget")
+    y1, _y2, _y3 = st.columns(3)
+    y1.number_input(t("Year founded"), min_value=0, max_value=date.today().year, step=1, format="%d", key="p_year",
+                    help=t("Optional (0 = not set). Many calls ask for a minimum number of years of activity."))
     st.text_area(doc_label("beneficiaries", t("Beneficiaries (who you serve)")), key="p_beneficiaries", height=70)
     st.text_input(doc_label("focus_areas", t("Focus areas (comma-separated)")), key="p_focus",
                   help=t("Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords."))
