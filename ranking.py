@@ -24,13 +24,15 @@ import i18n
 from i18n import mark, t
 from sources import bdns
 
-PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
+PROMPT_VERSION = 3              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
 EU_EXTRA = 3                    # EU calls without a keyword match that may still be sent (programme matches)
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "ranking"  # git-ignored
 
-ELIGIBILITY = ("eligible", "not_eligible", "unclear")
+ELIGIBILITY = ("eligible", "not_eligible", "unclear")     # shown as eligible / ineligible / unverified
+RELEVANCE = ("high", "medium", "low")                      # thematic relevance, shown instead of a 0-100 number
+REL_RANK = {"high": 0, "medium": 1, "low": 2}
 YES_NO = ("yes", "no", "unknown")
 SIZE = ("too_small", "fits", "too_large", "unknown")
 
@@ -49,11 +51,14 @@ Rules:
 - If eligibility is unclear, set eligibility to "unclear" and put the open question for the NGO in "questions".
 - BDNS "total budget" is the budget of the whole call for all applicants, not the amount per grant. EU min/max grant is per project. Compare grant size with the NGO's annual budget; use "unknown" if no figure is given.
 - Check region fit: a call for another municipality or region is not a fit.
-- fit_score: integer 0-100 (how well the call fits the NGO's mission, beneficiaries, focus areas and project idea).
+- relevance: "high", "medium" or "low". THEMATIC relevance only: how closely the call's subject and target group match the NGO's mission, beneficiaries, focus areas and project idea. high = the same subject and target group; medium = related; low = a different subject. Do NOT lower it because of eligibility problems: report those under eligibility.
+- eligibility: "eligible", "not_eligible" or "unclear" (unverified). Use "not_eligible" only when the call text states a requirement the NGO clearly does not meet (legal form, region, beneficiaries, minimum years of activity, only for federations ...). blocking_requirement: that single requirement in one short line, or "" if there is none. Never guess: if the call text does not say, use "unclear" and leave blocking_requirement empty.
+- next_step: one short action for the NGO (for example "Read the call rules about co-funding"), at most 15 words.
+- fit_score: integer 0-100 (the same judgement as relevance, as a number; it is only used to order calls inside a relevance level).
 
 Reply with JSON only, no other text, in exactly this shape:
-{"rankings": [{"id": "<the call id>", "fit_score": 0-100, "reason": "one or two sentences",
-  "eligibility": "eligible" | "not_eligible" | "unclear",
+{"rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "fit_score": 0-100, "reason": "one or two sentences",
+  "eligibility": "eligible" | "not_eligible" | "unclear", "blocking_requirement": "one line or empty", "next_step": "short",
   "missing_requirements": ["..."], "questions": ["..."],
   "cofunding_needed": "yes" | "no" | "unknown", "cofunding_note": "short or empty",
   "consortium_needed": "yes" | "no" | "unknown",
@@ -264,6 +269,21 @@ def _score(v) -> int | None:
     return max(0, min(100, int(round(n))))
 
 
+def derive_relevance(score: int) -> str:
+    """Only used when the AI left out or garbled 'relevance': the number decides."""
+    return "high" if score >= 65 else "medium" if score >= 40 else "low"
+
+
+def blocked(ai: dict) -> bool:
+    """A call the NGO cannot (as far as the call text says) apply to: ineligible or with a blocking requirement."""
+    return ai.get("eligibility") == "not_eligible" or bool(ai.get("blocking_requirement"))
+
+
+def is_strong(ai: dict) -> bool:
+    """High or medium relevance and nothing blocking: what counts as a match in the app."""
+    return ai.get("relevance") in ("high", "medium") and not blocked(ai)
+
+
 def parse_json_block(text: str):
     """The model's reply as JSON; tolerates code fences and text around it."""
     t = (text or "").strip()
@@ -332,7 +352,14 @@ def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], lis
         questions = _strings(r.get("questions"))
         if elig == "unclear" and not questions:
             questions = [t("Eligibility is unclear from the available text: please read the official call.")]
+        blocking = gr.strip_urls(r.get("blocking_requirement"), 200)
+        relevance = _enum(r.get("relevance"), RELEVANCE, derive_relevance(score))
+        if relevance == "high" and (elig == "not_eligible" or blocking):
+            relevance = "medium"            # a call with a blocking issue is never shown as a strong match
         out[cid] = {
+            "relevance": relevance,
+            "blocking_requirement": blocking,
+            "next_step": gr.strip_urls(r.get("next_step"), 200),
             "fit_score": score,
             "reason": gr.strip_urls(r.get("reason"), 500),
             "eligibility": elig,
@@ -456,7 +483,7 @@ def _guarded(item: dict, ai: dict) -> dict:
 def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     """Attach AI rows to OUR call data. not_eligible last, then score high to low (stable)."""
     ranked = [{"item": it, "ai": _guarded(it, ai_rows[it["id"]])} for it in items if it["id"] in ai_rows]
-    ranked.sort(key=lambda r: (r["ai"]["eligibility"] == "not_eligible", -r["ai"]["fit_score"]))
+    ranked.sort(key=lambda r: (blocked(r["ai"]), REL_RANK[r["ai"]["relevance"]], -r["ai"]["fit_score"]))
     return ranked, [it for it in items if it["id"] not in ai_rows]
 
 

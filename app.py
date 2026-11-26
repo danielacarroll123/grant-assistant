@@ -228,8 +228,9 @@ USE_LABELS = {"running_costs": mark("Running costs"), "staff": mark("Staff and s
               "training": mark("Training"), "emergency": mark("Emergency")}
 PARTNER_LABELS = {"yes": mark("Yes"), "maybe": mark("Maybe"), "no": mark("No")}
 LEGAL_LABELS = {"association": mark("association"), "foundation": mark("foundation"), "other": mark("other")}
-ELIG_LABEL = {"eligible": ("🟢", mark("Looks eligible")), "unclear": ("🟡", mark("Eligibility unclear: check")),
-              "not_eligible": ("🔴", mark("Probably not eligible"))}
+ELIG_LABEL = {"eligible": ("🟢", mark("Eligible")), "unclear": ("🟡", mark("Unverified")),
+              "not_eligible": ("🔴", mark("Ineligible"))}
+REL_LABEL = {"high": ("🟢", mark("High")), "medium": ("🟡", mark("Medium")), "low": ("⚪", mark("Low"))}
 YES_NO_LABEL = {"yes": mark("yes"), "no": mark("no"), "unknown": mark("not clear from the text")}
 SIZE_LABEL = {"too_small": mark("small for your needs"), "fits": mark("fits your budget"),
               "too_large": mark("large for your budget"), "unknown": mark("not clear")}
@@ -249,14 +250,20 @@ def show_ranked(row: dict) -> None:
     with st.container(border=True):
         st.markdown(f"**{c.get('title') or t('(no title)')}**")
         a, b, d = st.columns([1, 2, 2])
-        a.metric(t("Fit (AI)"), f"{ai['fit_score']}/100")
-        b.markdown(t("**Eligibility (AI)**") + f"  \n{icon} {t(label)}")
+        r_icon, r_label = REL_LABEL[ai["relevance"]]
+        a.markdown(t("**Relevance (AI)**") + f"  \n{r_icon} {t(r_label)}")
+        b.markdown(t("**Eligibility (AI)**") + f"  \n{icon} {t(label)}"
+                   + (f"  \n{t('Blocking requirement:')} {ai['blocking_requirement']}" if ai.get("blocking_requirement") else ""))
         d.markdown(t("**Deadline (checked in code)**") + f"  \n{i18n.short_date(guardrails.call_deadline(c))}")
         if it["source"] == "BDNS":
             st.markdown(t("**Funding instrument:** {instrument}", instrument=instrument_text(c)))
         show_closing(c)
         show_gap_fit(c)
         st.write(ai["reason"])
+        if ai.get("next_step"):
+            st.markdown(t("**Next step:** {step}", step=ai["next_step"]))
+        if DEV:
+            st.caption(t("AI fit score: {score}/100", score=ai["fit_score"]))
         if ai["questions"]:
             st.markdown(t("**Questions for you:**") + "\n" + "\n".join(f"- {q}" for q in ai["questions"]))
         if ai["missing_requirements"]:

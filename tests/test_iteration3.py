@@ -180,3 +180,90 @@ def test_eu_calls_are_all_kept_when_the_search_had_no_keywords():
     import ranking
     eus = [eu_call(i, None) for i in range(1, 9)]
     assert len(ranking.select_candidates([], eus, {}, TODAY).items) == 8
+
+
+# ---- 3.3 ranking output split: relevance, eligibility + blocking requirement, next step ----------------------------
+
+import ranking as rk  # noqa: E402
+
+IDS = {"c1", "c2", "c3"}
+
+
+def vrows(rows):
+    return rk.validate(json.dumps({"rankings": rows}), IDS)[0]
+
+
+def test_relevance_is_taken_from_the_answer_or_derived_from_the_score():
+    out = vrows([{"id": "c1", "relevance": "HIGH", "fit_score": 10}, {"id": "c2", "fit_score": 70},
+                 {"id": "c3", "relevance": "great", "fit_score": 45}])
+    assert (out["c1"]["relevance"], out["c2"]["relevance"], out["c3"]["relevance"]) == ("high", "high", "medium")
+    assert vrows([{"id": "c1", "fit_score": 39}])["c1"]["relevance"] == "low"
+    assert rk.derive_relevance(65) == "high" and rk.derive_relevance(64) == "medium" and rk.derive_relevance(40) == "medium"
+
+
+def test_a_blocked_call_is_never_a_strong_match():
+    out = vrows([{"id": "c1", "relevance": "high", "fit_score": 95, "eligibility": "not_eligible",
+                  "blocking_requirement": "Only for federations."},
+                 {"id": "c2", "relevance": "high", "fit_score": 90, "eligibility": "eligible",
+                  "blocking_requirement": "Needs 3 years of activity."},
+                 {"id": "c3", "relevance": "high", "fit_score": 80, "eligibility": "eligible"}])
+    assert out["c1"]["relevance"] == "medium" and out["c2"]["relevance"] == "medium" and out["c3"]["relevance"] == "high"
+    assert out["c1"]["fit_score"] == 95                                     # the number is kept (Developer view)
+    assert rk.blocked(out["c1"]) and rk.blocked(out["c2"]) and not rk.blocked(out["c3"])
+    assert not rk.is_strong(out["c1"]) and not rk.is_strong(out["c2"]) and rk.is_strong(out["c3"])
+
+
+def test_blocking_requirement_and_next_step_have_links_stripped_and_are_short():
+    out = vrows([{"id": "c1", "fit_score": 50, "blocking_requirement": "see https://x.y/z " + "a" * 400,
+                  "next_step": "go to www.evil.org now"}])
+    assert "http" not in out["c1"]["blocking_requirement"] and len(out["c1"]["blocking_requirement"]) <= 200
+    assert "evil" not in out["c1"]["next_step"]
+
+
+def test_merge_orders_by_blocked_then_relevance_then_score():
+    items = [{"id": f"c{i}", "key": f"k{i}", "call": {}, "source": "BDNS", "view": {}} for i in (1, 2, 3, 4)]
+    ai = {"c1": dict(relevance="medium", fit_score=60, eligibility="eligible", blocking_requirement=""),
+          "c2": dict(relevance="high", fit_score=70, eligibility="eligible", blocking_requirement=""),
+          "c3": dict(relevance="medium", fit_score=90, eligibility="not_eligible", blocking_requirement="x"),
+          "c4": dict(relevance="high", fit_score=80, eligibility="eligible", blocking_requirement="")}
+    for a in ai.values():
+        a.update(grant_size_vs_budget="unknown", size_note="")
+    ranked, _ = rk.merge(items, ai)
+    assert [r["item"]["id"] for r in ranked] == ["c4", "c2", "c1", "c3"]
+
+
+def test_prompt_asks_for_the_split_fields_and_the_version_changed():
+    p = rk.SYSTEM_PROMPT
+    for needle in ('"relevance"', "THEMATIC relevance only", "blocking_requirement", "next_step", "Do NOT lower it because of eligibility"):
+        assert needle in p
+    assert rk.PROMPT_VERSION >= 3
+
+
+def ranked_app(env, **over):
+    env._reply = lambda req: __import__("tests.fakes", fromlist=["x"]).make_response(
+        __import__("tests.fakes", fromlist=["x"]).ranking_json(__import__("tests.fakes", fromlist=["x"]).ids_in_request(req), **over))
+    at = start()
+    rank_button(at).click().run()
+    return at
+
+
+def test_cards_show_relevance_words_eligibility_blocking_line_and_next_step_but_no_number(env):
+    at = ranked_app(env, eligibility="not_eligible", blocking_requirement="Only for federations.", relevance="medium",
+                    next_step="Ask the body whether associations qualify.")
+    md = texts(at.tabs[3].markdown)
+    assert "**Relevance (AI)**  \n🟡 Medium" in md
+    assert "🔴 Ineligible" in md and "Blocking requirement: Only for federations." in md
+    assert "**Next step:** Ask the body whether associations qualify." in md
+    assert "/100" not in md and "AI fit score" not in texts(at.tabs[3].caption)
+    at.checkbox(key="dev_view").check().run()
+    assert any("AI fit score:" in c.value and "/100" in c.value for c in at.tabs[3].caption)
+
+
+def test_eligibility_labels(env):
+    at = ranked_app(env, eligibility="unclear", relevance="high")
+    assert "🟡 Unverified" in texts(at.tabs[3].markdown) and "🟢 High" in texts(at.tabs[3].markdown)
+
+
+def test_eligible_label(env):
+    at = ranked_app(env, eligibility="eligible", relevance="high")
+    assert "🟢 Eligible" in texts(at.tabs[3].markdown)

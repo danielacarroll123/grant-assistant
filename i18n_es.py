@@ -213,12 +213,8 @@ ES: dict[str, str] = {
         "Las convocatorias de la UE suelen requerir socios de varios países y cofinanciación: comprueba las condiciones de la convocatoria antes de solicitar.",
     "Official call page (EU Funding & Tenders Portal)": "Página oficial de la convocatoria (Portal de Financiación y Licitaciones de la UE)",
     "**Funding gap fit**": "**Encaje con tu necesidad de financiación**",
-    "Fit (AI)": "Encaje (IA)",
     "**Eligibility (AI)**": "**Elegibilidad (IA)**",
     "**Deadline (checked in code)**": "**Plazo (comprobado por la aplicación)**",
-    "Looks eligible": "Parece elegible",
-    "Eligibility unclear: check": "Requisitos por confirmar: compruébalo",
-    "Probably not eligible": "Probablemente no elegible",
     "yes": "sí",
     "no": "no",
     "not clear from the text": "no queda claro en el texto",
@@ -734,4 +730,25 @@ ES: dict[str, str] = {
         "Se hicieron {n} búsqueda(s) (castellano + catalán)",
     "Your keywords found fewer than {n} open calls, so the generic NGO searches were added.":
         "Tus palabras clave encontraron menos de {n} convocatorias abiertas, así que se añadieron las búsquedas genéricas de ONG.",
+    # --- Batch 3.3
+    "Eligible":
+        "Elegible",
+    "Unverified":
+        "Sin verificar",
+    "Ineligible":
+        "No elegible",
+    "High":
+        "Alta",
+    "Medium":
+        "Media",
+    "Low":
+        "Baja",
+    "**Relevance (AI)**":
+        "**Relevancia temática (IA)**",
+    "Blocking requirement:":
+        "Requisito que bloquea:",
+    "**Next step:** {step}":
+        "**Siguiente paso:** {step}",
+    "AI fit score: {score}/100":
+        "Puntuación de encaje de la IA: {score}/100",
 }

@@ -166,4 +166,5 @@ def sort_ranked(rows: list[dict], mode: str, result, today: date | None = None) 
     ties keep the AI order (stable sort)."""
     if mode == SORT_FIT:
         return list(rows)
-    return sorted(rows, key=lambda r: (r["ai"]["eligibility"] == "not_eligible",) + sort_key(r["item"]["call"], mode, result, today))
+    return sorted(rows, key=lambda r: (r["ai"]["eligibility"] == "not_eligible" or bool(r["ai"].get("blocking_requirement")),)
+                  + sort_key(r["item"]["call"], mode, result, today))
