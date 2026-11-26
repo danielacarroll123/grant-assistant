@@ -77,7 +77,7 @@ def all_text(at) -> list[str]:
 def test_english_is_the_default_and_the_sidebar_is_advanced_settings(env):
     at = start()
     assert at.radio(key="ui_lang").value == "en" and not at.exception
-    assert [t.label for t in at.tabs][:3] == ["1 · Profile", "2 · Funding gap", "3 · Search"]
+    assert [t.label for t in at.tabs][:3] == ["1 · Profile", "2 · Funding needs", "3 · Search"]
     assert any(h.value == "Advanced settings" for h in at.sidebar.header)
     assert "initial_sidebar_state=\"collapsed\"" in Path(APP).read_text(encoding="utf-8")
 
@@ -85,7 +85,7 @@ def test_english_is_the_default_and_the_sidebar_is_advanced_settings(env):
 def test_switching_to_spanish_translates_tabs_cards_and_messages_without_a_crash(env):
     at = start("es")
     assert not at.exception and at.radio(key="ui_lang").value == "es"
-    assert [t.label for t in at.tabs] == ["1 · Perfil", "2 · Necesidad de financiación", "3 · Búsqueda", "4 · Priorizar",
+    assert [t.label for t in at.tabs] == ["1 · Perfil", "2 · Necesidades de financiación", "3 · Búsqueda", "4 · Priorizar",
                                           "5 · Borrador"]
     assert any(h.value == "Ajustes avanzados" for h in at.sidebar.header)
     text = " ".join(all_text(at))

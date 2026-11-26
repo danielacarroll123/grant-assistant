@@ -4,7 +4,6 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
-import html
 import json
 import logging
 import os
@@ -405,14 +404,45 @@ MISSING_LABELS = {"mission": mark("Mission"), "region": mark("Region"), "focus_a
                   "amount": mark("Annual budget, or the amount you are looking for")}
 
 
-def show_missing(missing: list[str]) -> None:
-    """ONE checklist of what the profile still needs, with a link back to the Profile tab (instead of searching)."""
-    st.warning(t("Before you search or rank, please fill in these in **1 · Profile**:") + "\n"
+def step_names() -> list[str]:
+    return [t("1 · Profile"), t("2 · Funding needs"), t("3 · Search"), t("4 · Rank"), t("5 · Draft")]
+
+
+@safe_callback
+def go_step(i: int) -> None:
+    """Button callback: move to step i (0-based). The step bar is a keyed st.tabs, so this just sets its value."""
+    st.session_state["step_tab"] = step_names()[i]
+
+
+def nav(i: int) -> None:
+    """Back / Next buttons at the bottom of step i."""
+    st.divider()
+    back, nxt, _ = st.columns([1, 1, 4])
+    if i > 0:
+        back.button(t("‹ Back"), key=f"back_{i}", on_click=go_step, args=(i - 1,))
+    if i < 4:
+        nxt.button(t("Next ›"), key=f"next_{i}", on_click=go_step, args=(i + 1,), type="primary")
+
+
+def show_timeline(current: int, done: list[bool]) -> None:
+    """The five steps as one line at the top: done, current, still to do."""
+    parts = []
+    for i, name in enumerate(step_names()):
+        if i == current:
+            parts.append(f"🔵 **{name}**")
+        else:
+            parts.append(("✅ " if done[i] else "⚪ ") + name)
+    st.markdown("  ›  ".join(parts))
+
+
+def show_missing(missing: list[str], where: str) -> None:
+    """ONE checklist of what the profile still needs, with buttons back to the step where it is filled in."""
+    st.warning(t("Before you search or rank, please fill in:") + "\n"
                + "\n".join(f"- {t(MISSING_LABELS[m])}" for m in missing))
-    # Streamlit cannot switch tabs from Python: the link clicks the first tab in the page.
-    st.iframe('<a href="#" style="font-family:sans-serif;font-size:14px;color:#ff4b4b" onclick="const b='
-                    "window.parent.document.querySelectorAll('button[role=tab]');if(b.length){b[0].click();}return false;\">"
-                    + html.escape(t("Go to 1 · Profile")) + "</a>", height=32)
+    c1, c2, _ = st.columns([1, 1, 3])
+    c1.button(t("Go to 1 · Profile"), key=f"goto_profile_{where}", on_click=go_step, args=(0,))
+    if "amount" in missing:
+        c2.button(t("Go to 2 · Funding needs"), key=f"goto_needs_{where}", on_click=go_step, args=(1,))
 
 
 def current_needs() -> dict:
@@ -582,8 +612,18 @@ _cb_error = st.session_state.pop("callback_error", None)
 if _cb_error:
     st.error(_cb_error)
 result = None   # set by the Funding gap tab; the Rank tab reads it, even if that tab failed
-_tab_names = [t("1 · Profile"), t("2 · Funding gap"), t("3 · Search"), t("4 · Rank"), t("5 · Draft")] + ([t("Costs")] if DEV else [])
-tab_profile, tab_gap, tab_search, tab_rank, tab_draft, *_extra_tabs = st.tabs(_tab_names)
+_tab_names = step_names() + ([t("Costs")] if DEV else [])
+if st.session_state.get("step_tab") not in _tab_names:       # first visit, or the language was switched: keep the step
+    st.session_state["step_tab"] = _tab_names[min(st.session_state.get("step_idx", 0), len(_tab_names) - 1)]
+_step_now = _tab_names.index(st.session_state["step_tab"])
+_miss = ps.missing_for_search(current_profile())
+show_timeline(min(_step_now, 4), [not (set(_miss) - {"amount"}), "amount" not in _miss,
+                                   "result" in st.session_state or "eu_result" in st.session_state,
+                                   "rank_result" in st.session_state, "draft" in st.session_state])
+# All steps are computed on every run (so no widget state is lost); the keyed tab bar is the step switch.
+tab_profile, tab_gap, tab_search, tab_rank, tab_draft, *_extra_tabs = st.tabs(_tab_names, key="step_tab", on_change="rerun")
+st.session_state["step_idx"] = next((i for i, tb in enumerate([tab_profile, tab_gap, tab_search, tab_rank, tab_draft, *_extra_tabs])
+                                     if tb.open), 0)
 tab_costs = _extra_tabs[0] if _extra_tabs else None   # only in the Developer view
 
 # ---------------------------------------------------------------------- 1 profile
@@ -707,8 +747,10 @@ with tab_profile, guarded(mark("Profile")):
             except ps.ProfileError as e:
                 st.error(str(e))
 
+    nav(0)
+
 # ------------------------------------------------------------------ 2 funding gap
-with tab_gap, guarded(mark("Funding gap")):
+with tab_gap, guarded(mark("Funding needs")):
     st.caption(t("Annual budget from your profile: **€{budget}**. "
                  "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))
     st.markdown(t("**Current funding**"))
@@ -771,6 +813,8 @@ with tab_gap, guarded(mark("Funding gap")):
                 else:
                     st.write(t("No funding listed yet: the whole budget is the gap."))
 
+    nav(1)
+
 # ----------------------------------------------------------------------- 3 search
 with tab_search, guarded(mark("Search")):
     with st.expander(t("Search settings (region, pages, theme, months)"), expanded=False):
@@ -785,7 +829,7 @@ with tab_search, guarded(mark("Search")):
         months = st.slider(t("Calls published in the last … months"), 1, 12, 6, key="search_months")
     missing = ps.missing_for_search(current_profile())
     if missing:
-        show_missing(missing)
+        show_missing(missing, "search")
     if "result" in st.session_state or "eu_result" in st.session_state:
         show_stale("search")
     st.button(t("Fill keywords from my profile's focus areas"), on_click=fill_keywords_from_profile,
@@ -917,6 +961,8 @@ with tab_search, guarded(mark("Search")):
                     st.write(f"{n} × {eu_portal.reason_text(reason)}")
 
 
+    nav(2)
+
 # ---------------------------------------------------------------------- 4 rank
 with tab_rank, guarded(mark("Rank")):
     st.caption(t("To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). "
@@ -926,7 +972,7 @@ with tab_rank, guarded(mark("Rank")):
 
     rank_missing = ps.missing_for_search(current_profile())
     if rank_missing:
-        show_missing(rank_missing)
+        show_missing(rank_missing, "rank")
     bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
     eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
     searched = "result" in st.session_state or "eu_result" in st.session_state
@@ -991,6 +1037,8 @@ with tab_rank, guarded(mark("Rank")):
                 for it in rr.unranked:
                     st.markdown(f"- {it['call'].get('title')} ([link]({it['call']['link']}))")
 
+
+    nav(3)
 
 # ---------------------------------------------------------------------- 5 draft
 def chosen_row():
@@ -1089,6 +1137,8 @@ with tab_draft, guarded(mark("Draft")):
             d2.download_button(t("Download .txt"), drafting.export(c, lang, texts, res_.questions, "txt", qlang=res_.ui_language),
                                file_name=base + ".txt", mime="text/plain")
 
+
+    nav(4)
 
 # ---------------------------------------------------------------------- costs
 if DEV:

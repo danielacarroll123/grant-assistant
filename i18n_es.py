@@ -6,13 +6,13 @@ ES: dict[str, str] = {
     "Open, competitive public grants for non-profits in Spain (source: BDNS). The app only searches and filters; you decide and apply yourself.":
         "Subvenciones públicas abiertas y en concurrencia competitiva para entidades sin ánimo de lucro en España (fuente: BDNS). La aplicación solo busca y filtra; tú decides y presentas la solicitud.",
     "1 · Profile": "1 · Perfil",
-    "2 · Funding gap": "2 · Necesidad de financiación",
+    "2 · Funding needs": "2 · Necesidades de financiación",
     "3 · Search": "3 · Búsqueda",
     "4 · Rank": "4 · Priorizar",
     "5 · Draft": "5 · Borrador",
     "Costs": "Costes",
     "Profile": "Perfil",
-    "Funding gap": "Necesidad de financiación",
+    "Funding needs": "Necesidades de financiación",
     "Search": "Búsqueda",
     "Rank": "Priorizar",
     "Draft": "Borrador",
@@ -630,8 +630,10 @@ ES: dict[str, str] = {
     "Type your answers in the fields below. To search and rank you need at least the mission, the region, the focus areas and a budget or the amount you are looking for.":
         "Escribe tus respuestas en los campos de abajo. Para buscar y ordenar necesitas al menos la misión, la región, las áreas de actuación y un presupuesto o la cantidad que buscas.",
     "Continue with a saved profile": "Continuar con un perfil guardado",
-    "Before you search or rank, please fill in these in **1 · Profile**:":
-        "Antes de buscar u ordenar, rellena esto en **1 · Perfil**:",
+    "Before you search or rank, please fill in:": "Antes de buscar u ordenar, rellena:",
+    "Go to 2 · Funding needs": "Ir a 2 · Necesidades de financiación",
+    "‹ Back": "‹ Atrás",
+    "Next ›": "Siguiente ›",
     "Go to 1 · Profile": "Ir a 1 · Perfil",
     "Your profile changed since these results - run again to update.":
         "Tu perfil ha cambiado desde estos resultados: ejecútalo de nuevo para actualizarlos.",
