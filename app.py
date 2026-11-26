@@ -972,10 +972,14 @@ with tab_search, guarded(mark("Search")):
                      removed=sum(res.removed.values())))
 
         if res.queries:
-            with st.expander(t("{n} searches were run (Spanish + Catalan + generic NGO terms)", n=len(res.queries))):
+            with st.expander(t("{n} searches were run (Spanish + Catalan + generic NGO terms)", n=len(res.queries))
+                             if res.generic_used else t("{n} searches were run (Spanish + Catalan)", n=len(res.queries))):
                 st.write(t("**Keywords:** {keywords}", keywords=what))
                 st.write(", ".join(res.queries))
 
+        if res.generic_used:
+            st.caption(t("Your keywords found fewer than {n} open calls, so the generic NGO searches were added.",
+                         n=bdns.GENERIC_MIN_OPEN))
         if res.searched == 0:
             st.info(t("The search found nothing. Try other keywords, more months or more pages."))
         elif not res.open_calls and not res.verify_calls:

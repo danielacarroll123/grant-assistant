@@ -381,6 +381,7 @@ class SearchResult:
     removed: Counter = field(default_factory=Counter)       # reason -> count
     searched: int = 0                                       # candidates returned by the search
     queries: list[str] = field(default_factory=list)        # searches actually run (after expansion)
+    generic_used: bool = False                              # the generic NGO searches were added (few results)
 
 
 def filter_details(details: list[dict], today: date,
@@ -436,6 +437,9 @@ _TO_CA = {_norm(k): v for k, v in ES_CA.items()}
 _TO_ES = {_norm(v): k for k, v in ES_CA.items() if v != k}
 
 
+GENERIC_MIN_OPEN = 5      # the generic NGO searches are added only when the keywords find fewer open calls than this
+
+
 def expand_keywords(user_keywords: list[str], generic: bool = True) -> list[str]:
     """User keywords + their Spanish/Catalan counterpart + the generic NGO searches, without duplicates."""
     out: dict[str, str] = {}
@@ -479,7 +483,7 @@ def find_calls(keywords: str | list[str] | None, since: date, today: date | None
     today = today or date.today()
     kws = parse_keywords(keywords)
     if kws:
-        queries = expand_keywords(kws) if expand else kws
+        queries = expand_keywords(kws, generic=False) if expand else kws
         searches = [dict(keywords=k) for k in queries]
     elif region_ids:
         queries = []
@@ -488,26 +492,39 @@ def find_calls(keywords: str | list[str] | None, since: date, today: date | None
         raise BDNSError(t("Enter at least one keyword or choose a region."))
 
     candidates: dict[str, dict] = {}  # numeroConvocatoria -> search row (merge, no duplicates)
-    for sp in searches:
-        for c in search(sp["keywords"], since, region_id=sp.get("region_id"), pages=pages,
-                        offline=offline, finalidad=finalidad):
-            candidates.setdefault(str(c["numeroConvocatoria"]), c)
-
-    nums = list(candidates)
     fetched: dict[str, dict] = {}
     failed = 0
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(get_detail, n, offline): n for n in nums}
-        for done, fut in enumerate(as_completed(futures), 1):
-            try:
-                fetched[futures[fut]] = fut.result()
-            except BDNSError:
-                failed += 1
-            if progress:
-                progress(done, len(nums))
-    details = [fetched[n] for n in nums if n in fetched]  # keep search order
-    result = filter_details(details, today, regions)
-    result.searched = len(candidates)
+
+    def run(batch: list[dict]) -> SearchResult:
+        """Search, fetch the details not fetched yet, apply the filters to everything found so far."""
+        nonlocal failed
+        for sp in batch:
+            for c in search(sp["keywords"], since, region_id=sp.get("region_id"), pages=pages,
+                            offline=offline, finalidad=finalidad):
+                candidates.setdefault(str(c["numeroConvocatoria"]), c)
+        todo = [n for n in candidates if n not in fetched]
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            futures = {pool.submit(get_detail, n, offline): n for n in todo}
+            for done, fut in enumerate(as_completed(futures), 1):
+                try:
+                    fetched[futures[fut]] = fut.result()
+                except BDNSError:
+                    failed += 1
+                if progress:
+                    progress(done, len(todo))
+        details = [fetched[n] for n in candidates if n in fetched]  # keep search order
+        res = filter_details(details, today, regions)
+        res.searched = len(candidates)
+        return res
+
+    result = run(searches)
+    if kws and expand and len(result.open_calls) < GENERIC_MIN_OPEN:
+        # Few open calls from the keywords alone: now (and only now) add the generic NGO searches.
+        extra = [q for q in expand_keywords(kws, generic=True) if q not in queries]
+        if extra:
+            queries = queries + extra
+            result = run([dict(keywords=k) for k in extra])
+            result.generic_used = True
     result.queries = queries
     if failed:
         result.removed["detail unavailable"] += failed

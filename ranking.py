@@ -26,6 +26,7 @@ from sources import bdns
 
 PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
+EU_EXTRA = 3                    # EU calls without a keyword match that may still be sent (programme matches)
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "ranking"  # git-ignored
 
@@ -147,6 +148,14 @@ def select_candidates(bdns_calls, eu_calls, profile: dict, today: date, cap: int
         else:
             seen.add(it["key"])
             ok.append(it)
+    # Less noise: an EU call is sent to the AI only if it matches the keywords (keyword_match True, or unknown when the
+    # search had none); of the programme-only matches (keyword_match False) at most EU_EXTRA, the nearest deadlines.
+    extra = sorted((it for it in ok if it["source"] == "EU" and it["call"].get("keyword_match") is False),
+                   key=lambda it: gr.call_deadline(it["call"]) or date.max)
+    drop = {it["key"] for it in extra[EU_EXTRA:]}
+    if drop:
+        sel.dropped["EU call without a keyword match"] = len(drop)
+        ok = [it for it in ok if it["key"] not in drop]
     ok.sort(key=lambda it: _relevance(it, profile))
     sel.available = len(ok)
     sel.items = ok[:cap]

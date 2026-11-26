@@ -117,3 +117,66 @@ def test_profile_form_has_province_and_municipality_and_saves_them(env, tmp_path
     next(b for b in at.button if b.label == "Save profile").click().run()
     saved = json.loads((tmp_path / "profiles" / "loc.json").read_text(encoding="utf-8"))
     assert saved["provinces"] == ["Barcelona", "Girona"] and saved["municipality"] == "Moià"
+
+
+# ---- 3.2 less noise ------------------------------------------------------------------------------------------
+
+from tests.test_bdns import fake_search  # noqa: E402
+
+
+def rows_for(queries, n_first, n_other=0):
+    rows = {}
+    for i, k in enumerate(queries):
+        rows[(k, None)] = [{"numeroConvocatoria": 100 + j} for j in range(n_first if i == 0 else n_other)]
+    return rows
+
+
+def test_generic_searches_are_skipped_when_the_keywords_find_enough_open_calls(monkeypatch):
+    kw_queries = bdns.expand_keywords(["discapacidad"], generic=False)
+    rows = rows_for(kw_queries + list(bdns.GENERIC_QUERIES), n_first=bdns.GENERIC_MIN_OPEN)
+    calls = fake_search(monkeypatch, rows)
+    r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=date(2026, 11, 12))
+    assert len(r.open_calls) >= bdns.GENERIC_MIN_OPEN and not r.generic_used
+    assert not any(c[0] in bdns.GENERIC_QUERIES for c in calls) and set(r.queries) == {c[0] for c in calls}
+
+
+def test_generic_searches_are_added_when_there_are_few_open_calls(monkeypatch):
+    kw_queries = bdns.expand_keywords(["discapacidad"], generic=False)
+    rows = rows_for(kw_queries + list(bdns.GENERIC_QUERIES), n_first=2)
+    rows[(bdns.GENERIC_QUERIES[0], None)] = [{"numeroConvocatoria": 500 + j} for j in range(6)]
+    calls = fake_search(monkeypatch, rows)
+    r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=date(2026, 11, 12))
+    assert r.generic_used and all(g in r.queries for g in bdns.GENERIC_QUERIES)
+    assert len(r.open_calls) == 8 and r.searched == 8             # the first two plus the six new ones, no duplicates
+    first_generic = next(i for i, c in enumerate(calls) if c[0] in bdns.GENERIC_QUERIES)
+    assert all(c[0] not in bdns.GENERIC_QUERIES for c in calls[:first_generic])      # the keyword searches ran first
+
+
+def test_app_says_when_generic_terms_were_added(env):
+    at = start(n_calls=0)
+    at.session_state["result"] = (bdns.SearchResult(open_calls=[], searched=0, generic_used=True), ["x"], [])
+    at.run()
+    assert any("fewer than 5 open calls" in c.value for c in at.tabs[2].caption)
+
+
+def eu_call(n, match, deadline="2027-03-01"):
+    from tests.test_ranking import eu
+    c = eu(n, deadline=deadline)
+    c["keyword_match"] = match
+    return c
+
+
+def test_eu_calls_without_a_keyword_match_are_capped_at_three(env):
+    import ranking
+    eus = [eu_call(i, True) for i in range(1, 4)] + [eu_call(i, False, deadline=f"2027-0{i - 2}-15") for i in range(4, 10)]
+    sel = ranking.select_candidates([], eus, {}, TODAY)
+    ids = [it["call"]["id"] for it in sel.items]
+    assert len(ids) == 6 and all(f"CERV-2027-{i}" in ids for i in (1, 2, 3))
+    assert ids.count("CERV-2027-4") + ids.count("CERV-2027-5") + ids.count("CERV-2027-6") == 3     # the three nearest deadlines
+    assert sel.dropped["EU call without a keyword match"] == 3
+
+
+def test_eu_calls_are_all_kept_when_the_search_had_no_keywords():
+    import ranking
+    eus = [eu_call(i, None) for i in range(1, 9)]
+    assert len(ranking.select_candidates([], eus, {}, TODAY).items) == 8

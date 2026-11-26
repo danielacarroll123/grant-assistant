@@ -729,4 +729,9 @@ ES: dict[str, str] = {
         "Probablemente no son para ti (otra provincia) ({n})",
     "These calls are for a province or a municipality other than yours. They are not sent to the AI.":
         "Estas convocatorias son de una provincia o un municipio distinto del tuyo. No se envían a la IA.",
+    # --- Batch 3.2
+    "{n} searches were run (Spanish + Catalan)":
+        "Se hicieron {n} búsqueda(s) (castellano + catalán)",
+    "Your keywords found fewer than {n} open calls, so the generic NGO searches were added.":
+        "Tus palabras clave encontraron menos de {n} convocatorias abiertas, así que se añadieron las búsquedas genéricas de ONG.",
 }
