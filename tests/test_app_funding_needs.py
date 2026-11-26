@@ -56,7 +56,7 @@ def test_choices_are_saved_in_the_profile_json_and_load_again(env):
     at.text_input(key="save_name").set_value("mine").run()
     next(b for b in at.button if b.label == "Save profile").click().run()
     saved = json.loads((env / "profiles" / "mine.json").read_text(encoding="utf-8"))
-    assert saved["funding_needs"] == {"type": "running", "amount": 30000.0, "cofunding": "25", "partners": "no", "note": "core staff"}
+    assert saved["funding_needs"] == {"type": "running", "amount": 30000.0, "need_by": None, "cofunding": "25", "partners": "no", "note": "core staff"}
     at2 = AppTest.from_file(APP, default_timeout=60).run()
     at2.selectbox(key="profile_to_load").select("mine").run()
     next(b for b in at2.button if b.label == "Load").click().run()

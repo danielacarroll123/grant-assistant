@@ -326,6 +326,7 @@ def apply_profile_to_state(p: dict) -> None:
     st.session_state["n_type"], st.session_state["n_cofund"] = needs["type"], needs["cofunding"]
     st.session_state["n_partners"], st.session_state["n_note"] = needs["partners"], needs["note"]
     st.session_state["n_amount"] = float(needs["amount"] or 0.0)
+    st.session_state["n_need_by"] = fg.parse_date(needs.get("need_by"))
     st.session_state["p_funding_initial"] = funding_columns(p["funding"])
     st.session_state["p_funding_current"] = list(p["funding"])
     st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
@@ -368,7 +369,7 @@ def current_profile() -> dict:
     """The profile as currently typed into the form (not yet validated)."""
     p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
     p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
-    p["funding_needs"] = {"type": st.session_state.get("n_type"), "amount": st.session_state.get("n_amount") or None,
+    p["funding_needs"] = {"type": st.session_state.get("n_type"), "amount": st.session_state.get("n_amount") or None, "need_by": st.session_state.get("n_need_by"),
                           "cofunding": st.session_state.get("n_cofund"), "partners": st.session_state.get("n_partners"),
                           "note": st.session_state.get("n_note")}
     p["funding"] = [{**r, "start": ps._iso(r.get("start")), "end": ps._iso(r.get("end"))}
@@ -706,25 +707,6 @@ with tab_profile, guarded(mark("Profile")):
                   help=t("Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords."))
     st.text_area(doc_label("project_idea", t("Project idea")), key="p_idea", height=90)
 
-    st.markdown(t("**What funding are you looking for?**"))
-    st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
-                 "which calls fit; the funding gap is still worked out from your budget."))
-    n1, n2, n3 = st.columns(3)
-    n1.selectbox(doc_label("funding_type", t("Type of funding")), list(ps.NEED_TYPES), key="n_type",
-                 format_func=lambda v: t(NEED_LABELS[v]))
-    n2.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
-                    key="n_amount", help=t("Optional. Leave 0 to use your funding gap."))
-    n3.selectbox(doc_label("cofunding", t("Co-funding you can contribute")), list(ps.COFUNDING), key="n_cofund",
-                 format_func=lambda v: t(COFUND_LABELS[v]))
-    m1, m2 = st.columns([1, 2])
-    m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
-                 format_func=lambda v: t(PARTNER_LABELS[v]))
-    m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
-                  help=t("A short note, for example the project in one line or what the money is for."))
-    _qg, _amount = quick_gap(), st.session_state.get("n_amount") or 0
-    if _qg is not None and _amount and _amount > _qg.gap > 0:
-        st.caption(t("The amount you are looking for is more than your funding gap ({gap}).", gap=i18n.money(_qg.gap)))
-
     if ONLINE:
         try:
             profile_json = ps.dumps(current_profile())
@@ -751,6 +733,29 @@ with tab_profile, guarded(mark("Profile")):
 
 # ------------------------------------------------------------------ 2 funding gap
 with tab_gap, guarded(mark("Funding needs")):
+    st.markdown(t("**What funding are you looking for?**"))
+    st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
+                 "which calls fit. The need is the amount you ask for; your annual budget is used only if you give no amount."))
+    n1, n2, n3 = st.columns(3)
+    n1.selectbox(doc_label("funding_type", t("Type of funding")), list(ps.NEED_TYPES), key="n_type",
+                 format_func=lambda v: t(NEED_LABELS[v]))
+    n2.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
+                    key="n_amount", help=t("Optional. Leave 0 to use your funding gap."))
+    n3.selectbox(doc_label("cofunding", t("Co-funding you can contribute")), list(ps.COFUNDING), key="n_cofund",
+                 format_func=lambda v: t(COFUND_LABELS[v]))
+    m1, m2 = st.columns([1, 2])
+    m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
+                 format_func=lambda v: t(PARTNER_LABELS[v]))
+    m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
+                  help=t("A short note, for example the project in one line or what the money is for."))
+    st.date_input(t("Date you need the money by"), value=None, key="n_need_by", format="YYYY-MM-DD",
+                  help=t("Optional. Grant money arrives months after the deadline: the apply-by date is this date "
+                         "minus the lead time below."))
+    _qg, _amount = quick_gap(), st.session_state.get("n_amount") or 0
+    if _qg is not None and _amount and _amount > _qg.gap > 0:
+        st.caption(t("The amount you are looking for is more than your funding gap ({gap}).", gap=i18n.money(_qg.gap)))
+
+
     st.caption(t("Annual budget from your profile: **€{budget}**. "
                  "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))
     st.markdown(t("**Current funding**"))

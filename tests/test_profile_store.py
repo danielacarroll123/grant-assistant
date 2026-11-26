@@ -139,7 +139,7 @@ def test_the_example_profile_still_loads():
 def test_needs_roundtrip_and_validation():
     needs = {"type": "project", "amount": 40000, "cofunding": "25", "partners": "no", "note": "  two years,  school  partners "}
     p = ps.normalise({"funding_needs": needs})
-    assert p["funding_needs"] == {"type": "project", "amount": 40000.0, "cofunding": "25", "partners": "no",
+    assert p["funding_needs"] == {"type": "project", "amount": 40000.0, "need_by": None, "cofunding": "25", "partners": "no",
                                   "note": "two years, school partners"}
     assert ps.loads(ps.dumps(p))["funding_needs"] == p["funding_needs"]
     assert not ps.needs_are_default(p["funding_needs"])

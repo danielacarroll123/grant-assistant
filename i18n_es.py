@@ -606,8 +606,6 @@ ES: dict[str, str] = {
         "Nota (opcional)",
     "**What funding are you looking for?**":
         "**¿Qué financiación buscas?**",
-    "These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge which calls fit; the funding gap is still worked out from your budget.":
-        "Estas opciones se envían a Claude junto con el resto del perfil cuando priorizas o redactas. Ayudan a juzgar qué convocatorias encajan; la necesidad de financiación se sigue calculando a partir de tu presupuesto.",
     "The amount you are looking for is more than your funding gap ({gap}).":
         "La cantidad que buscas es mayor que tu necesidad de financiación ({gap}).",
     "Optional. Leave 0 to use your funding gap.": "Opcional. Deja 0 para usar tu necesidad de financiación.",
@@ -638,4 +636,13 @@ ES: dict[str, str] = {
     "Your profile changed since these results - run again to update.":
         "Tu perfil ha cambiado desde estos resultados: ejecútalo de nuevo para actualizarlos.",
     "Results for: **{name}**": "Resultados para: **{name}**",
+    # --- Iteration 2: funding needs step
+    "These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge which calls fit. The need is the amount you ask for; your annual budget is used only if you give no amount.":
+        "Estas opciones se envían a Claude junto con el resto del perfil cuando priorizas o redactas. Ayudan a juzgar qué convocatorias encajan. La necesidad es la cantidad que pides; tu presupuesto anual solo se usa si no indicas ninguna cantidad.",
+    "Date you need the money by":
+        "Fecha en la que necesitas el dinero",
+    "Optional. Grant money arrives months after the deadline: the apply-by date is this date minus the lead time below.":
+        "Opcional. El dinero de las ayudas llega meses después del plazo: la fecha límite para solicitar es esta fecha menos el plazo de cobro de abajo.",
+    "The date you need the money by is not a valid date (use YYYY-MM-DD).":
+        "La fecha en la que necesitas el dinero no es una fecha válida (usa AAAA-MM-DD).",
 }

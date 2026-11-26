@@ -12,7 +12,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, clean_grants, is_blank
+from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, FundingGapError, clean_grants, is_blank, parse_date
 from i18n import mark, t
 
 PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
@@ -23,7 +23,7 @@ NEED_TYPES = ("open", "project", "running", "equipment")
 COFUNDING = ("none", "10", "25", "more")
 PARTNERS = ("maybe", "yes", "no")
 NOTE_LIMIT = 300
-DEFAULT_NEEDS = {"type": "open", "amount": None, "cofunding": "none", "partners": "maybe", "note": ""}
+DEFAULT_NEEDS = {"type": "open", "amount": None, "need_by": None, "cofunding": "none", "partners": "maybe", "note": ""}
 VERSION = 1
 
 
@@ -86,6 +86,11 @@ def normalise_needs(raw) -> dict:
             raise ProfileError(t("The amount you are looking for must be a number, 0 or more.")) from None
         out["amount"] = n or None            # 0 means "not set": the funding gap is used
     out["note"] = " ".join(str(raw.get("note") or "").split())[:NOTE_LIMIT]
+    try:
+        d = parse_date(raw.get("need_by"))
+    except FundingGapError:
+        raise ProfileError(t("The date you need the money by is not a valid date (use YYYY-MM-DD).")) from None
+    out["need_by"] = d.isoformat() if d else None
     return out
 
 
