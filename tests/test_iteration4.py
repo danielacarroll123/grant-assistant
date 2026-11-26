@@ -264,3 +264,72 @@ def test_a_failing_call_is_a_warning_not_a_crash(eenv, monkeypatch):
     next(b for b in at.button if b.key == "elig_btn").click().run()
     assert not at.exception
     assert sum("Ayudas a entidades" in w.value for w in at.tabs[3].warning) == 3
+
+
+# ---- 4.3 shortlist and "Not relevant" ----------------------------------------------------------------------------
+
+def ranked(env):
+    at = start()
+    rank_button(at).click().run()
+    return at
+
+
+def btn(at, label, nth=0):
+    return [b for b in at.button if b.label == label][nth]
+
+
+def test_save_to_shortlist_toggles_and_the_draft_step_lists_it(env):
+    at = ranked(env)
+    assert sum(b.label == "Save to shortlist" for b in at.button) == 3 and sum(b.label == "Not relevant" for b in at.button) == 3
+    btn(at, "Save to shortlist", 1).click().run()
+    assert len(at.session_state["shortlist"]) == 1
+    assert sum(b.label == "Remove from shortlist" and (b.key or "").startswith("short_") for b in at.button) == 1
+    draft = at.tabs[4]
+    ex = next(e for e in draft.expander if e.label.startswith("Your shortlist"))
+    assert ex.label == "Your shortlist (1)" and "Ayudas a entidades de discapacidad 1" in texts(ex.markdown)
+    next(b for b in ex.button if b.label == "Draft this one").click().run()                         # picking it chooses the grant
+    assert at.session_state["chosen_grant"] == at.session_state["shortlist"][0]
+    assert any("You chose" in s.value for s in at.success) and not any("No grant chosen yet" in i.value for i in at.info)
+    next(b for b in at.button if (b.key or "").startswith("short_") and b.label == "Remove from shortlist").click().run()
+    assert at.session_state["shortlist"] == [] and not any(e.label.startswith("Your shortlist") for e in at.tabs[4].expander)
+
+
+def test_not_relevant_hides_the_call_and_undo_brings_it_back(env):
+    at = ranked(env)
+    btn(at, "Save to shortlist", 0).click().run()
+    key = at.session_state["shortlist"][0]
+    btn(at, "Not relevant", 0).click().run()
+    assert sum(b.label == "Choose this grant" for b in at.button) == 2
+    assert key in at.session_state["dismissed"] and at.session_state["shortlist"] == []        # it leaves the shortlist too
+    ex = next(e for e in at.tabs[3].expander if e.label.startswith("Marked not relevant"))
+    assert ex.label == "Marked not relevant (1)"
+    next(b for b in ex.button if b.label == "Undo").click().run()
+    assert sum(b.label == "Choose this grant" for b in at.button) == 3 and at.session_state["dismissed"] == []
+
+
+def test_a_dismissed_call_is_not_checked_for_eligibility(eenv):
+    at = ranked(eenv)
+    btn(at, "Not relevant", 0).click().run()
+    next(b for b in at.button if b.key == "elig_btn").click().run()
+    assert elig_calls(eenv) == 2
+
+
+def test_banner_ignores_dismissed_calls(env):
+    at = ranked(env)
+    for _ in range(2):
+        btn(at, "Not relevant", 0).click().run()
+    assert at.session_state["dismissed"] and sum(b.label == "Choose this grant" for b in at.button) == 1
+
+
+def test_shortlist_and_dismissed_are_cleared_by_a_new_profile(env):
+    at = ranked(env)
+    btn(at, "Save to shortlist", 0).click().run()
+    btn(at, "Not relevant", 0).click().run()
+    at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
+    next(b for b in at.button if b.label == "Load").click().run()
+    assert "shortlist" not in at.session_state and "dismissed" not in at.session_state
+
+
+def test_shortlist_labels_in_spanish():
+    from i18n import t
+    assert t("Save to shortlist", lang="es") == "Guardar en favoritas" and t("Not relevant", lang="es") == "No es relevante"

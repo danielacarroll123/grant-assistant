@@ -244,6 +244,25 @@ def choose_grant(key: str, title) -> None:
     st.session_state["chosen_title"] = title
 
 
+@safe_callback
+def toggle_shortlist(key: str) -> None:
+    short = list(st.session_state.get("shortlist") or [])
+    if key in short:
+        short.remove(key)
+    else:
+        short.append(key)
+    st.session_state["shortlist"] = short
+
+
+@safe_callback
+def set_dismissed(key: str, dismissed: bool) -> None:
+    """'Not relevant' (True) hides a call from the shortlist of results; Undo (False) brings it back."""
+    gone = [k for k in st.session_state.get("dismissed") or [] if k != key]
+    st.session_state["dismissed"] = gone + ([key] if dismissed else [])
+    if dismissed:      # a call marked not relevant leaves the shortlist too
+        st.session_state["shortlist"] = [k for k in st.session_state.get("shortlist") or [] if k != key]
+
+
 def show_no_strong_match() -> None:
     """No call is High or Medium relevance without a blocking issue: say so, and point to other routes."""
     st.warning(t("**No strong match found for your profile.**") + "\n\n" + t("What you can do instead:") + "\n"
@@ -342,6 +361,13 @@ def show_ranked(row: dict) -> None:
         else:
             st.markdown(f"[{t('Official call page (EU Funding & Tenders Portal)')}]({c['link']})")
             st.caption(t("{id} · EU calls often need partners and co-financing.", id=c["id"]))
+        saved = it["key"] in (st.session_state.get("shortlist") or [])
+        s1, s2, _s3 = st.columns([1, 1, 2])
+        s1.button(t("Remove from shortlist") if saved else t("Save to shortlist"), key=f"short_{it['key']}",
+                  on_click=toggle_shortlist, args=(it["key"],),
+                  help=t("Keeps this call in your shortlist, which you can reach from the Draft step."))
+        s2.button(t("Not relevant"), key=f"dismiss_{it['key']}", on_click=set_dismissed, args=(it["key"], True),
+                  help=t("Hides this call from the list. You can undo it."))
         st.button(t("Choose this grant"), key=f"choose_{it['key']}", on_click=choose_grant,
                   args=(it["key"], c.get("title")),
                   help=t("You decide. The AI only recommends. Nothing is submitted."))
@@ -379,7 +405,7 @@ PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", 
 
 RESULT_KEYS = ("result", "eu_result", "eu_error", "rank_result", "chosen_grant", "chosen_title", "draft",
                "kw_suggestion", "kw_error", "sig_search", "sig_rank", "sig_draft", "name_search", "name_rank", "name_draft",
-               "elig", "elig_errors", "sig_elig", "name_elig")
+               "elig", "elig_errors", "sig_elig", "name_elig", "shortlist", "dismissed")
 
 
 def reset_results() -> None:
@@ -1174,7 +1200,8 @@ with tab_rank, guarded(mark("Rank")):
                 try:
                     with st.spinner(t("Reading the call rules…")):
                         found, errs = eligibility.check_top(
-                            ps.normalise(current_profile()), [r["item"] for r in rr.rows],
+                            ps.normalise(current_profile()),
+                            [r["item"] for r in rr.rows if r["item"]["key"] not in (st.session_state.get("dismissed") or [])],
                             lambda it: rules_text.get_rules(it, drafting.default_language(it["source"]), offline=offline),
                             budget=BUDGET, cache_dir=session_cache_dir("eligibility"))
                     st.session_state["elig"], st.session_state["elig_errors"] = found, errs
@@ -1188,7 +1215,8 @@ with tab_rank, guarded(mark("Rank")):
                                  help=t("Only changes the order shown (no new AI run). The AI's fit score is about your "
                                         "profile only; timing and size are worked out by the app. Probably-not-eligible "
                                         "calls stay last."))
-        ordered = gap_fit.sort_ranked(rr.rows, rank_sort, result)
+        gone = set(st.session_state.get("dismissed") or [])
+        ordered = [r for r in gap_fit.sort_ranked(rr.rows, rank_sort, result) if r["item"]["key"] not in gone]
         if rr.rows and not any(ranking.is_strong(r["ai"]) for r in ordered):
             show_no_strong_match()
         for row in [r for r in ordered if r["ai"]["relevance"] != "low"]:
@@ -1199,6 +1227,13 @@ with tab_rank, guarded(mark("Rank")):
                 st.caption(t("These calls are about a different subject than your profile. They are kept here in case you want to check."))
                 for row in low:
                     show_ranked(row)
+        hidden = [r for r in rr.rows if r["item"]["key"] in gone]
+        if hidden:
+            with st.expander(t("Marked not relevant ({n})", n=len(hidden))):
+                for r in hidden:
+                    h1, h2 = st.columns([4, 1], vertical_alignment="center")
+                    h1.markdown(f"- {r['item']['call'].get('title') or t('(no title)')}")
+                    h2.button(t("Undo"), key=f"undo_{r['item']['key']}", on_click=set_dismissed, args=(r["item"]["key"], False))
         if rr.unranked:
             with st.expander(t("{n} calls without a usable AI ranking", n=len(rr.unranked))):
                 for it in rr.unranked:
@@ -1217,10 +1252,28 @@ def chosen_row():
     return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
 
 
+def show_shortlist() -> None:
+    """The calls saved with 'Save to shortlist' (Rank step): pick one to draft, or remove it."""
+    rr_ = st.session_state.get("rank_result")
+    keys = st.session_state.get("shortlist") or []
+    rows = [r for k in keys for r in (rr_.rows if rr_ else []) if r["item"]["key"] == k]
+    if not rows:
+        return
+    with st.expander(t("Your shortlist ({n})", n=len(rows)), expanded=True):
+        for r in rows:
+            c = r["item"]["call"]
+            dl = guardrails.call_deadline(c)
+            h1, h2, h3 = st.columns([4, 1, 1], vertical_alignment="center")
+            h1.markdown(f"**{c.get('title') or t('(no title)')}**" + (f"  \n{t('Deadline (checked in code)')}: {i18n.short_date(dl)}" if dl else ""))
+            h2.button(t("Draft this one"), key=f"pick_{r['item']['key']}", on_click=choose_grant, args=(r["item"]["key"], c.get("title")))
+            h3.button(t("Remove from shortlist"), key=f"unsave_{r['item']['key']}", on_click=toggle_shortlist, args=(r["item"]["key"],))
+
+
 with tab_draft, guarded(mark("Draft")):
     _rr_top = st.session_state.get("rank_result")
     if _rr_top is not None and _rr_top.integrity.get("flag"):
         show_integrity(_rr_top)
+    show_shortlist()
     row = chosen_row()
     if row is None:
         st.info(t("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back."))

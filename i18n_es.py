@@ -814,4 +814,25 @@ ES: dict[str, str] = {
         "No se pudo leer el documento de bases: solo se usaron los datos breves de la convocatoria.",
     "No rules text is available for this call.":
         "No hay texto de bases disponible para esta convocatoria.",
+    # --- Batch 4.3
+    "Not relevant":
+        "No es relevante",
+    "Your shortlist ({n})":
+        "Tu lista de favoritas ({n})",
+    "Remove from shortlist":
+        "Quitar de favoritas",
+    "Save to shortlist":
+        "Guardar en favoritas",
+    "Keeps this call in your shortlist, which you can reach from the Draft step.":
+        "Guarda esta convocatoria en tu lista de favoritas, a la que puedes acceder desde el paso Borrador.",
+    "Hides this call from the list. You can undo it.":
+        "Oculta esta convocatoria de la lista. Puedes deshacerlo.",
+    "Draft this one":
+        "Redactar esta",
+    "Marked not relevant ({n})":
+        "Marcadas como no relevantes ({n})",
+    "Undo":
+        "Deshacer",
+    "Deadline (checked in code)":
+        "Plazo (comprobado por la aplicación)",
 }
