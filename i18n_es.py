@@ -751,4 +751,35 @@ ES: dict[str, str] = {
         "**Siguiente paso:** {step}",
     "AI fit score: {score}/100":
         "Puntuación de encaje de la IA: {score}/100",
+    # --- Batch 3.4-3.6
+    "Low relevance ({n})":
+        "Relevancia baja ({n})",
+    "These calls are about a different subject than your profile. They are kept here in case you want to check.":
+        "Estas convocatorias tratan un tema distinto al de tu perfil. Se guardan aquí por si quieres comprobarlas.",
+    "**No strong match found for your profile.**":
+        "**No se ha encontrado ninguna coincidencia fuerte con tu perfil.**",
+    "What you can do instead:":
+        "Qué puedes hacer en su lugar:",
+    "Split the project into smaller parts: smaller calls may fit one part.":
+        "Divide el proyecto en partes más pequeñas: convocatorias más pequeñas pueden encajar con una parte.",
+    "Look at private foundations (this app does not search them yet).":
+        "Mira las fundaciones privadas (esta aplicación todavía no las busca).",
+    "Ask companies for sponsorship.":
+        "Pide patrocinio a empresas.",
+    "For urgent needs: donations or emergency philanthropy are faster than public calls.":
+        "Para necesidades urgentes: las donaciones o la filantropía de emergencia son más rápidas que las convocatorias públicas.",
+    "Prepare now for the next edition of calls that are already closed.":
+        "Prepárate ya para la próxima edición de las convocatorias que ya han cerrado.",
+    "**This app cannot help you present facts about your organisation that are not true.**":
+        "**Esta aplicación no puede ayudarte a presentar datos falsos sobre tu entidad.**",
+    "What the AI noticed: {reason}":
+        "Lo que ha detectado la IA: {reason}",
+    "Legitimate alternatives:":
+        "Alternativas legítimas:",
+    "Partner with an established organisation that can apply, or be the lead, with you as a partner.":
+        "Asóciate con una entidad consolidada que pueda presentarse, o ser la líder, contigo como socia.",
+    "Look for calls meant for new organisations (many calls accept recently created associations).":
+        "Busca convocatorias pensadas para entidades nuevas (muchas aceptan asociaciones recién creadas).",
+    "Describe what you really have: your team's own experience, pilots and partners, truthfully.":
+        "Describe lo que realmente tienes: la experiencia de tu equipo, pilotos y socios, con veracidad.",
 }

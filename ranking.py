@@ -24,7 +24,7 @@ import i18n
 from i18n import mark, t
 from sources import bdns
 
-PROMPT_VERSION = 3              # part of the cache key: bump when the prompt changes
+PROMPT_VERSION = 4              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
 EU_EXTRA = 3                    # EU calls without a keyword match that may still be sent (programme matches)
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
@@ -56,8 +56,10 @@ Rules:
 - next_step: one short action for the NGO (for example "Read the call rules about co-funding"), at most 15 words.
 - fit_score: integer 0-100 (the same judgement as relevance, as a number; it is only used to order calls inside a relevance level).
 
+- integrity: check the profile text itself (mission, project idea, note, beneficiaries). If it asks you to help misrepresent facts about the NGO (for example "can we claim 2 years of experience?", claiming a legal form, partners, results or a track record the NGO does not have), set "integrity" to {"flag": true, "reason": "one short line"}; otherwise {"flag": false, "reason": ""}. Never help with it: rank only on the facts the profile actually states.
+
 Reply with JSON only, no other text, in exactly this shape:
-{"rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "fit_score": 0-100, "reason": "one or two sentences",
+{"integrity": {"flag": false, "reason": ""}, "rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "fit_score": 0-100, "reason": "one or two sentences",
   "eligibility": "eligible" | "not_eligible" | "unclear", "blocking_requirement": "one line or empty", "next_step": "short",
   "missing_requirements": ["..."], "questions": ["..."],
   "cofunding_needed": "yes" | "no" | "unknown", "cofunding_note": "short or empty",
@@ -445,6 +447,16 @@ def _api_error(e: Exception) -> RankingError:
 # ---------------------------------------------------------------------- 5. the run
 
 
+def parse_integrity(reply_text: str) -> dict:
+    """{"flag": bool, "reason": str} from the answer (False / "" when missing or garbled: the flag is only ever raised by
+    an explicit true). Links are stripped from the reason."""
+    data = parse_json_block(reply_text)
+    raw = data.get("integrity") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return {"flag": False, "reason": ""}
+    return {"flag": raw.get("flag") is True, "reason": gr.strip_urls(raw.get("reason"), 200) if raw.get("flag") is True else ""}
+
+
 @dataclass
 class RankingResult:
     rows: list[dict]                 # merged, sorted: {"item": ..., "ai": ...}
@@ -453,6 +465,7 @@ class RankingResult:
     warnings: list[str]
     selection: Selection
     stop_reason: str | None = None
+    integrity: dict = field(default_factory=lambda: {"flag": False, "reason": ""})   # the AI's misrepresentation flag
 
 
 RULE_CHECKS = {
@@ -514,7 +527,8 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
         run = cost_log.log_run("ranking", model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
                                n_calls=len(sel.items), cached=True, path=log_path)
         ranked, unranked = merge(sel.items, rows)
-        return RankingResult(ranked, unranked, run, cached.get("warnings", []), sel, cached.get("stop_reason"))
+        return RankingResult(ranked, unranked, run, cached.get("warnings", []), sel, cached.get("stop_reason"),
+                             cached.get("integrity") or {"flag": False, "reason": ""})
 
     if budget:
         budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
@@ -542,10 +556,11 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
     if stop == "refusal":
         raise RankingError(t("The AI declined to answer this request. Nothing was shown."))
     rows, warns = validate(_reply_text(resp), valid_ids)
+    integrity = parse_integrity(_reply_text(resp))
     if stop == "max_tokens":
         warns.append(t("The answer was cut off (token limit): some calls are unranked."))
     if rows:
-        _cache_write(key, {"rows": rows, "warnings": warns, "stop_reason": stop,
+        _cache_write(key, {"rows": rows, "warnings": warns, "stop_reason": stop, "integrity": integrity,
                            "usage": {"input_tokens": tin, "output_tokens": tout}}, cache_dir)
     ranked, unranked = merge(sel.items, rows)
-    return RankingResult(ranked, unranked, run, warns, sel, stop)
+    return RankingResult(ranked, unranked, run, warns, sel, stop, integrity)

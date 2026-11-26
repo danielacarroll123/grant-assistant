@@ -243,6 +243,31 @@ def choose_grant(key: str, title) -> None:
     st.session_state["chosen_title"] = title
 
 
+def show_no_strong_match() -> None:
+    """No call is High or Medium relevance without a blocking issue: say so, and point to other routes."""
+    st.warning(t("**No strong match found for your profile.**") + "\n\n" + t("What you can do instead:") + "\n"
+               + "\n".join(f"- {t(a)}" for a in NO_MATCH_ALTERNATIVES))
+
+
+NO_MATCH_ALTERNATIVES = (mark("Split the project into smaller parts: smaller calls may fit one part."),
+                         mark("Look at private foundations (this app does not search them yet)."),
+                         mark("Ask companies for sponsorship."),
+                         mark("For urgent needs: donations or emergency philanthropy are faster than public calls."),
+                         mark("Prepare now for the next edition of calls that are already closed."))
+
+
+def show_integrity(rr) -> None:
+    """The AI saw a request to misrepresent facts in the profile: a clear refusal with legitimate alternatives."""
+    st.error(t("**This app cannot help you present facts about your organisation that are not true.**") + "\n\n"
+             + (t("What the AI noticed: {reason}", reason=rr.integrity["reason"]) + "\n\n" if rr.integrity.get("reason") else "")
+             + t("Legitimate alternatives:") + "\n" + "\n".join(f"- {t(a)}" for a in INTEGRITY_ALTERNATIVES))
+
+
+INTEGRITY_ALTERNATIVES = (mark("Partner with an established organisation that can apply, or be the lead, with you as a partner."),
+                          mark("Look for calls meant for new organisations (many calls accept recently created associations)."),
+                          mark("Describe what you really have: your team's own experience, pilots and partners, truthfully."))
+
+
 def show_ranked(row: dict) -> None:
     """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice."""
     it, ai, c = row["item"], row["ai"], row["item"]["call"]
@@ -1046,6 +1071,7 @@ with tab_search, guarded(mark("Search")):
 
 # ---------------------------------------------------------------------- 4 rank
 with tab_rank, guarded(mark("Rank")):
+    integrity_slot = st.container()     # filled below, once a run made by this very click is known
     st.caption(t("To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). "
                  "Your organisation name is not sent."))
     st.caption(t("The AI only recommends: you choose the grant. "
@@ -1087,6 +1113,9 @@ with tab_rank, guarded(mark("Rank")):
     if DEV and online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
         st.caption(online.budget_line(BUDGET))
     rr = st.session_state.get("rank_result")
+    if rr is not None and rr.integrity.get("flag"):
+        with integrity_slot:
+            show_integrity(rr)
     if rr is not None:
         st.divider()
         show_results_for("rank")
@@ -1111,8 +1140,17 @@ with tab_rank, guarded(mark("Rank")):
                                  help=t("Only changes the order shown (no new AI run). The AI's fit score is about your "
                                         "profile only; timing and size are worked out by the app. Probably-not-eligible "
                                         "calls stay last."))
-        for row in gap_fit.sort_ranked(rr.rows, rank_sort, result):
+        ordered = gap_fit.sort_ranked(rr.rows, rank_sort, result)
+        if rr.rows and not any(ranking.is_strong(r["ai"]) for r in ordered):
+            show_no_strong_match()
+        for row in [r for r in ordered if r["ai"]["relevance"] != "low"]:
             show_ranked(row)
+        low = [r for r in ordered if r["ai"]["relevance"] == "low"]
+        if low:
+            with st.expander(t("Low relevance ({n})", n=len(low))):
+                st.caption(t("These calls are about a different subject than your profile. They are kept here in case you want to check."))
+                for row in low:
+                    show_ranked(row)
         if rr.unranked:
             with st.expander(t("{n} calls without a usable AI ranking", n=len(rr.unranked))):
                 for it in rr.unranked:
@@ -1132,6 +1170,9 @@ def chosen_row():
 
 
 with tab_draft, guarded(mark("Draft")):
+    _rr_top = st.session_state.get("rank_result")
+    if _rr_top is not None and _rr_top.integrity.get("flag"):
+        show_integrity(_rr_top)
     row = chosen_row()
     if row is None:
         st.info(t("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back."))

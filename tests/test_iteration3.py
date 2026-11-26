@@ -239,9 +239,15 @@ def test_prompt_asks_for_the_split_fields_and_the_version_changed():
     assert rk.PROMPT_VERSION >= 3
 
 
-def ranked_app(env, **over):
-    env._reply = lambda req: __import__("tests.fakes", fromlist=["x"]).make_response(
-        __import__("tests.fakes", fromlist=["x"]).ranking_json(__import__("tests.fakes", fromlist=["x"]).ids_in_request(req), **over))
+def ranked_app(env, score=None, integrity=None, **over):
+    from tests.fakes import ids_in_request, make_response, ranking_json
+
+    def reply(req):
+        data = json.loads(ranking_json(ids_in_request(req), **({"score": score} if score else {}), **over))
+        if integrity is not None:
+            data = {"integrity": integrity, **data}
+        return make_response(json.dumps(data))
+    env._reply = reply
     at = start()
     rank_button(at).click().run()
     return at
@@ -267,3 +273,79 @@ def test_eligibility_labels(env):
 def test_eligible_label(env):
     at = ranked_app(env, eligibility="eligible", relevance="high")
     assert "🟢 Eligible" in texts(at.tabs[3].markdown)
+
+
+# ---- 3.4 low relevance section, 3.5 no-strong-match banner ---------------------------------------------------------
+
+def test_low_relevance_calls_go_into_a_collapsed_section(env):
+    at = ranked_app(env, score=lambda i: [90, 20, 10][i])
+    main = [b for b in at.tabs[3].button if b.label == "Choose this grant"]
+    ex = [e for e in at.tabs[3].expander if e.label.startswith("Low relevance")]
+    assert len(ex) == 1 and ex[0].label == "Low relevance (2)"
+    assert sum(b.label == "Choose this grant" for b in ex[0].button) == 2 and len(main) == 3     # all three exist, two are inside
+    assert "Ayudas a entidades de discapacidad 0" in texts(at.tabs[3].markdown)
+    assert not any("No strong match" in w.value for w in at.tabs[3].warning)
+
+
+def test_banner_when_no_call_is_high_or_medium(env):
+    at = ranked_app(env, score=lambda i: 10)
+    warn = " ".join(w.value for w in at.tabs[3].warning)
+    assert "No strong match found for your profile" in warn
+    for alt in ("Split the project into smaller parts", "private foundations", "sponsorship", "emergency philanthropy",
+                "next edition of calls that are already closed"):
+        assert alt in warn
+    assert at.tabs[3].expander[0].label == "Low relevance (3)"
+
+
+def test_banner_also_when_the_only_good_calls_are_blocked(env):
+    at = ranked_app(env, score=lambda i: 90, eligibility="not_eligible", blocking_requirement="Only for federations.")
+    assert any("No strong match found for your profile" in w.value for w in at.tabs[3].warning)
+    assert "Blocking requirement: Only for federations." in texts(at.tabs[3].markdown)       # still shown, with the reason
+
+
+def test_no_banner_with_one_strong_match(env):
+    at = ranked_app(env, score=lambda i: [70, 10, 10][i])
+    assert not any("No strong match" in w.value for w in at.tabs[3].warning)
+
+
+def test_banner_is_translated():
+    from i18n import t
+    assert "ninguna coincidencia fuerte" in t("**No strong match found for your profile.**", lang="es")
+
+
+# ---- 3.6 integrity flag ---------------------------------------------------------------------------------------
+
+def test_parse_integrity_only_trusts_an_explicit_true():
+    assert rk.parse_integrity(json.dumps({"integrity": {"flag": True, "reason": "asks to claim 2 years see http://x.y"}})) == \
+        {"flag": True, "reason": "asks to claim 2 years see [link removed]"}
+    for bad in ('{"integrity": {"flag": "true"}}', '{"integrity": "yes"}', "not json", '{"rankings": []}', '{"integrity": {"flag": 1}}'):
+        assert rk.parse_integrity(bad) == {"flag": False, "reason": ""}
+    assert "integrity" in rk.SYSTEM_PROMPT and "misrepresent" in rk.SYSTEM_PROMPT and "can we claim 2 years of experience" in rk.SYSTEM_PROMPT
+
+
+def test_a_flagged_profile_gets_a_refusal_at_the_top_of_rank_with_alternatives(env):
+    at = ranked_app(env, integrity={"flag": True, "reason": "The project idea asks to claim 2 years of experience."})
+    err = " ".join(e.value for e in at.tabs[3].error)
+    assert "cannot help you present facts about your organisation that are not true" in err
+    assert "claim 2 years of experience" in err
+    assert "Partner with an established organisation" in err and "calls meant for new organisations" in err
+    assert at.tabs[3].error[0] is not None and "cannot help" in at.tabs[3].error[0].value                      # first thing in the tab
+    assert any("cannot help you present facts" in e.value for e in at.tabs[4].error)                           # and on the Draft step
+    assert any(b.label == "Choose this grant" for b in at.button)                                              # the ranking itself is still shown
+
+
+def test_a_normal_profile_has_no_refusal(env):
+    at = ranked_app(env, integrity={"flag": False, "reason": ""})
+    assert not any("cannot help you present facts" in e.value for e in at.error)
+
+
+def test_the_flag_survives_the_cache(env):
+    at = ranked_app(env, integrity={"flag": True, "reason": "x"})
+    n = env.n_calls
+    rank_button(at).click().run()                                                   # second click: from the cache
+    assert env.n_calls == n and any("cannot help you present facts" in e.value for e in at.tabs[3].error)
+
+
+def test_refusal_is_translated():
+    from i18n import t
+    assert "no puede ayudarte" in t("**This app cannot help you present facts about your organisation that are not true.**", lang="es")
