@@ -714,4 +714,19 @@ ES: dict[str, str] = {
         "Esta aplicación solo cubre subvenciones y ayudas públicas. Otras vías que puedes mirar:",
     "The call seems to require co-funding, and you did not enter any co-funding you can contribute: check how much is required.":
         "La convocatoria parece exigir cofinanciación y no has indicado ninguna que puedas aportar: comprueba cuánto se exige.",
+    # --- Batch 3.1: location
+    "Usually only for organisations based in {town}.":
+        "Normalmente solo para entidades con sede en {town}.",
+    "Province(s)":
+        "Provincia(s)",
+    "Optional. Calls for other provinces go to a collapsed list ('Probably not for you'); national and community-wide calls stay.":
+        "Opcional. Las convocatorias de otras provincias van a una lista plegada («Probablemente no son para ti»); las estatales y las de toda la comunidad se mantienen.",
+    "Municipality (optional)":
+        "Municipio (opcional)",
+    "Town-council calls for another municipality go to the same collapsed list.":
+        "Las convocatorias de ayuntamientos de otro municipio van a la misma lista plegada.",
+    "Probably not for you (other province) ({n})":
+        "Probablemente no son para ti (otra provincia) ({n})",
+    "These calls are for a province or a municipality other than yours. They are not sent to the AI.":
+        "Estas convocatorias son de una provincia o un municipio distinto del tuyo. No se envían a la IA.",
 }

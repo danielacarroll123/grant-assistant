@@ -1,0 +1,119 @@
+"""Iteration 3 (relevance): location, less noise, split ranking output, low relevance, no-match banner, integrity flag."""
+import json
+from datetime import date
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+import location
+import profile_store as ps
+from sources import bdns
+from tests.test_app_rank import APP, env, rank_button, start  # noqa: F401
+from tests.test_ranking import bdns as make_call
+
+REGIONS = bdns.load_regions(offline=True)
+TODAY = date(2026, 11, 26)
+
+
+def texts(group):
+    return " ".join(e.value for e in group)
+
+
+# ---- 3.1 location ------------------------------------------------------------------------------------------
+
+def call(regions, body="Diputación X", **kw):
+    return make_call(1, regions=regions, body=body, **kw)
+
+
+def where(c, **profile):
+    return location.classify(c, profile, REGIONS)
+
+
+def test_province_list_has_all_spanish_provinces():
+    names = [r["name"] for r in location.province_options(REGIONS)]
+    for n in ("Barcelona", "Girona", "Madrid", "Sevilla", "Ceuta", "Melilla", "Araba/Álava", "Gipuzkoa", "Tenerife"):
+        assert n in names
+    assert len(names) >= 50 and names == sorted(names, key=location._norm)
+
+
+def test_other_province_calls_move_out_but_national_community_and_own_province_stay():
+    mine = {"provinces": ["Barcelona"]}
+    assert where(call(["ES511 - Barcelona"]), **mine).bucket == "ok"
+    assert where(call(["ES - ESPAÑA "]), **mine).bucket == "ok"
+    assert where(call(["ES51 - CATALUÑA"]), **mine).bucket == "ok"                         # community-wide
+    assert where(call(["ES512 - Girona"]), **mine).bucket == "other_province"
+    assert where(call(["ES512 - Girona", "ES511 - Barcelona"]), **mine).bucket == "ok"     # one of several is mine
+    assert where(call(["ES523 - Valencia / València"]), **mine).bucket == "other_province"  # another community
+    assert where(call(["ES512 - Girona"])).bucket == "ok"                                    # no province chosen: nothing moves
+
+
+def test_town_council_note_and_municipality_rule():
+    c = call(["ES512 - Girona"], body="AYUNTAMIENTO DE MOIÀ")
+    assert location.municipality_of(c) == "MOIÀ"
+    assert location.municipality_of(call(["ES"], body="Diputació de Barcelona")) is None
+    assert location.municipality_of(call(["ES"], body="AJUNTAMENT D'OLOT")) == "OLOT"
+    w = where(c)                                         # no municipality typed: the note is shown, the call stays
+    assert w.bucket == "ok" and w.note == "Usually only for organisations based in Moià."
+    assert where(c, municipality="Moià").bucket == "ok"
+    assert where(c, municipality="moia").bucket == "ok"                                      # accents and case do not matter
+    other = where(c, municipality="Sabadell")
+    assert other.bucket == "other_municipality" and "Moià" in other.note
+
+
+def test_split_keeps_order_and_returns_the_reason():
+    a, b, c = call(["ES511 - Barcelona"]), call(["ES512 - Girona"]), call(["ES"])
+    main, other = location.split([a, b, c], {"provinces": ["Barcelona"]}, REGIONS)
+    assert main == [a, c] and [x[0] for x in other] == [b] and other[0][1].bucket == "other_province"
+
+
+def test_profile_keeps_provinces_and_municipality_and_old_profiles_load():
+    p = ps.normalise({"provinces": ["Barcelona", " girona ", "Barcelona"], "municipality": "  Moià  "})
+    assert p["provinces"] == ["Barcelona", "girona"] and p["municipality"] == "Moià"
+    assert ps.loads(ps.dumps(p))["provinces"] == p["provinces"]
+    old = ps.normalise({"mission": "x"})
+    assert old["provinces"] == [] and old["municipality"] == ""
+
+
+def search_app(env, calls, provinces=("Barcelona",), municipality=""):
+    at = start(n_calls=0)
+    at.session_state["p_provinces"] = list(provinces)
+    at.session_state["p_municipality"] = municipality
+    at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=len(calls)), ["x"], ["CATALUÑA"])
+    return at.run()
+
+
+def test_app_search_moves_other_province_calls_to_a_collapsed_list_and_rank_ignores_them(env):
+    a = make_call(1, type="Concurrencia competitiva", regions=["ES511 - Barcelona"], text_start=None, text_end=None)
+    b = make_call(2, type="Concurrencia competitiva", regions=["ES512 - Girona"], text_start=None, text_end=None)
+    at = search_app(env, [a, b])
+    assert not at.exception
+    ex = [e for e in at.tabs[2].expander if e.label.startswith("Probably not for you (other province)")]
+    assert len(ex) == 1 and ex[0].label.endswith("(1)")
+    assert "Ayudas a entidades de discapacidad 2" in texts(ex[0].markdown)
+    main_md = texts(at.tabs[2].markdown)
+    assert "Ayudas a entidades de discapacidad 1" in main_md
+    rank_button(at).click().run()                                    # only the main call is sent to the AI
+    sent = env.requests[0]["messages"][0]["content"]
+    assert "discapacidad 1" in sent and "discapacidad 2" not in sent
+
+
+def test_app_shows_the_town_council_note_on_the_card(env):
+    c = make_call(3, type="Concurrencia competitiva", body="AYUNTAMIENTO DE MOIÀ", regions=["ES512 - Girona"], text_start=None, text_end=None)
+    at = search_app(env, [c], provinces=())
+    assert any("Usually only for organisations based in Moià." in x.value for x in at.tabs[2].caption)
+    at = search_app(env, [c], provinces=(), municipality="Sabadell")
+    assert any(e.label.startswith("Probably not for you") for e in at.tabs[2].expander)
+
+
+def test_profile_form_has_province_and_municipality_and_saves_them(env, tmp_path, monkeypatch):
+    monkeypatch.setattr(ps, "PROFILE_DIR", tmp_path / "profiles")
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    ms = next(m for m in at.tabs[0].multiselect if m.key == "p_provinces")
+    assert "Barcelona" in ms.options and len(ms.options) >= 50
+    at.multiselect(key="p_provinces").set_value(["Barcelona", "Girona"])
+    at.text_input(key="p_municipality").set_value("Moià")
+    at.text_input(key="p_name").set_value("Loc NGO")
+    at.text_input(key="save_name").set_value("loc").run()
+    next(b for b in at.button if b.label == "Save profile").click().run()
+    saved = json.loads((tmp_path / "profiles" / "loc.json").read_text(encoding="utf-8"))
+    assert saved["provinces"] == ["Barcelona", "Girona"] and saved["municipality"] == "Moià"

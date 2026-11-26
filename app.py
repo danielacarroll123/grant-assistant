@@ -24,6 +24,7 @@ import gap_fit
 import i18n
 import guardrails
 import keywords as kw_mod
+import location
 import online
 import profile_doc
 import profile_store as ps
@@ -138,6 +139,16 @@ def communities(offline: bool) -> list[dict]:
 
 
 @st.cache_data(show_spinner=False)
+def all_regions(offline: bool) -> list[dict]:
+    return bdns.load_regions(offline=offline)
+
+
+def split_by_location(calls: list[dict]):
+    """(main list, [(call, why)] for 'Probably not for you (other province)') for the profile as typed now."""
+    return location.split(calls, current_profile(), all_regions(st.session_state.get("offline_mode", False)))
+
+
+@st.cache_data(show_spinner=False)
 def themes(offline: bool) -> dict[str, int]:
     """Theme (finalidad) name -> id for the optional theme filter."""
     try:
@@ -207,6 +218,9 @@ def show_call(c: dict, deadline_note: str) -> None:
         st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
         # Texts below come from the call and are untrusted: shown, never acted on.
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
+        town_note = location.classify(c, current_profile(), all_regions(st.session_state.get("offline_mode", False))).note
+        if town_note:
+            st.caption("📍 " + town_note)
 
 
 USE_LABELS = {"running_costs": mark("Running costs"), "staff": mark("Staff and salaries"), "equipment": mark("Equipment"),
@@ -266,6 +280,9 @@ def show_ranked(row: dict) -> None:
             st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
             st.caption(t("BDNS {code} · region {regions}", code=c["bdns_code"],
                          regions=", ".join(r.split(" - ")[-1].strip() for r in c["regions"])))
+            town_note = location.classify(c, current_profile(), all_regions(st.session_state.get("offline_mode", False))).note
+            if town_note:
+                st.caption("📍 " + town_note)
         else:
             st.markdown(f"[{t('Official call page (EU Funding & Tenders Portal)')}]({c['link']})")
             st.caption(t("{id} · EU calls often need partners and co-financing.", id=c["id"]))
@@ -300,7 +317,8 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
 
 PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal",
                 "staff": "p_staff", "volunteers": "p_volunteers", "annual_budget": "p_budget",
-                "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead"}
+                "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead",
+                "municipality": "p_municipality"}
 
 
 RESULT_KEYS = ("result", "eu_result", "eu_error", "rank_result", "chosen_grant", "chosen_title", "draft",
@@ -322,6 +340,7 @@ def apply_profile_to_state(p: dict) -> None:
     for field_name, key in PROFILE_KEYS.items():
         st.session_state[key] = p[field_name]
     st.session_state["p_focus"] = ", ".join(p["focus_areas"])
+    st.session_state["p_provinces"] = list(p.get("provinces") or [])
     needs = p.get("funding_needs") or ps.DEFAULT_NEEDS
     st.session_state["n_uses"] = list(needs["uses"])
     st.session_state["n_project_budget"] = float(needs["project_budget"] or 0.0)
@@ -371,6 +390,7 @@ def current_profile() -> dict:
     """The profile as currently typed into the form (not yet validated)."""
     p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
     p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
+    p["provinces"] = list(st.session_state.get("p_provinces") or [])
     p["funding_needs"] = {"uses": st.session_state.get("n_uses"), "amount": st.session_state.get("n_amount") or None,
                           "need_by": st.session_state.get("n_need_by"),
                           "project_budget": st.session_state.get("n_project_budget") or None,
@@ -693,6 +713,12 @@ with tab_profile, guarded(mark("Profile")):
     a.selectbox(doc_label("region", t("Region")), [""] + region_options, key="p_region",
                 help=t("Used to pre-select the region in the search. National calls are always included."))
     b.selectbox(doc_label("legal_form", t("Legal form")), ps.LEGAL_FORMS, key="p_legal", format_func=lambda v: t(LEGAL_LABELS.get(v, v)))
+    a, b = st.columns(2)
+    a.multiselect(t("Province(s)"), [r["name"] for r in location.province_options(all_regions(offline))], key="p_provinces",
+                  help=t("Optional. Calls for other provinces go to a collapsed list ('Probably not for you'); national and "
+                         "community-wide calls stay."), placeholder=t("Choose one or more"))
+    b.text_input(t("Municipality (optional)"), key="p_municipality",
+                 help=t("Town-council calls for another municipality go to the same collapsed list."))
     a, b, c = st.columns(3)
     a.number_input(doc_label("staff", t("Staff (people)")), min_value=0, step=1, key="p_staff")
     b.number_input(doc_label("volunteers", t("Volunteers (people)")), min_value=0, step=1, key="p_volunteers")
@@ -955,8 +981,14 @@ with tab_search, guarded(mark("Search")):
         elif not res.open_calls and not res.verify_calls:
             st.info(t("Nothing left after filtering. Try other keywords, a wider region or more pages."))
 
-        for c in gap_fit.sort_calls(res.open_calls, search_sort, result):
+        main_calls, other_calls = split_by_location(res.open_calls)
+        for c in gap_fit.sort_calls(main_calls, search_sort, result):
             show_call(c, f"{c['end_date']}")
+        if other_calls:
+            with st.expander(t("Probably not for you (other province) ({n})", n=len(other_calls))):
+                st.caption(t("These calls are for a province or a municipality other than yours. They are not sent to the AI."))
+                for c, why in other_calls:
+                    show_call(c, f"{c['end_date']}")
 
         if res.verify_calls:
             st.subheader(t("{n} calls without an end date: verify", n=len(res.verify_calls)))
@@ -1011,7 +1043,7 @@ with tab_rank, guarded(mark("Rank")):
     rank_missing = ps.missing_for_search(current_profile())
     if rank_missing:
         show_missing(rank_missing, "rank")
-    bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
+    bd_calls = split_by_location(st.session_state["result"][0].open_calls)[0] if "result" in st.session_state else []
     eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
     searched = "result" in st.session_state or "eu_result" in st.session_state
     if not bd_calls and not eu_calls and searched:

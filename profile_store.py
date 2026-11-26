@@ -34,7 +34,7 @@ class ProfileError(ValueError):
 
 def empty_profile() -> dict:
     return {"version": VERSION, "name": "", "mission": "", "region": "", "legal_form": "association",
-            "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
+            "provinces": [], "municipality": "", "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
             "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS,
             "funding_needs": dict(DEFAULT_NEEDS)}
 
@@ -125,6 +125,8 @@ def normalise(raw: dict) -> dict:
     p = empty_profile()
     for key in ("name", "mission", "region", "beneficiaries", "project_idea"):
         p[key] = str(raw.get(key) or "").strip()
+    p["provinces"] = parse_list(raw.get("provinces"))
+    p["municipality"] = " ".join(str(raw.get("municipality") or "").split())[:120]
     legal = str(raw.get("legal_form") or "association").strip().lower()
     p["legal_form"] = legal if legal in LEGAL_FORMS else "other"
     p["staff"] = _count(raw.get("staff", 0), mark("Staff"))
