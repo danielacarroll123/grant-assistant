@@ -19,6 +19,7 @@ import streamlit as st
 
 import cost_log
 import drafting
+import eligibility
 import funding_gap as fg
 import gap_fit
 import i18n
@@ -30,7 +31,7 @@ import profile_doc
 import profile_store as ps
 import ranking
 from i18n import mark, t
-from sources import bdns, eu_portal
+from sources import bdns, eu_portal, rules_text
 
 st.set_page_config(page_title="Grant Finder", layout="wide", initial_sidebar_state="collapsed")
 
@@ -268,6 +269,28 @@ INTEGRITY_ALTERNATIVES = (mark("Partner with an established organisation that ca
                           mark("Describe what you really have: your team's own experience, pilots and partners, truthfully."))
 
 
+def show_eligibility(key: str) -> None:
+    """The rules-based check of one call (four points, each with a quote that code found in the rules text)."""
+    el = (st.session_state.get("elig") or {}).get(key)
+    if el is None:
+        return
+    lines = []
+    for name in eligibility.CRITERIA:
+        p = el.points[name]
+        icon, label = ELIG_LABEL[{"eligible": "eligible", "ineligible": "not_eligible", "unverified": "unclear"}[p.status]]
+        line = f"- {icon} **{t(eligibility.CRITERION_LABEL[name])}:** {t(label)}"
+        if p.quote:
+            line += f" — “{p.quote}”"
+        if p.quote_dropped:
+            line += " " + t("(the AI's quote was not found in the rules text, so nothing is claimed)")
+        lines.append(line)
+    st.markdown(t("**Eligibility in the call rules**") + "\n" + "\n".join(lines))
+    for n in el.notes:
+        st.caption(n)
+    if DEV and el.cost is not None:
+        st.caption(t("**This run:** ") + el.cost.line())
+
+
 def show_ranked(row: dict) -> None:
     """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice."""
     it, ai, c = row["item"], row["ai"], row["item"]["call"]
@@ -289,6 +312,7 @@ def show_ranked(row: dict) -> None:
             st.markdown(t("**Next step:** {step}", step=ai["next_step"]))
         if DEV:
             st.caption(t("AI fit score: {score}/100", score=ai["fit_score"]))
+        show_eligibility(it["key"])
         if ai["questions"]:
             st.markdown(t("**Questions for you:**") + "\n" + "\n".join(f"- {q}" for q in ai["questions"]))
         if ai["missing_requirements"]:
@@ -354,7 +378,8 @@ PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", 
 
 
 RESULT_KEYS = ("result", "eu_result", "eu_error", "rank_result", "chosen_grant", "chosen_title", "draft",
-               "kw_suggestion", "kw_error", "sig_search", "sig_rank", "sig_draft", "name_search", "name_rank", "name_draft")
+               "kw_suggestion", "kw_error", "sig_search", "sig_rank", "sig_draft", "name_search", "name_rank", "name_draft",
+               "elig", "elig_errors", "sig_elig", "name_elig")
 
 
 def reset_results() -> None:
@@ -1139,6 +1164,25 @@ with tab_rank, guarded(mark("Rank")):
                          title=st.session_state.get("chosen_title")))
         if not rr.rows:
             st.info(t("The AI returned no usable ranking. Try again."))
+        if rr.rows:
+            show_stale("elig")
+            st.caption(t("To check eligibility, only your legal form, location, year founded, co-funding and partner "
+                         "preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget."))
+            if st.button(t("Check eligibility in the call rules"), key="elig_btn",
+                         help=t("Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.",
+                                n=eligibility.TOP_N)):
+                try:
+                    with st.spinner(t("Reading the call rules…")):
+                        found, errs = eligibility.check_top(
+                            ps.normalise(current_profile()), [r["item"] for r in rr.rows],
+                            lambda it: rules_text.get_rules(it, drafting.default_language(it["source"]), offline=offline),
+                            budget=BUDGET, cache_dir=session_cache_dir("eligibility"))
+                    st.session_state["elig"], st.session_state["elig_errors"] = found, errs
+                    stamp("elig")
+                except (eligibility.EligibilityError, cost_log.CostLogError, ps.ProfileError) as e:
+                    st.error(str(e))
+            for e in st.session_state.get("elig_errors") or []:
+                st.warning(e)
         rank_sort = st.selectbox(t("Sort the shortlist by"), [gap_fit.SORT_FIT, gap_fit.SORT_DEADLINE, gap_fit.SORT_TIMING],
                                  key="rank_sort", format_func=t,
                                  help=t("Only changes the order shown (no new AI run). The AI's fit score is about your "
@@ -1273,14 +1317,14 @@ if DEV:
                      "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs."))
         steps = cost_log.by_step()
         labels = {"profile": t("1 · Fill profile from a document (AI, Haiku)"), "keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
-                  "drafting": t("5 · Draft (first application draft)")}
+                  "eligibility": t("4 · Check eligibility in the rules (AI, Haiku)"), "drafting": t("5 · Draft (first application draft)")}
         col = {"Step": t("Step"), "Billed runs": t("Billed runs"), "From cache": t("From cache"),
                "Input tokens": t("Input tokens"), "Output tokens": t("Output tokens"), "Total $": t("Total $"),
                "Cost per task $": t("Cost per task $")}
         rows = [{col["Step"]: t("3 · Search (BDNS + EU portal)"), col["Billed runs"]: "-", col["From cache"]: "-",
                  col["Input tokens"]: "-", col["Output tokens"]: "-", col["Total $"]: t("0.0000 (free)"),
                  col["Cost per task $"]: "0.0000"}]
-        for key in ("profile", "keywords", "ranking", "drafting"):
+        for key in ("profile", "keywords", "ranking", "eligibility", "drafting"):
             s = steps.get(key)
             if s:
                 rows.append({col["Step"]: labels[key], col["Billed runs"]: str(s["billed_runs"]),

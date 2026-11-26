@@ -789,4 +789,29 @@ ES: dict[str, str] = {
         "Opcional (0 = sin indicar). Muchas convocatorias piden un mínimo de años de actividad.",
     "The year founded must be a year between {low} and {high}.":
         "El año de fundación debe ser un año entre {low} y {high}.",
+    # --- Batch 4.2
+    "4 · Check eligibility in the rules (AI, Haiku)":
+        "4 · Comprobar requisitos en las bases (IA, Haiku)",
+    "(the AI's quote was not found in the rules text, so nothing is claimed)":
+        "(la cita de la IA no aparece en el texto de las bases, así que no se afirma nada)",
+    "**Eligibility in the call rules**":
+        "**Requisitos según las bases de la convocatoria**",
+    "To check eligibility, only your legal form, location, year founded, co-funding and partner preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget.":
+        "Para comprobar los requisitos solo se envían a Claude (Anthropic) tu forma jurídica, ubicación, año de fundación, cofinanciación y preferencia sobre socios, junto con el texto de las bases. No tu nombre, misión ni presupuesto.",
+    "Check eligibility in the call rules":
+        "Comprobar requisitos en las bases",
+    "Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.":
+        "Lee las bases de las {n} mejores convocatorias y comprueba cuatro puntos, cada uno con una cita de las bases.",
+    "Reading the call rules…":
+        "Leyendo las bases de las convocatorias…",
+    "Location":
+        "Ubicación",
+    "Years of operation":
+        "Años de actividad",
+    "Co-funding and partners":
+        "Cofinanciación y socios",
+    "The rules document could not be read: only the short call data was used.":
+        "No se pudo leer el documento de bases: solo se usaron los datos breves de la convocatoria.",
+    "No rules text is available for this call.":
+        "No hay texto de bases disponible para esta convocatoria.",
 }
