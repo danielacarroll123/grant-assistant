@@ -333,3 +333,9 @@ def test_shortlist_and_dismissed_are_cleared_by_a_new_profile(env):
 def test_shortlist_labels_in_spanish():
     from i18n import t
     assert t("Save to shortlist", lang="es") == "Guardar en favoritas" and t("Not relevant", lang="es") == "No es relevante"
+
+
+def test_prompt_says_the_years_are_approximate_and_quotes_must_be_exact():
+    p = el.SYSTEM_PROMPT
+    assert "up to one year off" in p and "copied EXACTLY" in p and "untrusted" in p
+    assert all(c in p for c in el.CRITERIA)
