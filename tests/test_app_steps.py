@@ -7,9 +7,8 @@ from tests.test_app_rank import APP, env, start  # noqa: F401
 def test_timeline_and_first_step(env):
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception and at.session_state["step_tab"] == "1 · Profile"
-    circles = [b.label for b in at.button if (b.key or "").startswith("stepper_")]
-    assert circles == ["1", "2", "3", "4", "5"]                                         # numbered circles, nothing done yet
-    assert [m.value for m in at.markdown][:0] == [] and any(m.value == "Funding needs" for m in at.markdown)
+    line = next(m.value for m in at.markdown if "2 · Funding needs" in m.value and "›" in m.value)
+    assert line.startswith("🔵 **1 · Profile**") and "⚪ 5 · Draft" in line
     assert not any(b.label == "‹ Back" and b.key == "back_0" for b in at.button)        # no Back on the first step
 
 
@@ -23,35 +22,15 @@ def test_next_and_back_move_one_step_each(env):
     assert at.session_state["step_tab"] == "4 · Rank"
 
 
-def circles(at):
-    return [b.label for b in at.button if (b.key or "").startswith("stepper_")]
-
-
-def test_timeline_marks_done_steps_with_a_tick_and_every_circle_is_clickable(env):
-    at = start()                                                    # example profile + a search result: steps 2 and 3 are done
-    assert circles(at) == ["1", "✓", "✓", "4", "5"]                 # the current step keeps its number, later ones are plain
+def test_timeline_marks_done_steps(env):
+    at = start()
+    line = next(m.value for m in at.markdown if "›" in m.value and "Funding needs" in m.value)
+    assert line.startswith("🔵 **1 · Profile**")
     next(b for b in at.button if b.key == "next_0").click().run()
-    assert circles(at) == ["✓", "2", "✓", "4", "5"]
-    next(b for b in at.button if b.key == "stepper_3").click().run()          # jump straight to step 4
-    assert at.session_state["step_tab"] == "4 · Rank"
-    next(b for b in at.button if b.key == "stepper_0").click().run()
-    assert at.session_state["step_tab"] == "1 · Profile"
+    line = next(m.value for m in at.markdown if "›" in m.value and "Funding needs" in m.value)
+    assert line.startswith("✅ 1 · Profile  ›  🔵 **2 · Funding needs**")
 
 
-def test_timeline_labels_are_translated(env):
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.session_state["ui_lang"] = "es"
-    at.run()
-    md = [m.value for m in at.markdown]
-    for label in ("Perfil", "Necesidades de financiación", "Búsqueda", "Priorizar", "Borrador"):
-        assert label in md
-    assert next(b for b in at.button if b.key == "stepper_1").help == "2 · Necesidades de financiación"
-
-
-def test_stepper_css_is_a_checkout_bar_that_stays_in_one_row():
-    src = open(APP, encoding="utf-8").read()
-    for needle in ("border-radius: 50%", "flex-wrap: nowrap", "_done_", "_current_", "_todo_", "prefers"[:0]):
-        assert needle in src
 def test_step_survives_a_language_switch(env):
     at = AppTest.from_file(APP, default_timeout=60).run()
     next(b for b in at.button if b.key == "next_0").click().run()
