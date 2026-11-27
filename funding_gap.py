@@ -11,8 +11,12 @@ Model (shown to the user in the app, so keep it simple and keep the two in sync)
     unspent money carries forward) is lower than the spending since today. Surplus early in the
     year therefore delays the date, which keeps it consistent with the gap. If funding is already
     below spending today, the date is today. Shortfalls below 0.5 % of spending are ignored.
-  * Must apply by = money-runs-out date - lead time (default 6 months: grant money arrives months
-    after the deadline). If that date is in the past: apply as soon as possible, no date is shown.
+  * Iteration 2: the need is the AMOUNT REQUESTED when one is given (confirmed funding is then not subtracted: the
+    request is explicit); the annual budget model above is used only when no amount is given.
+  * Must apply by = the date the money is needed (the user's "need by" date; without one, the money-runs-out date
+    of the budget model) - lead time (default 6 months: grant money arrives months after the deadline). If that
+    date is in the past the need is "too close": no past date is ever shown as the main message, the app says so
+    and points to faster routes (donations, emergency philanthropy, bridge financing).
   * The 0.5 % tolerance avoids false gaps from rounding and leap years.
 Not modelled: cash reserves, multi-year budgets, uneven spending, grants not yet confirmed.
 """
@@ -170,8 +174,14 @@ class GapResult:
     lead_months: int
     apply_by: date | None      # None if it is already past (see apply_asap) or there is nothing to fund
     apply_by_computed: date | None  # runs_out - lead time, even when it is in the past
-    apply_asap: bool
+    apply_asap: bool           # True = "too close": the apply-by date would be in the past
     lines: list[GrantLine] = field(default_factory=list)
+    source: str = "budget"     # "requested" (the amount the NGO asks for) | "budget" (annual budget minus confirmed funding)
+    need_by: date | None = None   # the date typed by the user (None: not given)
+
+    @property
+    def too_close(self) -> bool:
+        return self.apply_asap
 
     @property
     def covered(self) -> bool:
@@ -179,10 +189,13 @@ class GapResult:
 
 
 def compute_gap(budget, grants, today: date | None = None,
-                lead_months: int = DEFAULT_LEAD_MONTHS) -> GapResult:
-    """See the module docstring for the model. `grants`: Grant objects or table rows (dicts)."""
+                lead_months: int = DEFAULT_LEAD_MONTHS, amount_requested=None, need_by=None) -> GapResult:
+    """See the module docstring for the model. `grants`: Grant objects or table rows (dicts).
+    `amount_requested`: the need, when the NGO gave one (else the budget model). `need_by`: the date the money is needed."""
     today = today or date.today()
     budget = parse_money(budget, mark("annual budget"))
+    requested = None if _blank(amount_requested) else (parse_money(amount_requested, mark("amount you are looking for")) or None)
+    need_by = parse_date(need_by)
     if isinstance(lead_months, bool) or not isinstance(lead_months, int) or not 0 <= lead_months <= MAX_LEAD_MONTHS:
         raise FundingGapError(t("The lead time must be a whole number of months between 0 and {max}.", max=MAX_LEAD_MONTHS))
     if any(not isinstance(g, Grant) for g in grants or []):
@@ -214,10 +227,13 @@ def compute_gap(budget, grants, today: date | None = None,
     gap = max(0.0, budget - confirmed)
     if gap < COVERAGE_TOLERANCE * budget:
         gap = 0.0
+    source = "budget"
+    if requested:
+        source, gap = "requested", requested
 
     runs_out = apply_by_computed = apply_by = None
     apply_asap = False
-    if budget > 0:
+    if source == "budget" and budget > 0:
         need = budget / window_days                      # spending per day
         events = sorted({today} | {d for g in active for d in (g.effective_start, g.end + timedelta(days=1))
                                    if d > today})
@@ -232,6 +248,9 @@ def compute_gap(budget, grants, today: date | None = None,
                 runs_out = day + timedelta(days=int(balance / -slope + 1e-9))
                 break
             balance += slope * (length or 0)
+    if gap > 0 and need_by is not None:
+        runs_out = need_by                               # the user's own date beats the model
+    if runs_out is not None:
         apply_by_computed = add_months(runs_out, -lead_months)
         if apply_by_computed < today:
             apply_asap = True
@@ -240,7 +259,8 @@ def compute_gap(budget, grants, today: date | None = None,
 
     return GapResult(today=today, window_end=window_last, budget=budget, confirmed=round(confirmed, 2),
                      gap=round(gap, 2), runs_out=runs_out, lead_months=lead_months, apply_by=apply_by,
-                     apply_by_computed=apply_by_computed, apply_asap=apply_asap, lines=lines)
+                     apply_by_computed=apply_by_computed, apply_asap=apply_asap, lines=lines,
+                     source=source, need_by=need_by)
 
 
 # ------------------------------------------------------------------- user text
@@ -257,18 +277,45 @@ def assumptions_line(lead_months: int, lang: str | None = None) -> str:
 
 
 def headline(r: GapResult, lang: str | None = None) -> str:
-    """The sentence shown to the user (lang='en' fixes English, e.g. for the text sent to the AI)."""
-    if r.budget == 0:
-        return t("Enter an annual budget to calculate the funding gap.", lang)
+    """The sentence shown to the user (lang='en' fixes English, e.g. for the text sent to the AI).
+    A past apply-by date is never the main message: a need that is too close says so instead."""
+    if r.source == "budget" and r.budget == 0:
+        return t("Enter the amount you are looking for (or your annual budget) to calculate the funding gap.", lang)
     need = i18n.money(r.gap, lang)
-    if r.apply_asap and r.gap == 0:
-        return t("No funding gap in the next 12 months, but funding falls short from {date}. "
-                 "Apply as soon as possible: with a {months}-month lead time the date to apply by has passed.", lang,
-                 date=fmt_date(r.runs_out, lang), months=r.lead_months)
-    if r.apply_asap:
-        return t("You need about {need}. Apply as soon as possible: the date to apply by has already passed.", lang,
-                 need=need)
     if r.gap == 0:
+        if r.apply_asap:
+            return t("No funding gap in the next 12 months, but funding falls short from {date}, sooner than a grant "
+                     "pays out ({months} months after the deadline). See the faster routes below.", lang,
+                     date=fmt_date(r.runs_out, lang), months=r.lead_months)
         return t("No funding gap in the next 12 months. Funding falls short from {date}: apply by {apply_by}.", lang,
                  date=fmt_date(r.runs_out, lang), apply_by=fmt_date(r.apply_by, lang))
+    if r.runs_out is None:
+        return t("You need about {need}. Add the date you need the money by to see when to apply.", lang, need=need)
+    if r.apply_asap:
+        if r.need_by is None and r.runs_out <= r.today:
+            return t("You need about {need}, and your current funding is already short. A public grant pays out about "
+                     "{months} months after the deadline, so look at the faster routes below.", lang, need=need,
+                     months=r.lead_months)
+        return t("You need about {need} by {date}. That is too soon for a public grant: the money usually arrives about "
+                 "{months} months after the deadline. Look at the faster routes below.", lang, need=need,
+                 date=fmt_date(r.runs_out, lang), months=r.lead_months)
+    if r.need_by is not None:
+        return t("You need about {need} by {date}: apply by {apply_by}.", lang, need=need,
+                 date=fmt_date(r.runs_out, lang), apply_by=fmt_date(r.apply_by, lang))
     return t("You need about {need}, apply by {apply_by}.", lang, need=need, apply_by=fmt_date(r.apply_by, lang))
+
+
+def faster_routes(lang: str | None = None) -> list[str]:
+    """Where to look when a public grant cannot arrive in time (shown when the need date is too close)."""
+    return [t("Donations: a campaign to individuals, companies or your own members and volunteers.", lang),
+            t("Emergency philanthropy: emergency or rapid-response funds of foundations (they decide faster than public calls).", lang),
+            t("Bridge financing: a short-term loan or credit line that you repay when a confirmed grant is paid.", lang)]
+
+
+def other_routes(lang: str | None = None) -> list[str]:
+    """Funding that is not a public grant: this app does not search it, so the user is only pointed to it."""
+    return [t("Loans and credit lines from ethical banks or public lending bodies.", lang),
+            t("Corporate sponsorship and company partnerships.", lang),
+            t("Impact investment (for projects that earn some income).", lang),
+            t("Crowdfunding and regular individual donations.", lang),
+            t("Private foundations and their own calls.", lang)]

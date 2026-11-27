@@ -31,7 +31,7 @@ def env(monkeypatch, tmp_path):
 def start(n_calls=3):
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
-    at.button[0].click().run()
+    next(b for b in at.button if b.label == "Load").click().run()
     calls = [make_call(i, type="Concurrencia competitiva")
              for i in range(n_calls)]
     at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=n_calls), ["discapacidad"], ["CATALUÑA"])
@@ -61,6 +61,8 @@ def test_click_calls_once_shows_results_cost_and_survives_reruns(env):
     at = start()
     rank_button(at).click().run()
     assert not at.exception and env.n_calls == 1
+    assert not any("This run:" in i.value for i in at.info)       # tokens and costs: Developer view only
+    at.checkbox(key="dev_view").check().run()
     assert any("This run:" in i.value and "tokens" in i.value for i in at.info)
     assert sum(b.label == "Choose this grant" for b in at.button) == 3
     at.run()                      # a rerun only displays the stored result
@@ -69,6 +71,7 @@ def test_click_calls_once_shows_results_cost_and_survives_reruns(env):
 
 def test_second_click_uses_cache_and_force_pays_again(env):
     at = start()
+    at.checkbox(key="dev_view").check().run()
     rank_button(at).click().run()
     rank_button(at).click().run()
     assert env.n_calls == 1 and any("From cache" in i.value for i in at.info)

@@ -21,6 +21,7 @@ import cost_log
 import guardrails as gr
 import i18n
 import ranking
+from profile_store import normalise_needs as ps_normalise_needs
 from sources import rules_text
 
 PROMPT_VERSION = 3              # part of the cache key
@@ -83,13 +84,21 @@ Reply with JSON only, no other text, exactly in this shape:
 {{"sections": {{"summary": "...", "objectives": "...", "activities": "...", "impact": "...", "timeline": "..."}}, "questions": [{{"group": "rules", "text": "..."}}, {{"group": "organisation", "text": "..."}}]}}"""
 
 
-DRAFT_NEEDS = {
-    "project": "\n\nThe NGO is asking for funding for a SPECIFIC PROJECT: write a project proposal (a clear project with "
-               "objectives, activities and expected results).",
-    "running": "\n\nThe NGO is asking for RUNNING COSTS (core funding), not a new project: describe the organisation's "
-               "existing work and why continuing it matters; do not invent a new project. Use the project idea only as context.",
+DRAFT_USES = {
+    "programme": "\n\nThe NGO is asking for funding for PROGRAMME ACTIVITIES (a specific project): write a project proposal (a clear "
+                 "project with objectives, activities and expected results).",
+    "running_costs": "\n\nThe NGO is asking for RUNNING COSTS (core funding), not a new project: describe the organisation's "
+                     "existing work and why continuing it matters; do not invent a new project. Use the project idea only as context.",
+    "staff": "\n\nPart of the money is for STAFF AND SALARIES: describe the roles needed and why, without inventing names, "
+             "salaries or numbers of people.",
     "equipment": "\n\nThe NGO is asking for EQUIPMENT OR INVESTMENT: describe what is needed, what it will be used for and "
                  "who benefits; do not invent items, quantities or prices.",
+    "research": "\n\nPart of the money is for RESEARCH AND INNOVATION: describe the question or the new approach and who "
+                "benefits; do not invent results or partners.",
+    "training": "\n\nPart of the money is for TRAINING: describe who is trained, in what, and why; do not invent numbers "
+                "of participants.",
+    "emergency": "\n\nPart of the money is for an EMERGENCY or urgent need: say plainly what is urgent and why; do not "
+                 "invent figures.",
 }
 
 
@@ -113,7 +122,7 @@ def build_messages(profile: dict, item: dict, rules: rules_text.RulesText, langu
                                   qlanguage=LANGUAGES[ui_language])
     needs = ranking.needs_view(profile.get("funding_needs"))
     if needs:
-        system += DRAFT_NEEDS.get(profile["funding_needs"]["type"], "")
+        system += "".join(DRAFT_USES[u] for u in ps_normalise_needs(profile["funding_needs"])["uses"])
     user = ("NGO profile (JSON):\n" + json.dumps(ranking.profile_view(profile), ensure_ascii=False, indent=1)
             + "\n\n<call_facts>\n" + facts + "\n</call_facts>")
     rtext = gr.untrusted(rules.text, rules_text.MAX_CHARS + 2000) if rules.text else ""
@@ -271,9 +280,9 @@ def build_questions(ai_questions, names: list[str], item: dict, rules: rules_tex
     import profile_store as ps
     if rank_ai and needs and not ps.needs_are_default(needs):   # only when the NGO said what it is looking for
         n = ps.normalise_needs(needs)
-        if rank_ai.get("cofunding_needed") == "yes" and n["cofunding"] == "none":
-            checks.append(i18n.t("The call seems to require co-funding, and you said you cannot offer any: check how much "
-                                 "is required.", qlang))
+        if rank_ai.get("cofunding_needed") == "yes" and not n["cofunding_amount"]:
+            checks.append(i18n.t("The call seems to require co-funding, and you did not enter any co-funding you can "
+                                 "contribute: check how much is required.", qlang))
         if rank_ai.get("consortium_needed") == "yes" and n["partners"] == "no":
             checks.append(i18n.t("The call seems to need partners or a consortium, and you said you do not want partners.",
                                  qlang))

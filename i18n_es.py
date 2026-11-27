@@ -6,13 +6,13 @@ ES: dict[str, str] = {
     "Open, competitive public grants for non-profits in Spain (source: BDNS). The app only searches and filters; you decide and apply yourself.":
         "Subvenciones públicas abiertas y en concurrencia competitiva para entidades sin ánimo de lucro en España (fuente: BDNS). La aplicación solo busca y filtra; tú decides y presentas la solicitud.",
     "1 · Profile": "1 · Perfil",
-    "2 · Funding gap": "2 · Necesidad de financiación",
+    "2 · Funding needs": "2 · Necesidades de financiación",
     "3 · Search": "3 · Búsqueda",
     "4 · Rank": "4 · Priorizar",
     "5 · Draft": "5 · Borrador",
     "Costs": "Costes",
     "Profile": "Perfil",
-    "Funding gap": "Necesidad de financiación",
+    "Funding needs": "Necesidades de financiación",
     "Search": "Búsqueda",
     "Rank": "Priorizar",
     "Draft": "Borrador",
@@ -101,14 +101,11 @@ ES: dict[str, str] = {
     "**Start date:** leave it empty if it's a 12-month grant. It is then assumed to run for 12 months ending on the end date. If the grant is longer or shorter, enter its start date.":
         "**Fecha de inicio:** déjala vacía si es una subvención de 12 meses. Se supone entonces que dura 12 meses y termina en la fecha de fin. Si la subvención es más larga o más corta, indica su fecha de inicio.",
     "Lead time (months)": "Plazo de cobro (meses)",
-    "Grant money arrives months after the deadline. The apply-by date is the date your money runs out minus this lead time.":
-        "El dinero de las subvenciones llega meses después del plazo de solicitud. La fecha límite para solicitar es la fecha en que se te acaba el dinero menos este plazo.",
     "These rows are ignored in the calculation until you fix them:": "Estas filas se ignoran en el cálculo hasta que las corrijas:",
     "Funding gap (12 months)": "Necesidad de financiación (12 meses)",
     "Confirmed funding (12 months)": "Financiación confirmada (12 meses)",
     "Money runs out": "Se acaba tu financiación actual",
     "Apply by": "Solicitar antes del",
-    "As soon as possible": "Lo antes posible",
     "How was this calculated?": "¿Cómo se ha calculado?",
     "- Budget for the next 12 months ({start} to {end}): **€{budget}**":
         "- Presupuesto de los próximos 12 meses ({start} a {end}): **{budget} €**",
@@ -119,7 +116,6 @@ ES: dict[str, str] = {
     "- Money runs out on **{date}**: the first day the funding received since today is lower than the spending since today":
         "- El dinero se acaba el **{date}**: el primer día en que la financiación recibida desde hoy es menor que el gasto desde hoy",
     "- Apply by = that date − {months} months = ": "- Solicitar antes del = esa fecha − {months} meses = ",
-    "**already in the past: apply as soon as possible**": "**ya ha pasado: solicita lo antes posible**",
     "Grant": "Subvención",
     "Amount": "Importe",
     "Period used": "Periodo usado",
@@ -141,8 +137,8 @@ ES: dict[str, str] = {
     "Copies the focus areas into the keyword box. You can still edit them. Only these keywords are sent to the search, never names, budgets or funding.":
         "Copia las áreas de actuación en el cuadro de palabras clave. Aún puedes editarlas. Solo estas palabras clave se envían a la búsqueda, nunca nombres, presupuestos ni financiación.",
     "Suggest keywords from my profile (AI)": "Sugerir palabras clave a partir de mi perfil (IA)",
-    "Sends only your mission, focus areas and project idea to Claude Haiku (not the name, budget or funding). Fills both keyword boxes with topic words; you can edit them before searching.":
-        "Envía solo tu misión, áreas de actuación e idea de proyecto a Claude Haiku (no el nombre, el presupuesto ni la financiación). Rellena los dos cuadros de palabras clave con palabras temáticas; puedes editarlas antes de buscar.",
+    "Sends only your mission, focus areas and project idea to Claude (not the name, budget or funding). Fills both keyword boxes with topic words; you can edit them before searching.":
+        "Envía solo tu misión, áreas de actuación e idea de proyecto a Claude (no el nombre, el presupuesto ni la financiación). Rellena los dos cuadros de palabras clave con palabras temáticas; puedes editarlas antes de buscar.",
     "**Suggestion:** ": "**Sugerencia:** ",
     "Removed by the app's checks: ": "Eliminadas por las comprobaciones de la aplicación: ",
     "Keywords (comma-separated, one search per keyword)": "Palabras clave (separadas por comas, una búsqueda por palabra)",
@@ -217,12 +213,8 @@ ES: dict[str, str] = {
         "Las convocatorias de la UE suelen requerir socios de varios países y cofinanciación: comprueba las condiciones de la convocatoria antes de solicitar.",
     "Official call page (EU Funding & Tenders Portal)": "Página oficial de la convocatoria (Portal de Financiación y Licitaciones de la UE)",
     "**Funding gap fit**": "**Encaje con tu necesidad de financiación**",
-    "Fit (AI)": "Encaje (IA)",
     "**Eligibility (AI)**": "**Elegibilidad (IA)**",
     "**Deadline (checked in code)**": "**Plazo (comprobado por la aplicación)**",
-    "Looks eligible": "Parece elegible",
-    "Eligibility unclear: check": "Requisitos por confirmar: compruébalo",
-    "Probably not eligible": "Probablemente no elegible",
     "yes": "sí",
     "no": "no",
     "not clear from the text": "no queda claro en el texto",
@@ -242,8 +234,8 @@ ES: dict[str, str] = {
     # --- rank tab
     "To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). Your organisation name is not sent.":
         "Para priorizar, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas se envían a Claude (Anthropic). El nombre de tu entidad no se envía.",
-    "AI model: `{model}`. The AI only recommends: you choose the grant. Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.":
-        "Modelo de IA: `{model}`. La IA solo recomienda: tú eliges la subvención. Los plazos y los enlaces los comprueba la aplicación, no la IA. Los textos de las convocatorias se tratan como datos no fiables.",
+    "The AI only recommends: you choose the grant. Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.":
+        "La IA solo recomienda: tú eliges la subvención. Los plazos y los enlaces los comprueba la aplicación, no la IA. Los textos de las convocatorias se tratan como datos no fiables.",
     "Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode (sample data has old calls), more months or pages, or Spanish/Catalan keywords. Calls without an end date ('verify') are not ranked.":
         "Tu búsqueda ha encontrado **0 convocatorias abiertas**, así que no hay nada que priorizar. Prueba a desmarcar el modo sin conexión (los datos de ejemplo tienen convocatorias antiguas), más meses o páginas, o palabras clave en castellano o catalán. Las convocatorias sin fecha de fin («verifica») no se priorizan.",
     "No open calls to rank yet. Run a search in the Search tab first. Calls without an end date ('verify') are not ranked.":
@@ -272,8 +264,8 @@ ES: dict[str, str] = {
         "Todavía no has elegido ninguna subvención. Elige una en **4 · Priorizar** (botón «Elegir esta subvención») y vuelve.",
     "Deadline (checked in code): **{date}**": "Plazo (comprobado por la aplicación): **{date}**",
     "not found": "no encontrado",
-    "To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. AI model: `{model}`. Section: no budget (out of scope).":
-        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Modelo de IA: `{model}`. Apartado: sin presupuesto (fuera del alcance).",
+    "To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are sent to Claude (Anthropic). Your organisation name is not sent. Section: no budget (out of scope).":
+        "Para escribir el borrador, tu misión, presupuesto, áreas de actuación, idea de proyecto y la financiación que buscas, junto con el texto de la convocatoria, se envían a Claude (Anthropic). El nombre de tu entidad no se envía. Apartado: sin presupuesto (fuera del alcance).",
     "Language of the draft": "Idioma del borrador",
     "Spanish by default for Spanish calls, English for EU calls.": "Castellano por defecto para las convocatorias de España, inglés para las de la UE.",
     "Replace my edits with a new draft": "Sustituir mis ediciones por un borrador nuevo",
@@ -315,7 +307,6 @@ ES: dict[str, str] = {
     "Online, this log lives on the server and starts again if the server restarts.": "En línea, este registro vive en el servidor y empieza de nuevo si el servidor se reinicia.",
     # --- gap_fit
     "Estimate: deadline + your lead time, not a promise.": "Estimación: fecha límite + tu plazo de cobro; no es una garantía.",
-    "Calculate your funding gap (tab 2) to see how this call fits in time.": "Calcula tu necesidad de financiación (pestaña 2) para ver cómo encaja esta convocatoria en el tiempo.",
     "No valid deadline: the timing cannot be estimated.": "Sin plazo válido: no se puede estimar el momento.",
     "Money would arrive about {arrival}; yours runs out {out}. But this call closes too soon to prepare a good application.":
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}. Pero esta convocatoria cierra demasiado pronto para preparar una buena solicitud.",
@@ -324,15 +315,13 @@ ES: dict[str, str] = {
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: unos {n} meses sin cubrir.",
     "Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered month.":
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: aproximadamente {n} mes sin cubrir.",
-    " The date to apply by ({date}) has already passed, so no call can close in time for the current gap.":
-        " La fecha límite para solicitar ({date}) ya ha pasado, así que ninguna convocatoria puede cerrar a tiempo para la necesidad de financiación actual.",
-    "The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
-        "El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
+    "Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
+        "Menor de lo que necesitas: podría cubrir una parte. El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
     "Amount per grant: not in the data, check the rules.": "Importe por ayuda: no consta en los datos, consulta las bases.",
     "Grant size: not stated.": "Importe de la ayuda: no consta.",
     "Grant size per project: {range}.": "Importe de la ayuda por proyecto: {range}.",
-    "Grant size per project: {range}. Covers at most about {share} of {what} ({gap}).":
-        "Importe de la ayuda por proyecto: {range}. Cubre como máximo un {share} de {what} ({gap}).",
+    "Grant size per project: {range}. Smaller than what you need: could cover part of it (at most about {share} of {what}, {gap}).":
+        "Importe de la ayuda por proyecto: {range}. Menor de lo que necesitas: podría cubrir una parte (como máximo un {share} de {what}, {gap}).",
     "Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.":
         "Importe de la ayuda por proyecto: {range}. El mínimo supera {what} ({gap}): más de lo que necesitas.",
     "Grant size per project: {range}. Could cover {whole} ({gap}).":
@@ -378,11 +367,6 @@ ES: dict[str, str] = {
     "starts later: counted from its start date": "empieza más tarde: se cuenta desde su fecha de inicio",
     "Assumptions: 12-month window from today; the budget is spent evenly; each grant is spread evenly over its dates (12 months ending on the end date if no start date is given); lead time {months} months.":
         "Supuestos: periodo de 12 meses desde hoy; el presupuesto se gasta de forma uniforme; cada subvención se reparte de forma uniforme entre sus fechas (12 meses que terminan en la fecha de fin si no se indica inicio); plazo de cobro de {months} meses.",
-    "Enter an annual budget to calculate the funding gap.": "Introduce un presupuesto anual para calcular la necesidad de financiación.",
-    "No funding gap in the next 12 months, but funding falls short from {date}. Apply as soon as possible: with a {months}-month lead time the date to apply by has passed.":
-        "No hay necesidad de financiación en los próximos 12 meses, pero la financiación se queda corta a partir del {date}. Solicita lo antes posible: con un plazo de cobro de {months} meses, la fecha límite para solicitar ya ha pasado.",
-    "You need about {need}. Apply as soon as possible: the date to apply by has already passed.":
-        "Necesitas unos {need}. Solicita lo antes posible: la fecha límite para solicitar ya ha pasado.",
     "No funding gap in the next 12 months. Funding falls short from {date}: apply by {apply_by}.":
         "No hay necesidad de financiación en los próximos 12 meses. La financiación se queda corta a partir del {date}: solicita antes del {apply_by}.",
     "You need about {need}, apply by {apply_by}.": "Necesitas unos {need}; solicita antes del {apply_by}.",
@@ -512,12 +496,12 @@ ES: dict[str, str] = {
         "del documento - comprueba",
     "filled from your document - please review":
         "rellenado desde tu documento - revísalo",
-    "**Fill my profile from a document (PDF)**":
-        "**Rellenar mi perfil desde un documento (PDF)**",
+    "**Upload a document about your NGO (PDF)**":
+        "**Sube un documento sobre tu entidad (PDF)**",
     "The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents.":
         "El texto de este documento se envía a Claude (Anthropic) para rellenar el formulario. No subas documentos confidenciales.",
-    "Fill my profile from a document (PDF)":
-        "Rellenar mi perfil desde un documento (PDF)",
+    "Upload a document about your NGO (PDF)":
+        "Sube un documento sobre tu entidad (PDF)",
     "Replace what I already typed":
         "Sustituir lo que ya he escrito",
     "Read the document":
@@ -532,8 +516,8 @@ ES: dict[str, str] = {
         "Por ejemplo, una memoria anual (máx. 20 MB; se leen las 40 primeras páginas). El PDF se lee en memoria y nunca se guarda. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
     "Normally only empty fields are filled; fields that already have text are left alone.":
         "Normalmente solo se rellenan los campos vacíos; los que ya tienen texto no se tocan.",
-    "Sends the document text to Claude Haiku once (about 0.1 cents). Nothing is sent on upload.":
-        "Envía el texto del documento a Claude Haiku una vez (unos 0,1 céntimos). Al subir el archivo no se envía nada.",
+    "Sends the document text to Claude once. Nothing is sent on upload.":
+        "Envía el texto del documento a Claude una vez. Al subir el archivo no se envía nada.",
     "**Filled from your document - please review:** {fields}. Nothing is saved until you click Save or Download.":
         "**Rellenado desde tu documento - revísalo:** {fields}. No se guarda nada hasta que hagas clic en Guardar o Descargar.",
     "Numbers taken from your document - check them: {fields}.":
@@ -566,51 +550,289 @@ ES: dict[str, str] = {
     "the whole amount you are seeking": "toda la cantidad que buscas",
     "EU calls usually need partners from several countries, and you said you do not want partners.":
         "Las convocatorias de la UE suelen requerir socios de varios países, y has indicado que no quieres socios.",
-    "The amount you are looking for must be a number, 0 or more.": "La cantidad que buscas debe ser un número, 0 o más.",
-    "The call seems to require co-funding, and you said you cannot offer any: check how much is required.":
-        "La convocatoria parece exigir cofinanciación y has indicado que no puedes aportar ninguna: comprueba cuánto se exige.",
     "The call seems to need partners or a consortium, and you said you do not want partners.":
         "La convocatoria parece requerir socios o un consorcio y has indicado que no quieres socios.",
     # --- funding needs (F5)
-    "Open to anything":
-        "Abierta a cualquier cosa",
-    "A specific project":
-        "Un proyecto concreto",
     "Running costs":
         "Gastos de funcionamiento",
-    "Equipment or investment":
-        "Equipamiento o inversión",
-    "None":
-        "Ninguna",
-    "Up to 10%":
-        "Hasta el 10 %",
-    "Up to 25%":
-        "Hasta el 25 %",
-    "More than 25%":
-        "Más del 25 %",
     "Yes":
         "Sí",
     "Maybe":
         "Quizá",
     "No":
         "No",
-    "Type of funding":
-        "Tipo de financiación",
     "Amount you are looking for (€)":
         "Cantidad que buscas (€)",
-    "Co-funding you can contribute":
-        "Cofinanciación que puedes aportar",
     "Open to partners or a consortium?":
         "¿Abierta a socios o a un consorcio?",
     "Note (optional)":
         "Nota (opcional)",
     "**What funding are you looking for?**":
         "**¿Qué financiación buscas?**",
-    "These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge which calls fit; the funding gap is still worked out from your budget.":
-        "Estas opciones se envían a Claude junto con el resto del perfil cuando priorizas o redactas. Ayudan a juzgar qué convocatorias encajan; la necesidad de financiación se sigue calculando a partir de tu presupuesto.",
-    "The amount you are looking for is more than your funding gap ({gap}).":
-        "La cantidad que buscas es mayor que tu necesidad de financiación ({gap}).",
-    "Optional. Leave 0 to use your funding gap.": "Opcional. Deja 0 para usar tu necesidad de financiación.",
     "A short note, for example the project in one line or what the money is for.":
         "Una nota breve, por ejemplo el proyecto en una línea o para qué es el dinero.",
+    # --- Iteration 1: trust
+    "Focus areas": "Áreas de actuación",
+    "Annual budget, or the amount you are looking for": "Presupuesto anual o la cantidad que buscas",
+    "Loan": "Préstamo",
+    "Prize": "Premio",
+    "Guarantee": "Garantía",
+    "Other aid instrument": "Otro instrumento de ayuda",
+    "**Funding instrument:** {instrument}": "**Instrumento de financiación:** {instrument}",
+    "(unnamed profile)": "(perfil sin nombre)",
+    "Developer view": "Vista de desarrollador",
+    "Shows technical details: AI model, tokens, cost per run, spending limits and the Costs tab.":
+        "Muestra detalles técnicos: modelo de IA, tokens, coste por ejecución, límites de gasto y la pestaña Costes.",
+    "**How do you want to start?**": "**¿Cómo quieres empezar?**",
+    "**Fill in the form yourself**": "**Rellena el formulario tú mismo/a**",
+    "Type your answers in the fields below. To search and rank you need at least the mission, the region, the focus areas and a budget or the amount you are looking for.":
+        "Escribe tus respuestas en los campos de abajo. Para buscar y ordenar necesitas al menos la misión, la región, las áreas de actuación y un presupuesto o la cantidad que buscas.",
+    "Continue with a saved profile": "Continuar con un perfil guardado",
+    "Before you search or rank, please fill in:": "Antes de buscar u ordenar, rellena:",
+    "Go to 2 · Funding needs": "Ir a 2 · Necesidades de financiación",
+    "‹ Back": "‹ Atrás",
+    "Next ›": "Siguiente ›",
+    "Go to 1 · Profile": "Ir a 1 · Perfil",
+    "Your profile changed since these results - run again to update.":
+        "Tu perfil ha cambiado desde estos resultados: ejecútalo de nuevo para actualizarlos.",
+    "Results for: **{name}**": "Resultados para: **{name}**",
+    # --- Iteration 2: funding needs step
+    "These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge which calls fit. The need is the amount you ask for; your annual budget is used only if you give no amount.":
+        "Estas opciones se envían a Claude junto con el resto del perfil cuando priorizas o redactas. Ayudan a juzgar qué convocatorias encajan. La necesidad es la cantidad que pides; tu presupuesto anual solo se usa si no indicas ninguna cantidad.",
+    "Date you need the money by":
+        "Fecha en la que necesitas el dinero",
+    "Optional. Grant money arrives months after the deadline: the apply-by date is this date minus the lead time below.":
+        "Opcional. El dinero de las ayudas llega meses después del plazo: la fecha límite para solicitar es esta fecha menos el plazo de cobro de abajo.",
+    "The date you need the money by is not a valid date (use YYYY-MM-DD).":
+        "La fecha en la que necesitas el dinero no es una fecha válida (usa AAAA-MM-DD).",
+    # --- Iteration 2: gap fix
+    "Enter the amount you are looking for (or your annual budget) to calculate the funding gap.":
+        "Introduce la cantidad que buscas (o tu presupuesto anual) para calcular la necesidad de financiación.",
+    "You need about {need}. Add the date you need the money by to see when to apply.":
+        "Necesitas unos {need}. Añade la fecha en la que necesitas el dinero para ver cuándo solicitar.",
+    "You need about {need} by {date}. That is too soon for a public grant: the money usually arrives about {months} months after the deadline. Look at the faster routes below.":
+        "Necesitas unos {need} para el {date}. Es demasiado pronto para una subvención pública: el dinero suele llegar unos {months} meses después del plazo. Mira las vías más rápidas de abajo.",
+    "You need about {need} by {date}: apply by {apply_by}.":
+        "Necesitas unos {need} para el {date}: solicita antes del {apply_by}.",
+    "Donations: a campaign to individuals, companies or your own members and volunteers.":
+        "Donaciones: una campaña dirigida a particulares, empresas o a tus propios socios y voluntarios.",
+    "Emergency philanthropy: emergency or rapid-response funds of foundations (they decide faster than public calls).":
+        "Filantropía de emergencia: fondos de emergencia o de respuesta rápida de fundaciones (deciden más rápido que las convocatorias públicas).",
+    "Bridge financing: a short-term loan or credit line that you repay when a confirmed grant is paid.":
+        "Financiación puente: un préstamo o línea de crédito a corto plazo que devuelves cuando se cobra una ayuda confirmada.",
+    "No funding gap in the next 12 months, but funding falls short from {date}, sooner than a grant pays out ({months} months after the deadline). See the faster routes below.":
+        "No hay necesidad de financiación en los próximos 12 meses, pero la financiación no alcanza desde el {date}, antes de lo que tarda en cobrarse una ayuda ({months} meses después del plazo). Mira las vías más rápidas de abajo.",
+    "You need about {need}, and your current funding is already short. A public grant pays out about {months} months after the deadline, so look at the faster routes below.":
+        "Necesitas unos {need} y tu financiación actual ya no alcanza. Una subvención pública se cobra unos {months} meses después del plazo, así que mira las vías más rápidas de abajo.",
+    "amount you are looking for":
+        "cantidad que buscas",
+    "Used only when you give no amount above: then the gap is your annual budget minus this funding.":
+        "Solo se usa si no indicas ninguna cantidad arriba: entonces la necesidad es tu presupuesto anual menos esta financiación.",
+    "Grant money arrives months after the deadline. The apply-by date is the date you need the money by (or, without one, the date your money runs out) minus this lead time.":
+        "El dinero de las ayudas llega meses después del plazo. La fecha límite para solicitar es la fecha en la que necesitas el dinero (o, sin ella, la fecha en que se acaba tu dinero) menos este plazo.",
+    "Too soon for a grant":
+        "Demasiado pronto para una ayuda",
+    "Amount you need":
+        "Cantidad que necesitas",
+    "Need by":
+        "Necesario para",
+    "- Need = the amount you are looking for: **€{gap}**. Funding you already have is not subtracted, because you asked for a specific amount.":
+        "- Necesidad = la cantidad que buscas: **{gap} €**. La financiación que ya tienes no se resta, porque pides una cantidad concreta.",
+    "- Date you need the money by: **{date}**":
+        "- Fecha en la que necesitas el dinero: **{date}**",
+    "**too soon: the date would already be in the past**":
+        "**demasiado pronto: la fecha ya habría pasado**",
+    " Your need date is closer than the lead time, so a public grant alone will probably not arrive in time.":
+        " Tu fecha de necesidad es más cercana que el plazo de cobro, así que una subvención pública por sí sola probablemente no llegará a tiempo.",
+    # --- gap fit
+    "Add the date you need the money by (step 2) to see how this call fits in time.":
+        "Añade la fecha en la que necesitas el dinero (paso 2) para ver cómo encaja esta convocatoria en el tiempo.",
+    "Fill in your funding needs (step 2) to see how this call fits in time.":
+        "Rellena tus necesidades de financiación (paso 2) para ver cómo encaja esta convocatoria en el tiempo.",
+    # --- Iteration 2: uses and exact co-funding
+    "total project budget":
+        "presupuesto total del proyecto",
+    "co-funding you can contribute":
+        "cofinanciación que puedes aportar",
+    "The {what} must be a number, 0 or more.":
+        "La {what} debe ser un número, 0 o más.",
+    "Loans and credit lines from ethical banks or public lending bodies.":
+        "Préstamos y líneas de crédito de banca ética u organismos públicos de crédito.",
+    "Corporate sponsorship and company partnerships.":
+        "Patrocinio empresarial y alianzas con empresas.",
+    "Impact investment (for projects that earn some income).":
+        "Inversión de impacto (para proyectos que generan algún ingreso).",
+    "Crowdfunding and regular individual donations.":
+        "Micromecenazgo y donaciones periódicas de particulares.",
+    "Private foundations and their own calls.":
+        "Fundaciones privadas y sus propias convocatorias.",
+    "Staff and salaries":
+        "Personal y salarios",
+    "Equipment":
+        "Equipamiento",
+    "Programme activities":
+        "Actividades del programa",
+    "Research and innovation":
+        "Investigación e innovación",
+    "Training":
+        "Formación",
+    "Emergency":
+        "Emergencia",
+    "What will the money be used for?":
+        "¿Para qué se usará el dinero?",
+    "This app searches public grants and subsidies. For loans, sponsorship or impact investment, see Other funding routes.":
+        "Esta aplicación busca subvenciones y ayudas públicas. Para préstamos, patrocinio o inversión de impacto, mira Otras vías de financiación.",
+    "**Co-funding**":
+        "**Cofinanciación**",
+    "Total project budget (€)":
+        "Presupuesto total del proyecto (€)",
+    "Co-funding you can contribute (€)":
+        "Cofinanciación que puedes aportar (€)",
+    "Co-funding share of the project":
+        "Parte de cofinanciación del proyecto",
+    "Choose one or more":
+        "Elige una o varias",
+    "Optional. Leave 0 to use your annual budget.":
+        "Opcional. Deja 0 para usar tu presupuesto anual.",
+    "The whole cost of the project, including the part you ask for.":
+        "El coste total del proyecto, incluida la parte que pides.",
+    "Money you already have or will put in yourself (own funds, other grants). 0 if none.":
+        "Dinero que ya tienes o que pondrás tú (fondos propios, otras ayudas). 0 si no hay.",
+    "Other funding routes":
+        "Otras vías de financiación",
+    "The amount you ask for plus your co-funding ({plan}) is {diff} less than the total project budget: part of the project is not financed yet.":
+        "La cantidad que pides más tu cofinanciación ({plan}) es {diff} menor que el presupuesto total del proyecto: una parte del proyecto aún no está financiada.",
+    "The amount you ask for plus your co-funding ({plan}) is more than the total project budget ({budget}): check the figures.":
+        "La cantidad que pides más tu cofinanciación ({plan}) es mayor que el presupuesto total del proyecto ({budget}): revisa las cifras.",
+    "Enter the total project budget to see the co-funding share.":
+        "Introduce el presupuesto total del proyecto para ver la parte de cofinanciación.",
+    "This app only covers public grants and subsidies. Other routes to look at:":
+        "Esta aplicación solo cubre subvenciones y ayudas públicas. Otras vías que puedes mirar:",
+    "The call seems to require co-funding, and you did not enter any co-funding you can contribute: check how much is required.":
+        "La convocatoria parece exigir cofinanciación y no has indicado ninguna que puedas aportar: comprueba cuánto se exige.",
+    # --- Batch 3.1: location
+    "Usually only for organisations based in {town}.":
+        "Normalmente solo para entidades con sede en {town}.",
+    "Province(s)":
+        "Provincia(s)",
+    "Optional. Calls for other provinces go to a collapsed list ('Probably not for you'); national and community-wide calls stay.":
+        "Opcional. Las convocatorias de otras provincias van a una lista plegada («Probablemente no son para ti»); las estatales y las de toda la comunidad se mantienen.",
+    "Municipality (optional)":
+        "Municipio (opcional)",
+    "Town-council calls for another municipality go to the same collapsed list.":
+        "Las convocatorias de ayuntamientos de otro municipio van a la misma lista plegada.",
+    "Probably not for you (other province) ({n})":
+        "Probablemente no son para ti (otra provincia) ({n})",
+    "These calls are for a province or a municipality other than yours. They are not sent to the AI.":
+        "Estas convocatorias son de una provincia o un municipio distinto del tuyo. No se envían a la IA.",
+    # --- Batch 3.2
+    "{n} searches were run (Spanish + Catalan)":
+        "Se hicieron {n} búsqueda(s) (castellano + catalán)",
+    "Your keywords found fewer than {n} open calls, so the generic NGO searches were added.":
+        "Tus palabras clave encontraron menos de {n} convocatorias abiertas, así que se añadieron las búsquedas genéricas de ONG.",
+    # --- Batch 3.3
+    "Eligible":
+        "Elegible",
+    "Unverified":
+        "Sin verificar",
+    "Ineligible":
+        "No elegible",
+    "High":
+        "Alta",
+    "Medium":
+        "Media",
+    "Low":
+        "Baja",
+    "**Relevance (AI)**":
+        "**Relevancia temática (IA)**",
+    "Blocking requirement:":
+        "Requisito que bloquea:",
+    "**Next step:** {step}":
+        "**Siguiente paso:** {step}",
+    "AI fit score: {score}/100":
+        "Puntuación de encaje de la IA: {score}/100",
+    # --- Batch 3.4-3.6
+    "Low relevance ({n})":
+        "Relevancia baja ({n})",
+    "These calls are about a different subject than your profile. They are kept here in case you want to check.":
+        "Estas convocatorias tratan un tema distinto al de tu perfil. Se guardan aquí por si quieres comprobarlas.",
+    "**No strong match found for your profile.**":
+        "**No se ha encontrado ninguna coincidencia fuerte con tu perfil.**",
+    "What you can do instead:":
+        "Qué puedes hacer en su lugar:",
+    "Split the project into smaller parts: smaller calls may fit one part.":
+        "Divide el proyecto en partes más pequeñas: convocatorias más pequeñas pueden encajar con una parte.",
+    "Look at private foundations (this app does not search them yet).":
+        "Mira las fundaciones privadas (esta aplicación todavía no las busca).",
+    "Ask companies for sponsorship.":
+        "Pide patrocinio a empresas.",
+    "For urgent needs: donations or emergency philanthropy are faster than public calls.":
+        "Para necesidades urgentes: las donaciones o la filantropía de emergencia son más rápidas que las convocatorias públicas.",
+    "Prepare now for the next edition of calls that are already closed.":
+        "Prepárate ya para la próxima edición de las convocatorias que ya han cerrado.",
+    "**This app cannot help you present facts about your organisation that are not true.**":
+        "**Esta aplicación no puede ayudarte a presentar datos falsos sobre tu entidad.**",
+    "What the AI noticed: {reason}":
+        "Lo que ha detectado la IA: {reason}",
+    "Legitimate alternatives:":
+        "Alternativas legítimas:",
+    "Partner with an established organisation that can apply, or be the lead, with you as a partner.":
+        "Asóciate con una entidad consolidada que pueda presentarse, o ser la líder, contigo como socia.",
+    "Look for calls meant for new organisations (many calls accept recently created associations).":
+        "Busca convocatorias pensadas para entidades nuevas (muchas aceptan asociaciones recién creadas).",
+    "Describe what you really have: your team's own experience, pilots and partners, truthfully.":
+        "Describe lo que realmente tienes: la experiencia de tu equipo, pilotos y socios, con veracidad.",
+    # --- Batch 4.1
+    "Year founded":
+        "Año de fundación",
+    "Optional (0 = not set). Many calls ask for a minimum number of years of activity.":
+        "Opcional (0 = sin indicar). Muchas convocatorias piden un mínimo de años de actividad.",
+    "The year founded must be a year between {low} and {high}.":
+        "El año de fundación debe ser un año entre {low} y {high}.",
+    # --- Batch 4.2
+    "4 · Check eligibility in the rules (AI, Haiku)":
+        "4 · Comprobar requisitos en las bases (IA, Haiku)",
+    "(the AI's quote was not found in the rules text, so nothing is claimed)":
+        "(la cita de la IA no aparece en el texto de las bases, así que no se afirma nada)",
+    "**Eligibility in the call rules**":
+        "**Requisitos según las bases de la convocatoria**",
+    "To check eligibility, only your legal form, location, year founded, co-funding and partner preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget.":
+        "Para comprobar los requisitos solo se envían a Claude (Anthropic) tu forma jurídica, ubicación, año de fundación, cofinanciación y preferencia sobre socios, junto con el texto de las bases. No tu nombre, misión ni presupuesto.",
+    "Check eligibility in the call rules":
+        "Comprobar requisitos en las bases",
+    "Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.":
+        "Lee las bases de las {n} mejores convocatorias y comprueba cuatro puntos, cada uno con una cita de las bases.",
+    "Reading the call rules…":
+        "Leyendo las bases de las convocatorias…",
+    "Location":
+        "Ubicación",
+    "Years of operation":
+        "Años de actividad",
+    "Co-funding and partners":
+        "Cofinanciación y socios",
+    "The rules document could not be read: only the short call data was used.":
+        "No se pudo leer el documento de bases: solo se usaron los datos breves de la convocatoria.",
+    "No rules text is available for this call.":
+        "No hay texto de bases disponible para esta convocatoria.",
+    # --- Batch 4.3
+    "Not relevant":
+        "No es relevante",
+    "Your shortlist ({n})":
+        "Tu lista de favoritas ({n})",
+    "Remove from shortlist":
+        "Quitar de favoritas",
+    "Save to shortlist":
+        "Guardar en favoritas",
+    "Keeps this call in your shortlist, which you can reach from the Draft step.":
+        "Guarda esta convocatoria en tu lista de favoritas, a la que puedes acceder desde el paso Borrador.",
+    "Hides this call from the list. You can undo it.":
+        "Oculta esta convocatoria de la lista. Puedes deshacerlo.",
+    "Draft this one":
+        "Redactar esta",
+    "Marked not relevant ({n})":
+        "Marcadas como no relevantes ({n})",
+    "Undo":
+        "Deshacer",
+    "Deadline (checked in code)":
+        "Plazo (comprobado por la aplicación)",
 }

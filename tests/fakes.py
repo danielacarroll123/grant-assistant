@@ -15,8 +15,10 @@ def make_response(text, input_tokens=5000, output_tokens=1000, stop_reason="end_
 def ranking_json(ids, score=lambda i: 50, **over):
     rows = []
     for n, cid in enumerate(ids):
-        row = {"id": cid, "fit_score": score(n), "reason": "Fits the mission.",
-               "eligibility": "eligible", "missing_requirements": [], "questions": [],
+        s = score(n)
+        row = {"id": cid, "fit_score": s, "relevance": "high" if s >= 65 else "medium" if s >= 40 else "low",
+               "reason": "Fits the mission.", "eligibility": "eligible", "blocking_requirement": "",
+               "next_step": "Read the call rules.", "missing_requirements": [], "questions": [],
                "cofunding_needed": "no", "cofunding_note": "", "consortium_needed": "no",
                "grant_size_vs_budget": "fits", "size_note": ""}
         row.update(over)

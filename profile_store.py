@@ -10,20 +10,23 @@ import json
 import os
 import re
 import unicodedata
+from datetime import date
 from pathlib import Path
 
-from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, clean_grants, is_blank
+from funding_gap import DEFAULT_LEAD_MONTHS, MAX_LEAD_MONTHS, FundingGapError, clean_grants, is_blank, parse_date
 from i18n import mark, t
 
 PROFILE_DIR = Path(__file__).resolve().parent / "data" / "profiles"
 EXAMPLE_SLUG = "example_ngo_catalonia"  # committed, fictional; never overwritten by the app
 LEGAL_FORMS = ("association", "foundation", "other")
 # Step F5: what funding the NGO is looking for. Fixed values, so the AI and the code can rely on them.
-NEED_TYPES = ("open", "project", "running", "equipment")
-COFUNDING = ("none", "10", "25", "more")
+USES = ("running_costs", "staff", "equipment", "programme", "research", "training", "emergency")   # what the money is for
+LEGACY_TYPE_TO_USES = {"project": ["programme"], "running": ["running_costs"], "equipment": ["equipment"], "open": []}
 PARTNERS = ("maybe", "yes", "no")
 NOTE_LIMIT = 300
-DEFAULT_NEEDS = {"type": "open", "amount": None, "cofunding": "none", "partners": "maybe", "note": ""}
+MIN_YEAR = 1800
+DEFAULT_NEEDS = {"uses": [], "amount": None, "need_by": None, "project_budget": None, "cofunding_amount": None,
+                 "partners": "maybe", "note": ""}
 VERSION = 1
 
 
@@ -33,7 +36,7 @@ class ProfileError(ValueError):
 
 def empty_profile() -> dict:
     return {"version": VERSION, "name": "", "mission": "", "region": "", "legal_form": "association",
-            "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
+            "provinces": [], "municipality": "", "year_founded": None, "staff": 0, "volunteers": 0, "annual_budget": 0.0, "beneficiaries": "",
             "focus_areas": [], "project_idea": "", "funding": [], "lead_months": DEFAULT_LEAD_MONTHS,
             "funding_needs": dict(DEFAULT_NEEDS)}
 
@@ -73,20 +76,44 @@ def normalise_needs(raw) -> dict:
     default; an unknown choice falls back to the default; an amount must be a number, 0 or more (empty = none)."""
     raw = raw if isinstance(raw, dict) else {}
     out = dict(DEFAULT_NEEDS)
-    for key, allowed in (("type", NEED_TYPES), ("cofunding", COFUNDING), ("partners", PARTNERS)):
-        v = str(raw.get(key) or "").strip().lower()
-        out[key] = v if v in allowed else DEFAULT_NEEDS[key]
-    amount = raw.get("amount")
-    if not is_blank(amount):
+    v = str(raw.get("partners") or "").strip().lower()
+    out["partners"] = v if v in PARTNERS else DEFAULT_NEEDS["partners"]
+    uses = raw.get("uses")
+    if uses is None:                                   # an old profile: one "type" instead of the list
+        uses = LEGACY_TYPE_TO_USES.get(str(raw.get("type") or "").strip().lower(), [])
+    if isinstance(uses, str):
+        uses = [uses]
+    wanted = {str(u).strip().lower() for u in uses if isinstance(u, str)} if isinstance(uses, (list, tuple)) else set()
+    out["uses"] = [u for u in USES if u in wanted]
+    for key, what in (("amount", mark("amount you are looking for")), ("project_budget", mark("total project budget")),
+                      ("cofunding_amount", mark("co-funding you can contribute"))):
+        value = raw.get(key)
+        if is_blank(value):
+            continue
         try:
-            n = float(amount)
-            if isinstance(amount, bool) or n != n or n < 0 or n == float("inf"):
+            n = float(value)
+            if isinstance(value, bool) or n != n or n < 0 or n == float("inf"):
                 raise ValueError
         except (TypeError, ValueError):
-            raise ProfileError(t("The amount you are looking for must be a number, 0 or more.")) from None
-        out["amount"] = n or None            # 0 means "not set": the funding gap is used
+            raise ProfileError(t("The {what} must be a number, 0 or more.", what=t(what))) from None
+        out[key] = n or None                 # 0 means "not set" (the amount: the budget is used instead)
     out["note"] = " ".join(str(raw.get("note") or "").split())[:NOTE_LIMIT]
+    try:
+        d = parse_date(raw.get("need_by"))
+    except FundingGapError:
+        raise ProfileError(t("The date you need the money by is not a valid date (use YYYY-MM-DD).")) from None
+    out["need_by"] = d.isoformat() if d else None
     return out
+
+
+def cofunding_percent(needs: dict | None) -> float | None:
+    """Co-funding as a share of the total project budget, in percent (calculated, never typed). None until both are given."""
+    n = needs or {}
+    try:
+        budget, co = float(n.get("project_budget") or 0), float(n.get("cofunding_amount") or 0)
+    except (TypeError, ValueError):
+        return None
+    return round(100 * co / budget, 1) if budget > 0 and co > 0 else None
 
 
 def needs_are_default(needs: dict | None) -> bool:
@@ -100,6 +127,19 @@ def normalise(raw: dict) -> dict:
     p = empty_profile()
     for key in ("name", "mission", "region", "beneficiaries", "project_idea"):
         p[key] = str(raw.get(key) or "").strip()
+    p["provinces"] = parse_list(raw.get("provinces"))
+    p["municipality"] = " ".join(str(raw.get("municipality") or "").split())[:120]
+    year = raw.get("year_founded")
+    p["year_founded"] = None
+    if not is_blank(year) and year != 0:
+        try:
+            y = float(year)
+            if isinstance(year, bool) or y != int(y) or not MIN_YEAR <= y <= date.today().year:
+                raise ValueError
+        except (TypeError, ValueError, OverflowError):
+            raise ProfileError(t("The year founded must be a year between {low} and {high}.", low=MIN_YEAR,
+                                 high=date.today().year)) from None
+        p["year_founded"] = int(y)
     legal = str(raw.get("legal_form") or "association").strip().lower()
     p["legal_form"] = legal if legal in LEGAL_FORMS else "other"
     p["staff"] = _count(raw.get("staff", 0), mark("Staff"))
@@ -133,6 +173,29 @@ def _iso(v) -> str | None:
     if is_blank(v):
         return None
     return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+MIN_FIELDS = ("mission", "region", "focus_areas", "amount")   # what Search and Rank need (Iteration 1)
+
+
+def missing_for_search(profile: dict) -> list[str]:
+    """Which of MIN_FIELDS are still empty in a profile as typed (not yet validated). 'amount' is satisfied by the annual
+    budget or by the amount the NGO is looking for. An empty list means Search and Rank may run."""
+    def num(v) -> float:
+        try:
+            return float(v or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    missing = []
+    if is_blank(profile.get("mission")):
+        missing.append("mission")
+    if is_blank(profile.get("region")):
+        missing.append("region")
+    if not parse_list(profile.get("focus_areas")):
+        missing.append("focus_areas")
+    if num(profile.get("annual_budget")) <= 0 and num((profile.get("funding_needs") or {}).get("amount")) <= 0:
+        missing.append("amount")
+    return missing
 
 
 def focus_keywords(profile: dict) -> str:

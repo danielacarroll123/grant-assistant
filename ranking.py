@@ -24,12 +24,15 @@ import i18n
 from i18n import mark, t
 from sources import bdns
 
-PROMPT_VERSION = 2              # part of the cache key: bump when the prompt changes
+PROMPT_VERSION = 4              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
+EU_EXTRA = 3                    # EU calls without a keyword match that may still be sent (programme matches)
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "ranking"  # git-ignored
 
-ELIGIBILITY = ("eligible", "not_eligible", "unclear")
+ELIGIBILITY = ("eligible", "not_eligible", "unclear")     # shown as eligible / ineligible / unverified
+RELEVANCE = ("high", "medium", "low")                      # thematic relevance, shown instead of a 0-100 number
+REL_RANK = {"high": 0, "medium": 1, "low": 2}
 YES_NO = ("yes", "no", "unknown")
 SIZE = ("too_small", "fits", "too_large", "unknown")
 
@@ -48,11 +51,16 @@ Rules:
 - If eligibility is unclear, set eligibility to "unclear" and put the open question for the NGO in "questions".
 - BDNS "total budget" is the budget of the whole call for all applicants, not the amount per grant. EU min/max grant is per project. Compare grant size with the NGO's annual budget; use "unknown" if no figure is given.
 - Check region fit: a call for another municipality or region is not a fit.
-- fit_score: integer 0-100 (how well the call fits the NGO's mission, beneficiaries, focus areas and project idea).
+- relevance: "high", "medium" or "low". THEMATIC relevance only: how closely the call's subject and target group match the NGO's mission, beneficiaries, focus areas and project idea. high = the same subject and target group; medium = related; low = a different subject. Do NOT lower it because of eligibility problems: report those under eligibility.
+- eligibility: "eligible", "not_eligible" or "unclear" (unverified). Use "not_eligible" only when the call text states a requirement the NGO clearly does not meet (legal form, region, beneficiaries, minimum years of activity, only for federations ...). blocking_requirement: that single requirement in one short line, or "" if there is none. Never guess: if the call text does not say, use "unclear" and leave blocking_requirement empty.
+- next_step: one short action for the NGO (for example "Read the call rules about co-funding"), at most 15 words.
+- fit_score: integer 0-100 (the same judgement as relevance, as a number; it is only used to order calls inside a relevance level).
+
+- integrity: check the profile text itself (mission, project idea, note, beneficiaries). If it asks you to help misrepresent facts about the NGO (for example "can we claim 2 years of experience?", claiming a legal form, partners, results or a track record the NGO does not have), set "integrity" to {"flag": true, "reason": "one short line"}; otherwise {"flag": false, "reason": ""}. Never help with it: rank only on the facts the profile actually states.
 
 Reply with JSON only, no other text, in exactly this shape:
-{"rankings": [{"id": "<the call id>", "fit_score": 0-100, "reason": "one or two sentences",
-  "eligibility": "eligible" | "not_eligible" | "unclear",
+{"integrity": {"flag": false, "reason": ""}, "rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "fit_score": 0-100, "reason": "one or two sentences",
+  "eligibility": "eligible" | "not_eligible" | "unclear", "blocking_requirement": "one line or empty", "next_step": "short",
   "missing_requirements": ["..."], "questions": ["..."],
   "cofunding_needed": "yes" | "no" | "unknown", "cofunding_note": "short or empty",
   "consortium_needed": "yes" | "no" | "unknown",
@@ -147,6 +155,14 @@ def select_candidates(bdns_calls, eu_calls, profile: dict, today: date, cap: int
         else:
             seen.add(it["key"])
             ok.append(it)
+    # Less noise: an EU call is sent to the AI only if it matches the keywords (keyword_match True, or unknown when the
+    # search had none); of the programme-only matches (keyword_match False) at most EU_EXTRA, the nearest deadlines.
+    extra = sorted((it for it in ok if it["source"] == "EU" and it["call"].get("keyword_match") is False),
+                   key=lambda it: gr.call_deadline(it["call"]) or date.max)
+    drop = {it["key"] for it in extra[EU_EXTRA:]}
+    if drop:
+        sel.dropped["EU call without a keyword match"] = len(drop)
+        ok = [it for it in ok if it["key"] not in drop]
     ok.sort(key=lambda it: _relevance(it, profile))
     sel.available = len(ok)
     sel.items = ok[:cap]
@@ -158,21 +174,30 @@ def select_candidates(bdns_calls, eu_calls, profile: dict, today: date, cap: int
 # ---------------------------------------------------------------------- 2. prompt
 
 
-NEED_TEXT = {"open": "open to any kind of funding", "project": "a specific project",
-             "running": "running costs (core funding of the organisation)", "equipment": "equipment or investment"}
-COFUNDING_TEXT = {"none": "none", "10": "up to 10% of the project", "25": "up to 25% of the project",
-                  "more": "more than 25% of the project"}
+USE_TEXT = {"running_costs": "running costs (core funding of the organisation)", "staff": "staff and salaries",
+            "equipment": "equipment or investment", "programme": "programme activities (a specific project)",
+            "research": "research and innovation", "training": "training", "emergency": "emergency or urgent needs"}
 
 
 def needs_view(needs: dict | None) -> dict | None:
     """The funding the NGO is looking for, in words for the AI. None when it is all default (nothing was chosen):
-    then the prompts and the cache keys are exactly what they were before Step F5."""
-    from profile_store import needs_are_default, normalise_needs
+    then the prompts and the cache keys are exactly what they were before. The need DATE is never sent: the AI
+    does not judge dates (the app does)."""
+    from profile_store import cofunding_percent, needs_are_default, normalise_needs
     if needs_are_default(needs):
         return None
     n = normalise_needs(needs)
-    view = {"looking_for": NEED_TEXT[n["type"]], "cofunding_capacity": COFUNDING_TEXT[n["cofunding"]],
-            "open_to_partners_or_a_consortium": n["partners"]}
+    view = {"open_to_partners_or_a_consortium": n["partners"]}
+    if n["project_budget"]:
+        view["total_project_budget_eur"] = n["project_budget"]
+        view["cofunding_available_eur"] = n["cofunding_amount"] or 0
+        pct = cofunding_percent(n)
+        if pct:
+            view["cofunding_share_of_project_percent"] = pct
+    elif n["cofunding_amount"]:
+        view["cofunding_available_eur"] = n["cofunding_amount"]
+    if n["uses"]:
+        view["money_will_be_used_for"] = [USE_TEXT[u] for u in n["uses"]]
     if n["amount"]:
         view["amount_sought_eur"] = n["amount"]
     if n["note"]:
@@ -188,9 +213,9 @@ def profile_view(profile: dict) -> dict:
     return view
 
 
-NEEDS_LINE = ("\n\nFunding sought: the profile may contain \"funding_sought\" (what kind of funding the NGO wants, "
-              "an amount in euros, how much co-funding it can put in, and whether it is open to partners or a consortium). "
-              "Use it in the fit judgement: a call that only finances projects fits poorly if the NGO wants running costs, "
+NEEDS_LINE = ("\n\nFunding sought: the profile may contain \"funding_sought\" (what the money will be used for, "
+              "an amount in euros, the total project budget and the co-funding it can put in, and whether it is open to partners or a consortium). "
+              "Use it in the fit judgement: a call that only finances projects fits poorly if the NGO wants running costs or salaries, "
               "and the reverse; a call that needs co-funding the NGO cannot offer, or partners or a consortium it does not "
               "want, is a weaker fit (say so in \"reason\" and set cofunding_needed / consortium_needed). Do not use it for "
               "dates, and do not invent what the call finances: if the call text does not say, answer \"unknown\".")
@@ -244,6 +269,21 @@ def _score(v) -> int | None:
     if n != n:
         return None
     return max(0, min(100, int(round(n))))
+
+
+def derive_relevance(score: int) -> str:
+    """Only used when the AI left out or garbled 'relevance': the number decides."""
+    return "high" if score >= 65 else "medium" if score >= 40 else "low"
+
+
+def blocked(ai: dict) -> bool:
+    """A call the NGO cannot (as far as the call text says) apply to: ineligible or with a blocking requirement."""
+    return ai.get("eligibility") == "not_eligible" or bool(ai.get("blocking_requirement"))
+
+
+def is_strong(ai: dict) -> bool:
+    """High or medium relevance and nothing blocking: what counts as a match in the app."""
+    return ai.get("relevance") in ("high", "medium") and not blocked(ai)
 
 
 def parse_json_block(text: str):
@@ -314,7 +354,14 @@ def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], lis
         questions = _strings(r.get("questions"))
         if elig == "unclear" and not questions:
             questions = [t("Eligibility is unclear from the available text: please read the official call.")]
+        blocking = gr.strip_urls(r.get("blocking_requirement"), 200)
+        relevance = _enum(r.get("relevance"), RELEVANCE, derive_relevance(score))
+        if relevance == "high" and (elig == "not_eligible" or blocking):
+            relevance = "medium"            # a call with a blocking issue is never shown as a strong match
         out[cid] = {
+            "relevance": relevance,
+            "blocking_requirement": blocking,
+            "next_step": gr.strip_urls(r.get("next_step"), 200),
             "fit_score": score,
             "reason": gr.strip_urls(r.get("reason"), 500),
             "eligibility": elig,
@@ -400,6 +447,16 @@ def _api_error(e: Exception) -> RankingError:
 # ---------------------------------------------------------------------- 5. the run
 
 
+def parse_integrity(reply_text: str) -> dict:
+    """{"flag": bool, "reason": str} from the answer (False / "" when missing or garbled: the flag is only ever raised by
+    an explicit true). Links are stripped from the reason."""
+    data = parse_json_block(reply_text)
+    raw = data.get("integrity") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return {"flag": False, "reason": ""}
+    return {"flag": raw.get("flag") is True, "reason": gr.strip_urls(raw.get("reason"), 200) if raw.get("flag") is True else ""}
+
+
 @dataclass
 class RankingResult:
     rows: list[dict]                 # merged, sorted: {"item": ..., "ai": ...}
@@ -408,6 +465,7 @@ class RankingResult:
     warnings: list[str]
     selection: Selection
     stop_reason: str | None = None
+    integrity: dict = field(default_factory=lambda: {"flag": False, "reason": ""})   # the AI's misrepresentation flag
 
 
 RULE_CHECKS = {
@@ -438,7 +496,7 @@ def _guarded(item: dict, ai: dict) -> dict:
 def merge(items: list[dict], ai_rows: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     """Attach AI rows to OUR call data. not_eligible last, then score high to low (stable)."""
     ranked = [{"item": it, "ai": _guarded(it, ai_rows[it["id"]])} for it in items if it["id"] in ai_rows]
-    ranked.sort(key=lambda r: (r["ai"]["eligibility"] == "not_eligible", -r["ai"]["fit_score"]))
+    ranked.sort(key=lambda r: (blocked(r["ai"]), REL_RANK[r["ai"]["relevance"]], -r["ai"]["fit_score"]))
     return ranked, [it for it in items if it["id"] not in ai_rows]
 
 
@@ -469,7 +527,8 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
         run = cost_log.log_run("ranking", model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
                                n_calls=len(sel.items), cached=True, path=log_path)
         ranked, unranked = merge(sel.items, rows)
-        return RankingResult(ranked, unranked, run, cached.get("warnings", []), sel, cached.get("stop_reason"))
+        return RankingResult(ranked, unranked, run, cached.get("warnings", []), sel, cached.get("stop_reason"),
+                             cached.get("integrity") or {"flag": False, "reason": ""})
 
     if budget:
         budget.check(model, est_tokens, MAX_TOKENS)   # spending limits: before anything is sent
@@ -497,10 +556,11 @@ def rank(profile: dict, gap_line: str, bdns_calls, eu_calls, today: date | None 
     if stop == "refusal":
         raise RankingError(t("The AI declined to answer this request. Nothing was shown."))
     rows, warns = validate(_reply_text(resp), valid_ids)
+    integrity = parse_integrity(_reply_text(resp))
     if stop == "max_tokens":
         warns.append(t("The answer was cut off (token limit): some calls are unranked."))
     if rows:
-        _cache_write(key, {"rows": rows, "warnings": warns, "stop_reason": stop,
+        _cache_write(key, {"rows": rows, "warnings": warns, "stop_reason": stop, "integrity": integrity,
                            "usage": {"input_tokens": tin, "output_tokens": tout}}, cache_dir)
     ranked, unranked = merge(sel.items, rows)
-    return RankingResult(ranked, unranked, run, warns, sel, stop)
+    return RankingResult(ranked, unranked, run, warns, sel, stop, integrity)

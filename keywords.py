@@ -21,7 +21,7 @@ from i18n import mark, t
 from ranking import RankingError
 
 MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 MAX_TOKENS = 600
 MAX_ES = 10                   # per language, not combined
 MAX_CA = 6
@@ -45,6 +45,7 @@ Rules:
 - "bdns_es": Spanish keywords for the Spanish national grants database. At most 10.
 - "bdns_ca": Catalan keywords (or Catalan variants of the important Spanish ones), because the database also holds Catalan call titles. At most 6.
 - "eu": English keywords for the EU Funding & Tenders Portal. At most 12.
+- Only use topics that are actually present in the three texts. Translations and close synonyms of those topics are fine; do NOT add new themes, target groups or activities that the texts do not mention, even if they seem related or likely to find more calls.
 - Prefer broad words that appear in call titles over very specific phrases.
 
 Reply with JSON only, no other text: {"bdns_es": ["..."], "bdns_ca": ["..."], "eu": ["..."]}"""

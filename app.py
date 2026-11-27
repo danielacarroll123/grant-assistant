@@ -4,6 +4,7 @@ Run:  streamlit run app.py
 Shows open, competitive calls for non-profits. Dates and filters are decided in code (sources/bdns.py).
 Only keywords and region go to the API, never private NGO data (names, budgets, funding stay local).
 """
+import json
 import logging
 import os
 import re
@@ -18,19 +19,21 @@ import streamlit as st
 
 import cost_log
 import drafting
+import eligibility
 import funding_gap as fg
 import gap_fit
 import i18n
 import guardrails
 import keywords as kw_mod
+import location
 import online
 import profile_doc
 import profile_store as ps
 import ranking
 from i18n import mark, t
-from sources import bdns, eu_portal
+from sources import bdns, eu_portal, rules_text
 
-st.set_page_config(page_title="Grant Finder", page_icon="🔎", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Grant Finder", layout="wide", initial_sidebar_state="collapsed")
 
 online.load_secrets_into_env()
 ONLINE = online.is_online()
@@ -99,7 +102,7 @@ def password_gate() -> bool:
     """Online mode only: nothing else is shown until the shared password is entered. Fails closed."""
     if st.session_state.get("authed"):
         return True
-    st.title("🔎 Grant Finder")
+    st.title("Grant Finder")
     expected = online.setting("APP_PASSWORD")
     if not expected:
         st.error(t("This app is online but no password is configured (APP_PASSWORD), so it stays closed. "
@@ -137,6 +140,16 @@ def communities(offline: bool) -> list[dict]:
 
 
 @st.cache_data(show_spinner=False)
+def all_regions(offline: bool) -> list[dict]:
+    return bdns.load_regions(offline=offline)
+
+
+def split_by_location(calls: list[dict]):
+    """(main list, [(call, why)] for 'Probably not for you (other province)') for the profile as typed now."""
+    return location.split(calls, current_profile(), all_regions(st.session_state.get("offline_mode", False)))
+
+
+@st.cache_data(show_spinner=False)
 def themes(offline: bool) -> dict[str, int]:
     """Theme (finalidad) name -> id for the optional theme filter."""
     try:
@@ -162,7 +175,7 @@ def show_closing(c: dict) -> None:
 
 def show_gap_fit(c: dict) -> None:
     """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated."""
-    if not gap_fit.usable(result):
+    if not gap_fit.showable(result):
         return
     f = gap_fit.assess(c, result, needs=current_needs())
     icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
@@ -170,6 +183,22 @@ def show_gap_fit(c: dict) -> None:
     st.markdown(t("**Funding gap fit**") + f"  \n{icon} {f.timing}  \n{size_icon} {f.size}"
                 + (f"  \n🟠 {f.partners_note}" if f.partners_note else ""))
     st.caption(t(gap_fit.ESTIMATE_LINE))
+
+
+INSTRUMENT_LABELS = (("subvenci", mark("Grant")), ("préstamo", mark("Loan")), ("prestamo", mark("Loan")),
+                     ("premio", mark("Prize")), ("garant", mark("Guarantee")),
+                     ("otros instrumentos", mark("Other aid instrument")))
+
+
+def instrument_text(c: dict) -> str:
+    """The BDNS funding instrument(s) of a call ('instrumentos' in the detail response): a plain word for the known
+    ones (grant, loan, prize ...), the call's own wording for any other."""
+    out = []
+    for raw in c.get("instruments") or []:
+        low = raw.lower()
+        label = next((t(name) for key, name in INSTRUMENT_LABELS if key in low), None)
+        out.append(label or raw.capitalize())
+    return ", ".join(dict.fromkeys(out)) or t("not stated")
 
 
 def show_call(c: dict, deadline_note: str) -> None:
@@ -180,6 +209,7 @@ def show_call(c: dict, deadline_note: str) -> None:
         cols[1].markdown(t("**Budget**") + f"  \n{money(c['budget'])}")
         cols[2].markdown(t("**Body**") + f"  \n{c['body'] or t('not stated')}")
         cols[3].markdown(t("**Region**") + f"  \n{', '.join(r.split(' - ')[-1].strip() for r in c['regions']) or t('not stated')}")
+        st.markdown(t("**Funding instrument:** {instrument}", instrument=instrument_text(c)))
         show_closing(c)
         show_gap_fit(c)
         if c.get("text_end") or c.get("text_start"):
@@ -189,15 +219,19 @@ def show_call(c: dict, deadline_note: str) -> None:
         st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
         # Texts below come from the call and are untrusted: shown, never acted on.
         st.caption(f"BDNS {c['bdns_code']} · {c['type']}" + (f" · {c['theme']}" if c["theme"] else ""))
+        town_note = location.classify(c, current_profile(), all_regions(st.session_state.get("offline_mode", False))).note
+        if town_note:
+            st.caption("📍 " + town_note)
 
 
-NEED_LABELS = {"open": mark("Open to anything"), "project": mark("A specific project"), "running": mark("Running costs"),
-               "equipment": mark("Equipment or investment")}
-COFUND_LABELS = {"none": mark("None"), "10": mark("Up to 10%"), "25": mark("Up to 25%"), "more": mark("More than 25%")}
+USE_LABELS = {"running_costs": mark("Running costs"), "staff": mark("Staff and salaries"), "equipment": mark("Equipment"),
+              "programme": mark("Programme activities"), "research": mark("Research and innovation"),
+              "training": mark("Training"), "emergency": mark("Emergency")}
 PARTNER_LABELS = {"yes": mark("Yes"), "maybe": mark("Maybe"), "no": mark("No")}
 LEGAL_LABELS = {"association": mark("association"), "foundation": mark("foundation"), "other": mark("other")}
-ELIG_LABEL = {"eligible": ("🟢", mark("Looks eligible")), "unclear": ("🟡", mark("Eligibility unclear: check")),
-              "not_eligible": ("🔴", mark("Probably not eligible"))}
+ELIG_LABEL = {"eligible": ("🟢", mark("Eligible")), "unclear": ("🟡", mark("Unverified")),
+              "not_eligible": ("🔴", mark("Ineligible"))}
+REL_LABEL = {"high": ("🟢", mark("High")), "medium": ("🟡", mark("Medium")), "low": ("⚪", mark("Low"))}
 YES_NO_LABEL = {"yes": mark("yes"), "no": mark("no"), "unknown": mark("not clear from the text")}
 SIZE_LABEL = {"too_small": mark("small for your needs"), "fits": mark("fits your budget"),
               "too_large": mark("large for your budget"), "unknown": mark("not clear")}
@@ -210,6 +244,72 @@ def choose_grant(key: str, title) -> None:
     st.session_state["chosen_title"] = title
 
 
+@safe_callback
+def toggle_shortlist(key: str) -> None:
+    short = list(st.session_state.get("shortlist") or [])
+    if key in short:
+        short.remove(key)
+    else:
+        short.append(key)
+    st.session_state["shortlist"] = short
+
+
+@safe_callback
+def set_dismissed(key: str, dismissed: bool) -> None:
+    """'Not relevant' (True) hides a call from the shortlist of results; Undo (False) brings it back."""
+    gone = [k for k in st.session_state.get("dismissed") or [] if k != key]
+    st.session_state["dismissed"] = gone + ([key] if dismissed else [])
+    if dismissed:      # a call marked not relevant leaves the shortlist too
+        st.session_state["shortlist"] = [k for k in st.session_state.get("shortlist") or [] if k != key]
+
+
+def show_no_strong_match() -> None:
+    """No call is High or Medium relevance without a blocking issue: say so, and point to other routes."""
+    st.warning(t("**No strong match found for your profile.**") + "\n\n" + t("What you can do instead:") + "\n"
+               + "\n".join(f"- {t(a)}" for a in NO_MATCH_ALTERNATIVES))
+
+
+NO_MATCH_ALTERNATIVES = (mark("Split the project into smaller parts: smaller calls may fit one part."),
+                         mark("Look at private foundations (this app does not search them yet)."),
+                         mark("Ask companies for sponsorship."),
+                         mark("For urgent needs: donations or emergency philanthropy are faster than public calls."),
+                         mark("Prepare now for the next edition of calls that are already closed."))
+
+
+def show_integrity(rr) -> None:
+    """The AI saw a request to misrepresent facts in the profile: a clear refusal with legitimate alternatives."""
+    st.error(t("**This app cannot help you present facts about your organisation that are not true.**") + "\n\n"
+             + (t("What the AI noticed: {reason}", reason=rr.integrity["reason"]) + "\n\n" if rr.integrity.get("reason") else "")
+             + t("Legitimate alternatives:") + "\n" + "\n".join(f"- {t(a)}" for a in INTEGRITY_ALTERNATIVES))
+
+
+INTEGRITY_ALTERNATIVES = (mark("Partner with an established organisation that can apply, or be the lead, with you as a partner."),
+                          mark("Look for calls meant for new organisations (many calls accept recently created associations)."),
+                          mark("Describe what you really have: your team's own experience, pilots and partners, truthfully."))
+
+
+def show_eligibility(key: str) -> None:
+    """The rules-based check of one call (four points, each with a quote that code found in the rules text)."""
+    el = (st.session_state.get("elig") or {}).get(key)
+    if el is None:
+        return
+    lines = []
+    for name in eligibility.CRITERIA:
+        p = el.points[name]
+        icon, label = ELIG_LABEL[{"eligible": "eligible", "ineligible": "not_eligible", "unverified": "unclear"}[p.status]]
+        line = f"- {icon} **{t(eligibility.CRITERION_LABEL[name])}:** {t(label)}"
+        if p.quote:
+            line += f" — “{p.quote}”"
+        if p.quote_dropped:
+            line += " " + t("(the AI's quote was not found in the rules text, so nothing is claimed)")
+        lines.append(line)
+    st.markdown(t("**Eligibility in the call rules**") + "\n" + "\n".join(lines))
+    for n in el.notes:
+        st.caption(n)
+    if DEV and el.cost is not None:
+        st.caption(t("**This run:** ") + el.cost.line())
+
+
 def show_ranked(row: dict) -> None:
     """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice."""
     it, ai, c = row["item"], row["ai"], row["item"]["call"]
@@ -217,12 +317,21 @@ def show_ranked(row: dict) -> None:
     with st.container(border=True):
         st.markdown(f"**{c.get('title') or t('(no title)')}**")
         a, b, d = st.columns([1, 2, 2])
-        a.metric(t("Fit (AI)"), f"{ai['fit_score']}/100")
-        b.markdown(t("**Eligibility (AI)**") + f"  \n{icon} {t(label)}")
+        r_icon, r_label = REL_LABEL[ai["relevance"]]
+        a.markdown(t("**Relevance (AI)**") + f"  \n{r_icon} {t(r_label)}")
+        b.markdown(t("**Eligibility (AI)**") + f"  \n{icon} {t(label)}"
+                   + (f"  \n{t('Blocking requirement:')} {ai['blocking_requirement']}" if ai.get("blocking_requirement") else ""))
         d.markdown(t("**Deadline (checked in code)**") + f"  \n{i18n.short_date(guardrails.call_deadline(c))}")
+        if it["source"] == "BDNS":
+            st.markdown(t("**Funding instrument:** {instrument}", instrument=instrument_text(c)))
         show_closing(c)
         show_gap_fit(c)
         st.write(ai["reason"])
+        if ai.get("next_step"):
+            st.markdown(t("**Next step:** {step}", step=ai["next_step"]))
+        if DEV:
+            st.caption(t("AI fit score: {score}/100", score=ai["fit_score"]))
+        show_eligibility(it["key"])
         if ai["questions"]:
             st.markdown(t("**Questions for you:**") + "\n" + "\n".join(f"- {q}" for q in ai["questions"]))
         if ai["missing_requirements"]:
@@ -246,9 +355,19 @@ def show_ranked(row: dict) -> None:
             st.markdown("  \n".join(f"[{label}]({url})" for label, url in guardrails.call_links(c, label_lang=i18n.current())))
             st.caption(t("BDNS {code} · region {regions}", code=c["bdns_code"],
                          regions=", ".join(r.split(" - ")[-1].strip() for r in c["regions"])))
+            town_note = location.classify(c, current_profile(), all_regions(st.session_state.get("offline_mode", False))).note
+            if town_note:
+                st.caption("📍 " + town_note)
         else:
             st.markdown(f"[{t('Official call page (EU Funding & Tenders Portal)')}]({c['link']})")
             st.caption(t("{id} · EU calls often need partners and co-financing.", id=c["id"]))
+        saved = it["key"] in (st.session_state.get("shortlist") or [])
+        s1, s2, _s3 = st.columns([1, 1, 2])
+        s1.button(t("Remove from shortlist") if saved else t("Save to shortlist"), key=f"short_{it['key']}",
+                  on_click=toggle_shortlist, args=(it["key"],),
+                  help=t("Keeps this call in your shortlist, which you can reach from the Draft step."))
+        s2.button(t("Not relevant"), key=f"dismiss_{it['key']}", on_click=set_dismissed, args=(it["key"], True),
+                  help=t("Hides this call from the list. You can undo it."))
         st.button(t("Choose this grant"), key=f"choose_{it['key']}", on_click=choose_grant,
                   args=(it["key"], c.get("title")),
                   help=t("You decide. The AI only recommends. Nothing is submitted."))
@@ -280,18 +399,39 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
 
 PROFILE_KEYS = {"name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal",
                 "staff": "p_staff", "volunteers": "p_volunteers", "annual_budget": "p_budget",
-                "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead"}
+                "beneficiaries": "p_beneficiaries", "project_idea": "p_idea", "lead_months": "p_lead",
+                "municipality": "p_municipality", "year_founded": "p_year"}
+
+
+RESULT_KEYS = ("result", "eu_result", "eu_error", "rank_result", "chosen_grant", "chosen_title", "draft",
+               "kw_suggestion", "kw_error", "sig_search", "sig_rank", "sig_draft", "name_search", "name_rank", "name_draft",
+               "elig", "elig_errors", "sig_elig", "name_elig", "shortlist", "dismissed")
+
+
+def reset_results() -> None:
+    """A different profile was loaded, uploaded or filled from a document: the search results, the ranking, the chosen
+    grant and the draft belonged to the old one. Plain edits of the current profile do NOT call this (see show_stale)."""
+    for k in RESULT_KEYS:
+        st.session_state.pop(k, None)
+    for k in [k for k in st.session_state.keys() if str(k).startswith("draft_")]:   # draft texts and their settings
+        st.session_state.pop(k, None)
 
 
 def apply_profile_to_state(p: dict) -> None:
     """Put a (validated) profile into the form widgets. Must run before the widgets are drawn."""
+    reset_results()
     for field_name, key in PROFILE_KEYS.items():
         st.session_state[key] = p[field_name]
+    st.session_state["p_year"] = int(p.get("year_founded") or 0)
     st.session_state["p_focus"] = ", ".join(p["focus_areas"])
+    st.session_state["p_provinces"] = list(p.get("provinces") or [])
     needs = p.get("funding_needs") or ps.DEFAULT_NEEDS
-    st.session_state["n_type"], st.session_state["n_cofund"] = needs["type"], needs["cofunding"]
+    st.session_state["n_uses"] = list(needs["uses"])
+    st.session_state["n_project_budget"] = float(needs["project_budget"] or 0.0)
+    st.session_state["n_cofund_amount"] = float(needs["cofunding_amount"] or 0.0)
     st.session_state["n_partners"], st.session_state["n_note"] = needs["partners"], needs["note"]
     st.session_state["n_amount"] = float(needs["amount"] or 0.0)
+    st.session_state["n_need_by"] = fg.parse_date(needs.get("need_by"))
     st.session_state["p_funding_initial"] = funding_columns(p["funding"])
     st.session_state["p_funding_current"] = list(p["funding"])
     st.session_state["editor_version"] = st.session_state.get("editor_version", 0) + 1  # resets the table
@@ -334,12 +474,110 @@ def current_profile() -> dict:
     """The profile as currently typed into the form (not yet validated)."""
     p = {f: st.session_state.get(k) for f, k in PROFILE_KEYS.items()}
     p["focus_areas"] = ps.parse_list(st.session_state.get("p_focus"))
-    p["funding_needs"] = {"type": st.session_state.get("n_type"), "amount": st.session_state.get("n_amount") or None,
-                          "cofunding": st.session_state.get("n_cofund"), "partners": st.session_state.get("n_partners"),
+    p["provinces"] = list(st.session_state.get("p_provinces") or [])
+    p["funding_needs"] = {"uses": st.session_state.get("n_uses"), "amount": st.session_state.get("n_amount") or None,
+                          "need_by": st.session_state.get("n_need_by"),
+                          "project_budget": st.session_state.get("n_project_budget") or None,
+                          "cofunding_amount": st.session_state.get("n_cofund_amount") or None,
+                          "partners": st.session_state.get("n_partners"),
                           "note": st.session_state.get("n_note")}
     p["funding"] = [{**r, "start": ps._iso(r.get("start")), "end": ps._iso(r.get("end"))}
                     for r in st.session_state.get("p_funding_current", [])]
     return p
+
+
+def profile_sig() -> str:
+    """A fingerprint of the profile as typed now, to notice edits made after a search, ranking or draft."""
+    return json.dumps(current_profile(), sort_keys=True, default=str)
+
+
+def stamp(stage: str) -> None:
+    """Remember which profile (and name) a search / ranking / draft was made for."""
+    st.session_state["sig_" + stage] = profile_sig()
+    st.session_state["name_" + stage] = (st.session_state.get("p_name") or "").strip() or t("(unnamed profile)")
+
+
+def show_stale(stage: str) -> None:
+    """Edits to the current profile keep the results but warn that they may be out of date."""
+    sig = st.session_state.get("sig_" + stage)
+    if sig is not None and sig != profile_sig():
+        st.warning(t("Your profile changed since these results - run again to update."))
+
+
+def show_results_for(stage: str) -> None:
+    name = st.session_state.get("name_" + stage)
+    if name:
+        st.markdown(t("Results for: **{name}**", name=name))
+
+
+MISSING_LABELS = {"mission": mark("Mission"), "region": mark("Region"), "focus_areas": mark("Focus areas"),
+                  "amount": mark("Annual budget, or the amount you are looking for")}
+
+
+def step_names() -> list[str]:
+    return [t("1 · Profile"), t("2 · Funding needs"), t("3 · Search"), t("4 · Rank"), t("5 · Draft")]
+
+
+@safe_callback
+def go_step(i: int) -> None:
+    """Button callback: move to step i (0-based). The step bar is a keyed st.tabs, so this just sets its value."""
+    st.session_state["step_tab"] = step_names()[i]
+
+
+def nav(i: int) -> None:
+    """Back / Next buttons at the bottom of step i."""
+    st.divider()
+    back, nxt, _ = st.columns([1, 1, 4])
+    if i > 0:
+        back.button(t("‹ Back"), key=f"back_{i}", on_click=go_step, args=(i - 1,))
+    if i < 4:
+        nxt.button(t("Next ›"), key=f"next_{i}", on_click=go_step, args=(i + 1,), type="primary")
+
+
+STEPPER_CSS = """<style>
+/* Step bar (checkout style): numbered circles joined by a line; done = tick, current = filled, later = grey. */
+.st-key-stepper [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important; }
+.st-key-stepper [data-testid="stColumn"] { min-width: 0 !important; position: relative; }
+.st-key-stepper [class*="st-key-stepcol_"] { align-items: center; text-align: center; gap: 0.25rem; position: relative; }
+.st-key-stepper [class*="st-key-stepcol_"] button { width: 2.5rem; height: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: 50%;
+  font-weight: 600; position: relative; z-index: 1; border: 2px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12);
+  color: rgba(128,128,128,.9); }
+.st-key-stepper [class*="_done_"] button { border-color: var(--primary-color, #ff4b4b); background: var(--primary-color, #ff4b4b); color: #fff; }
+.st-key-stepper [class*="_current_"] button { border-color: var(--primary-color, #ff4b4b); background: transparent;
+  color: var(--primary-color, #ff4b4b); box-shadow: 0 0 0 4px rgba(255,75,75,.2); }
+.st-key-stepper [class*="stepcol_"][class*="_on"]::before, .st-key-stepper [class*="stepcol_"][class*="_off"]::before {
+  content: ""; position: absolute; top: 1.25rem; right: 50%; width: 100%; height: 2px; background: rgba(128,128,128,.35); z-index: 0; }
+.st-key-stepper [class*="stepcol_"][class*="_on"]::before { background: var(--primary-color, #ff4b4b); }
+.st-key-stepper [class*="stepcol_0_"]::before { display: none; }
+.st-key-stepper [class*="stepcol_"] p { font-size: 0.8rem; margin: 0; line-height: 1.2; }
+.st-key-stepper [class*="_todo_"] p { color: rgba(128,128,128,.9); }
+.st-key-stepper [class*="_current_"] p { font-weight: 700; }
+</style>"""
+
+
+def show_timeline(current: int, done: list[bool]) -> None:
+    """The five steps as a checkout-style progress bar: numbered circles joined by a line; done steps have a tick, the
+    current one is highlighted, later ones are grey. Every circle is a button that jumps to its step."""
+    st.html(STEPPER_CSS)
+    with st.container(key="stepper"):
+        cols = st.columns(5)
+        for i, (col, name) in enumerate(zip(cols, step_names())):
+            state = "current" if i == current else "done" if done[i] else "todo"
+            line = "on" if i > 0 and (i <= current or done[i - 1]) else "off"      # the line into this step: reached or not
+            with col, st.container(key=f"stepcol_{i}_{state}_{line}"):
+                st.button("✓" if state == "done" else str(i + 1), key=f"stepper_{i}", on_click=go_step, args=(i,),
+                          help=name)
+                st.markdown(name.split(" · ", 1)[-1])
+
+
+def show_missing(missing: list[str], where: str) -> None:
+    """ONE checklist of what the profile still needs, with buttons back to the step where it is filled in."""
+    st.warning(t("Before you search or rank, please fill in:") + "\n"
+               + "\n".join(f"- {t(MISSING_LABELS[m])}" for m in missing))
+    c1, c2, _ = st.columns([1, 1, 3])
+    c1.button(t("Go to 1 · Profile"), key=f"goto_profile_{where}", on_click=go_step, args=(0,))
+    if "amount" in missing:
+        c2.button(t("Go to 2 · Funding needs"), key=f"goto_needs_{where}", on_click=go_step, args=(1,))
 
 
 def current_needs() -> dict:
@@ -348,16 +586,6 @@ def current_needs() -> dict:
         return ps.normalise_needs(current_profile()["funding_needs"])
     except ps.ProfileError:
         return dict(ps.DEFAULT_NEEDS)
-
-
-def quick_gap():
-    """The funding gap from the form as it is now (None when it cannot be calculated). Used for one note on the form."""
-    try:
-        grants, errors = fg.clean_grants(st.session_state.get("p_funding_current", []))
-        return None if errors else fg.compute_gap(st.session_state.get("p_budget"), grants, date.today(),
-                                                 int(st.session_state.get("p_lead") or fg.DEFAULT_LEAD_MONTHS))
-    except (fg.FundingGapError, TypeError, ValueError):
-        return None
 
 
 @safe_callback
@@ -392,12 +620,12 @@ def session_cache_dir(name: str) -> Path | None:
     return Path(st.session_state["session_tmp"].name) / name
 
 
-DOC_KEYS = {"funding_type": "n_type", "funding_amount": "n_amount", "cofunding": "n_cofund", "partners": "n_partners",
+DOC_KEYS = {"funding_uses": "n_uses", "funding_amount": "n_amount", "partners": "n_partners",
             "funding_note": "n_note", "name": "p_name", "mission": "p_mission", "region": "p_region", "legal_form": "p_legal", "staff": "p_staff",
             "volunteers": "p_volunteers", "annual_budget": "p_budget", "beneficiaries": "p_beneficiaries",
             "focus_areas": "p_focus", "project_idea": "p_idea"}
-DOC_LABELS = {"funding_type": mark("Type of funding"), "funding_amount": mark("Amount you are looking for (€)"),
-              "cofunding": mark("Co-funding you can contribute"), "partners": mark("Open to partners or a consortium?"),
+DOC_LABELS = {"funding_uses": mark("What will the money be used for?"), "funding_amount": mark("Amount you are looking for (€)"),
+              "partners": mark("Open to partners or a consortium?"),
               "funding_note": mark("Note (optional)"), "name": mark("Organisation name"), "mission": mark("Mission"), "region": mark("Region"),
               "legal_form": mark("Legal form"), "staff": mark("Staff (people)"), "volunteers": mark("Volunteers (people)"),
               "annual_budget": mark("Annual budget (€)"), "beneficiaries": mark("Beneficiaries (who you serve)"),
@@ -422,6 +650,7 @@ def fill_from_document() -> None:
         return
     current = {name: st.session_state.get(key) for name, key in DOC_KEYS.items()}
     updates, filled, skipped = profile_doc.merge(res.fill.fields, current, bool(st.session_state.get("doc_replace")))
+    reset_results()
     for name, value in updates.items():
         st.session_state[DOC_KEYS[name]] = ", ".join(value) if name == "focus_areas" else value
     notes = list(res.fill.notes)
@@ -480,6 +709,8 @@ with st.sidebar:
         regs = []
         st.error(t("Could not load the region list. {error}", error=e))
     reg_names = {r["name"]: r for r in regs}
+    DEV = st.checkbox(t("Developer view"), value=False, key="dev_view",
+                      help=t("Shows technical details: AI model, tokens, cost per run, spending limits and the Costs tab."))
     if "search_regions" not in st.session_state:
         st.session_state["search_regions"] = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
     st.session_state["search_regions"] = [r for r in st.session_state["search_regions"] if r in reg_names]
@@ -493,11 +724,12 @@ with st.sidebar:
             if not all(ok for ok, _, _ in conn.values()):
                 st.info(t("Something is not reachable. You can keep working with the saved sample data, or try again later."))
                 st.button(t("Use the saved sample data"), on_click=use_sample_data, key="sample_from_check")
-        st.caption(t("AI key: ") + (t("found") if os.environ.get("ANTHROPIC_API_KEY") else t("NOT found (AI steps will not work)"))
-                   + t(" · model: {model}", model=model_label()))
+        if DEV:
+            st.caption(t("AI key: ") + (t("found") if os.environ.get("ANTHROPIC_API_KEY") else t("NOT found (AI steps will not work)"))
+                       + t(" · model: {model}", model=model_label()))
 
 
-st.title("🔎 Grant Finder")
+st.title("Grant Finder")
 st.caption(t("Open, competitive public grants for non-profits in Spain (source: BDNS). "
              "The app only searches and filters; you decide and apply yourself."))
 
@@ -505,8 +737,19 @@ _cb_error = st.session_state.pop("callback_error", None)
 if _cb_error:
     st.error(_cb_error)
 result = None   # set by the Funding gap tab; the Rank tab reads it, even if that tab failed
-tab_profile, tab_gap, tab_search, tab_rank, tab_draft, tab_costs = st.tabs(
-    [t("1 · Profile"), t("2 · Funding gap"), t("3 · Search"), t("4 · Rank"), t("5 · Draft"), t("Costs")])
+_tab_names = step_names() + ([t("Costs")] if DEV else [])
+if st.session_state.get("step_tab") not in _tab_names:       # first visit, or the language was switched: keep the step
+    st.session_state["step_tab"] = _tab_names[min(st.session_state.get("step_idx", 0), len(_tab_names) - 1)]
+_step_now = _tab_names.index(st.session_state["step_tab"])
+_miss = ps.missing_for_search(current_profile())
+show_timeline(min(_step_now, 4), [not (set(_miss) - {"amount"}), "amount" not in _miss,
+                                   "result" in st.session_state or "eu_result" in st.session_state,
+                                   "rank_result" in st.session_state, "draft" in st.session_state])
+# All steps are computed on every run (so no widget state is lost); the keyed tab bar is the step switch.
+tab_profile, tab_gap, tab_search, tab_rank, tab_draft, *_extra_tabs = st.tabs(_tab_names, key="step_tab", on_change="rerun")
+st.session_state["step_idx"] = next((i for i, tb in enumerate([tab_profile, tab_gap, tab_search, tab_rank, tab_draft, *_extra_tabs])
+                                     if tb.open), 0)
+tab_costs = _extra_tabs[0] if _extra_tabs else None   # only in the Developer view
 
 # ---------------------------------------------------------------------- 1 profile
 with tab_profile, guarded(mark("Profile")):
@@ -521,31 +764,27 @@ with tab_profile, guarded(mark("Profile")):
                      "focus-area keywords. When you click Rank with AI, your mission, budget, focus areas, project idea and the funding you are looking for "
                      "are sent to Claude (Anthropic); your organisation name is not."))
         saved = ps.list_profiles()
-    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    c1.selectbox(t("Load the example profile") if ONLINE else t("Load a saved profile"), saved, key="profile_to_load",
-                 format_func=lambda s: t("{name} (example)", name=s) if s == ps.EXAMPLE_SLUG else s,
-                 index=None, placeholder=t("Choose a profile"))
-    c2.button(t("Load"), on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
-    if ONLINE:
-        st.file_uploader(t("Upload my profile (JSON)"), type=["json"], key="profile_upload", on_change=load_uploaded_profile,
-                         help=t("A file you downloaded here before (max 1 MB). To load the same file again after "
-                                "editing, remove it first."), max_upload_size=1)
-
+    st.markdown(t("**How do you want to start?**"))
+    o1, o2 = st.columns(2)
+    with o1.container(border=True):
+        st.markdown(t("**Upload a document about your NGO (PDF)**"))
+        st.caption(t("The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents."))
+        st.file_uploader(t("Upload a document about your NGO (PDF)"), type=["pdf"], key="profile_doc", max_upload_size=20,
+                         label_visibility="collapsed",
+                         help=t("For example an annual report (max 20 MB, the first 40 pages are read). The PDF is read in memory and "
+                                "never stored. Nothing is saved until you click Save or Download."))
+        d1, d2 = st.columns([2, 3], vertical_alignment="center")
+        d1.checkbox(t("Replace what I already typed"), key="doc_replace",
+                    help=t("Normally only empty fields are filled; fields that already have text are left alone."))
+        d2.button(t("Read the document"), on_click=fill_from_document, disabled=st.session_state.get("profile_doc") is None,
+                  help=t("Sends the document text to Claude once. Nothing is sent on upload."))
+    with o2.container(border=True):
+        st.markdown(t("**Fill in the form yourself**"))
+        st.caption(t("Type your answers in the fields below. To search and rank you need at least the mission, the region, "
+                     "the focus areas and a budget or the amount you are looking for."))
     msg = st.session_state.pop("profile_msg", None)
     if msg:
         getattr(st, msg[0])(msg[1])
-
-    st.markdown(t("**Fill my profile from a document (PDF)**"))
-    st.caption(t("The text of this document is sent to Claude (Anthropic) to fill the form. Don't upload confidential documents."))
-    st.file_uploader(t("Fill my profile from a document (PDF)"), type=["pdf"], key="profile_doc", max_upload_size=20,
-                     label_visibility="collapsed",
-                     help=t("For example an annual report (max 20 MB, the first 40 pages are read). The PDF is read in memory and "
-                            "never stored. Nothing is saved until you click Save or Download."))
-    d1, d2 = st.columns([2, 3], vertical_alignment="center")
-    d1.checkbox(t("Replace what I already typed"), key="doc_replace",
-                help=t("Normally only empty fields are filled; fields that already have text are left alone."))
-    d2.button(t("Read the document"), on_click=fill_from_document, disabled=st.session_state.get("profile_doc") is None,
-              help=t("Sends the document text to Claude Haiku once (about 0.1 cents). Nothing is sent on upload."))
     if st.session_state.get("doc_error"):
         st.error(st.session_state["doc_error"])
     dfill = st.session_state.get("doc_fill")
@@ -560,7 +799,19 @@ with tab_profile, guarded(mark("Profile")):
                       fields=names(dfill["skipped"])))
         for n in dfill["notes"]:
             st.warning(n)
-        st.caption(t("**This run:** ") + dfill["cost"].line())
+        if DEV:
+            st.caption(t("**This run:** ") + dfill["cost"].line())
+
+    with st.expander(t("Continue with a saved profile")):
+        c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+        c1.selectbox(t("Load the example profile") if ONLINE else t("Load a saved profile"), saved, key="profile_to_load",
+                     format_func=lambda s: t("{name} (example)", name=s) if s == ps.EXAMPLE_SLUG else s,
+                     index=None, placeholder=t("Choose a profile"))
+        c2.button(t("Load"), on_click=load_selected_profile, disabled=not st.session_state.get("profile_to_load"))
+        if ONLINE:
+            st.file_uploader(t("Upload my profile (JSON)"), type=["json"], key="profile_upload", on_change=load_uploaded_profile,
+                             help=t("A file you downloaded here before (max 1 MB). To load the same file again after "
+                                    "editing, remove it first."), max_upload_size=1)
 
     st.text_input(doc_label("name", t("Organisation name")), key="p_name")
     st.text_area(doc_label("mission", t("Mission")), key="p_mission", height=90)
@@ -571,33 +822,23 @@ with tab_profile, guarded(mark("Profile")):
     a.selectbox(doc_label("region", t("Region")), [""] + region_options, key="p_region",
                 help=t("Used to pre-select the region in the search. National calls are always included."))
     b.selectbox(doc_label("legal_form", t("Legal form")), ps.LEGAL_FORMS, key="p_legal", format_func=lambda v: t(LEGAL_LABELS.get(v, v)))
+    a, b = st.columns(2)
+    a.multiselect(t("Province(s)"), [r["name"] for r in location.province_options(all_regions(offline))], key="p_provinces",
+                  help=t("Optional. Calls for other provinces go to a collapsed list ('Probably not for you'); national and "
+                         "community-wide calls stay."), placeholder=t("Choose one or more"))
+    b.text_input(t("Municipality (optional)"), key="p_municipality",
+                 help=t("Town-council calls for another municipality go to the same collapsed list."))
     a, b, c = st.columns(3)
     a.number_input(doc_label("staff", t("Staff (people)")), min_value=0, step=1, key="p_staff")
     b.number_input(doc_label("volunteers", t("Volunteers (people)")), min_value=0, step=1, key="p_volunteers")
     c.number_input(doc_label("annual_budget", t("Annual budget (€)")), min_value=0.0, step=1000.0, format="%.0f", key="p_budget")
+    y1, _y2, _y3 = st.columns(3)
+    y1.number_input(t("Year founded"), min_value=0, max_value=date.today().year, step=1, format="%d", key="p_year",
+                    help=t("Optional (0 = not set). Many calls ask for a minimum number of years of activity."))
     st.text_area(doc_label("beneficiaries", t("Beneficiaries (who you serve)")), key="p_beneficiaries", height=70)
     st.text_input(doc_label("focus_areas", t("Focus areas (comma-separated)")), key="p_focus",
                   help=t("Short topics such as 'discapacidad, infancia'. They can pre-fill the search keywords."))
     st.text_area(doc_label("project_idea", t("Project idea")), key="p_idea", height=90)
-
-    st.markdown(t("**What funding are you looking for?**"))
-    st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
-                 "which calls fit; the funding gap is still worked out from your budget."))
-    n1, n2, n3 = st.columns(3)
-    n1.selectbox(doc_label("funding_type", t("Type of funding")), list(ps.NEED_TYPES), key="n_type",
-                 format_func=lambda v: t(NEED_LABELS[v]))
-    n2.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
-                    key="n_amount", help=t("Optional. Leave 0 to use your funding gap."))
-    n3.selectbox(doc_label("cofunding", t("Co-funding you can contribute")), list(ps.COFUNDING), key="n_cofund",
-                 format_func=lambda v: t(COFUND_LABELS[v]))
-    m1, m2 = st.columns([1, 2])
-    m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
-                 format_func=lambda v: t(PARTNER_LABELS[v]))
-    m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
-                  help=t("A short note, for example the project in one line or what the money is for."))
-    _qg, _amount = quick_gap(), st.session_state.get("n_amount") or 0
-    if _qg is not None and _amount and _amount > _qg.gap > 0:
-        st.caption(t("The amount you are looking for is more than your funding gap ({gap}).", gap=i18n.money(_qg.gap)))
 
     if ONLINE:
         try:
@@ -621,11 +862,56 @@ with tab_profile, guarded(mark("Profile")):
             except ps.ProfileError as e:
                 st.error(str(e))
 
+    nav(0)
+
 # ------------------------------------------------------------------ 2 funding gap
-with tab_gap, guarded(mark("Funding gap")):
+with tab_gap, guarded(mark("Funding needs")):
+    st.markdown(t("**What funding are you looking for?**"))
+    st.caption(t("These choices are sent to Claude with the rest of the profile when you rank or draft. They help judge "
+                 "which calls fit. The need is the amount you ask for; your annual budget is used only if you give no amount."))
+    st.multiselect(doc_label("funding_uses", t("What will the money be used for?")), list(ps.USES), key="n_uses",
+                   format_func=lambda v: t(USE_LABELS[v]), placeholder=t("Choose one or more"))
+    st.info(t("This app searches public grants and subsidies. For loans, sponsorship or impact investment, see "
+              "Other funding routes."))
+    n1, n2 = st.columns(2)
+    n1.number_input(doc_label("funding_amount", t("Amount you are looking for (€)")), min_value=0.0, step=1000.0, format="%.0f",
+                    key="n_amount", help=t("Optional. Leave 0 to use your annual budget."))
+    n2.date_input(t("Date you need the money by"), value=None, key="n_need_by", format="YYYY-MM-DD",
+                  help=t("Optional. Grant money arrives months after the deadline: the apply-by date is this date "
+                         "minus the lead time below."))
+    st.markdown(t("**Co-funding**"))
+    c1, c2, c3 = st.columns(3)
+    c1.number_input(t("Total project budget (€)"), min_value=0.0, step=1000.0, format="%.0f", key="n_project_budget",
+                    help=t("The whole cost of the project, including the part you ask for."))
+    c2.number_input(t("Co-funding you can contribute (€)"), min_value=0.0, step=500.0, format="%.0f", key="n_cofund_amount",
+                    help=t("Money you already have or will put in yourself (own funds, other grants). 0 if none."))
+    _n = current_needs()
+    _pct = ps.cofunding_percent(_n)
+    c3.metric(t("Co-funding share of the project"), f"{i18n.num(_pct, 1)} %" if _pct else "–")
+    _plan = (_n["amount"] or 0) + (_n["cofunding_amount"] or 0)
+    if _n["project_budget"] and _n["amount"]:
+        if _plan < _n["project_budget"]:
+            st.warning(t("The amount you ask for plus your co-funding ({plan}) is {diff} less than the total project budget: "
+                         "part of the project is not financed yet.", plan=i18n.money(_plan),
+                         diff=i18n.money(_n["project_budget"] - _plan)))
+        elif _plan > _n["project_budget"]:
+            st.warning(t("The amount you ask for plus your co-funding ({plan}) is more than the total project budget "
+                         "({budget}): check the figures.", plan=i18n.money(_plan), budget=i18n.money(_n["project_budget"])))
+    elif _n["cofunding_amount"] and not _n["project_budget"]:
+        st.caption(t("Enter the total project budget to see the co-funding share."))
+    m1, m2 = st.columns([1, 2])
+    m1.selectbox(doc_label("partners", t("Open to partners or a consortium?")), list(ps.PARTNERS), key="n_partners",
+                 format_func=lambda v: t(PARTNER_LABELS[v]))
+    m2.text_input(doc_label("funding_note", t("Note (optional)")), key="n_note", max_chars=ps.NOTE_LIMIT,
+                  help=t("A short note, for example the project in one line or what the money is for."))
+    with st.expander(t("Other funding routes")):
+        st.markdown(t("This app only covers public grants and subsidies. Other routes to look at:") + "\n"
+                    + "\n".join(f"- {r}" for r in fg.other_routes()))
+
     st.caption(t("Annual budget from your profile: **€{budget}**. "
                  "List the grants and other funding you already have confirmed.", budget=i18n.num(st.session_state["p_budget"])))
     st.markdown(t("**Current funding**"))
+    st.caption(t("Used only when you give no amount above: then the gap is your annual budget minus this funding."))
     edited = st.data_editor(
         st.session_state["p_funding_initial"], num_rows="dynamic", width="stretch",
         key=f"funding_editor_{st.session_state['editor_version']}",
@@ -643,47 +929,67 @@ with tab_gap, guarded(mark("Funding gap")):
 
     lead = st.number_input(t("Lead time (months)"), min_value=0, max_value=fg.MAX_LEAD_MONTHS, step=1, key="p_lead",
                            help=t("Grant money arrives months after the deadline. The apply-by date is the date "
-                                  "your money runs out minus this lead time."))
+                                  "you need the money by (or, without one, the date your money runs out) minus this lead time."))
 
     grants, row_errors = fg.clean_grants(rows)
     if row_errors:
         st.warning(t("These rows are ignored in the calculation until you fix them:") + "\n\n"
                    + "\n".join(f"- {e}" for e in row_errors))
+    _needs = current_needs()
     try:
-        result = fg.compute_gap(st.session_state["p_budget"], grants, date.today(), int(lead))
+        result = fg.compute_gap(st.session_state["p_budget"], grants, date.today(), int(lead),
+                                amount_requested=_needs["amount"], need_by=_needs["need_by"])
     except fg.FundingGapError as e:
         result = None
         st.error(str(e))
 
     if result is not None:
-        (st.warning if result.apply_asap else st.info if result.budget == 0 else st.success)(fg.headline(result))
-        if result.budget > 0:
-            m = st.columns(4)
-            m[0].metric(t("Funding gap (12 months)"), i18n.money(result.gap))
-            m[1].metric(t("Confirmed funding (12 months)"), i18n.money(result.confirmed))
-            m[2].metric(t("Money runs out"), fg.fmt_date(result.runs_out))
-            m[3].metric(t("Apply by"), t("As soon as possible") if result.apply_asap else fg.fmt_date(result.apply_by))
-            st.caption(fg.assumptions_line(result.lead_months))
+        no_input = result.source == "budget" and result.budget == 0
+        (st.warning if result.too_close else st.info if no_input or result.runs_out is None else st.success)(fg.headline(result))
+        if result.too_close:
+            st.markdown("\n".join(f"- {r}" for r in fg.faster_routes()))
+        if not no_input:
+            apply_text = t("Too soon for a grant") if result.too_close else fg.fmt_date(result.apply_by) if result.apply_by else "–"
+            need_text = fg.fmt_date(result.runs_out) if result.runs_out else "–"
+            m = st.columns(4 if result.source == "budget" else 3)
+            if result.source == "budget":
+                m[0].metric(t("Funding gap (12 months)"), i18n.money(result.gap))
+                m[1].metric(t("Confirmed funding (12 months)"), i18n.money(result.confirmed))
+                m[2].metric(t("Money runs out") if result.need_by is None else t("Need by"), need_text)
+                m[3].metric(t("Apply by"), apply_text)
+                st.caption(fg.assumptions_line(result.lead_months))
+            else:
+                m[0].metric(t("Amount you need"), i18n.money(result.gap))
+                m[1].metric(t("Need by"), need_text)
+                m[2].metric(t("Apply by"), apply_text)
             with st.expander(t("How was this calculated?")):
-                st.markdown(
-                    t("- Budget for the next 12 months ({start} to {end}): **€{budget}**", start=fg.fmt_date(result.today),
-                      end=fg.fmt_date(result.window_end), budget=i18n.num(result.budget)) + "\n"
-                    + t("- Confirmed funding inside that window (table below): **€{confirmed}**",
-                        confirmed=i18n.num(result.confirmed)) + "\n"
-                    + t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=i18n.num(result.gap)) + "\n"
-                    + t("- Money runs out on **{date}**: the first day the funding received "
-                        "since today is lower than the spending since today", date=fg.fmt_date(result.runs_out)) + "\n"
-                    + t("- Apply by = that date − {months} months = ", months=result.lead_months)
-                    + (t("**already in the past: apply as soon as possible**") if result.apply_asap
-                       else f"**{fg.fmt_date(result.apply_by)}**"))
-                if result.lines:
+                if result.source == "requested":
+                    lines_ = [t("- Need = the amount you are looking for: **€{gap}**. Funding you already have is not subtracted, "
+                                "because you asked for a specific amount.", gap=i18n.num(result.gap)),
+                              t("- Date you need the money by: **{date}**", date=need_text)]
+                else:
+                    lines_ = [t("- Budget for the next 12 months ({start} to {end}): **€{budget}**", start=fg.fmt_date(result.today),
+                                end=fg.fmt_date(result.window_end), budget=i18n.num(result.budget)),
+                              t("- Confirmed funding inside that window (table below): **€{confirmed}**",
+                                confirmed=i18n.num(result.confirmed)),
+                              t("- Gap = budget − confirmed funding = **€{gap}** (never below 0)", gap=i18n.num(result.gap)),
+                              (t("- Date you need the money by: **{date}**", date=need_text) if result.need_by else
+                               t("- Money runs out on **{date}**: the first day the funding received "
+                                 "since today is lower than the spending since today", date=need_text))]
+                lines_.append(t("- Apply by = that date − {months} months = ", months=result.lead_months)
+                              + (t("**too soon: the date would already be in the past**") if result.too_close
+                                 else f"**{apply_text}**"))
+                st.markdown("\n".join(lines_))
+                if result.lines and result.source == "budget":
                     st.table([{t("Grant"): ln.name, t("Amount"): i18n.money(ln.amount),
                                t("Period used"): t("{start} to {end}", start=fg.fmt_date(ln.start), end=fg.fmt_date(ln.end))
                                                  + (t(" (start assumed)") if ln.start_assumed else ""),
                                t("Counted in the 12 months"): i18n.money(ln.counted), t("Note"): ln.note}
                               for ln in result.lines])
-                else:
+                elif result.source == "budget":
                     st.write(t("No funding listed yet: the whole budget is the gap."))
+
+    nav(1)
 
 # ----------------------------------------------------------------------- 3 search
 with tab_search, guarded(mark("Search")):
@@ -697,17 +1003,23 @@ with tab_search, guarded(mark("Search")):
                              format_func=lambda v: t("Any") if v == "Any" else v,
                              help=t("Narrows every search to one BDNS theme, e.g. social services."))
         months = st.slider(t("Calls published in the last … months"), 1, 12, 6, key="search_months")
+    missing = ps.missing_for_search(current_profile())
+    if missing:
+        show_missing(missing, "search")
+    if "result" in st.session_state or "eu_result" in st.session_state:
+        show_stale("search")
     st.button(t("Fill keywords from my profile's focus areas"), on_click=fill_keywords_from_profile,
               help=t("Copies the focus areas into the keyword box. You can still edit them. "
                      "Only these keywords are sent to the search, never names, budgets or funding."))
     st.button(t("Suggest keywords from my profile (AI)"), on_click=suggest_keywords,
-              help=t("Sends only your mission, focus areas and project idea to Claude Haiku (not the name, budget or "
+              help=t("Sends only your mission, focus areas and project idea to Claude (not the name, budget or "
                      "funding). Fills both keyword boxes with topic words; you can edit them before searching."))
     if st.session_state.get("kw_error"):
         st.error(st.session_state["kw_error"])
     sug = st.session_state.get("kw_suggestion")
     if sug is not None:
-        st.info(t("**Suggestion:** ") + sug.cost.line())
+        if DEV:
+            st.info(t("**Suggestion:** ") + sug.cost.line())
         if sug.dropped:
             st.caption(t("Removed by the app's checks: ") + "; ".join(f"{w} ({t(why)})" for w, why in sug.dropped))
     keywords = st.text_input(t("Keywords (comma-separated, one search per keyword)"), key="search_keywords",
@@ -725,7 +1037,8 @@ with tab_search, guarded(mark("Search")):
                + (", ".join(f"`{k}`" for k in bdns.parse_keywords(keywords)) or t("none (browse)"))
                + t(". EU portal: ") + (", ".join(f"`{k}`" for k in eu_portal.parse_keywords(eu_keywords)) or t("none (skipped)")) + ".")
 
-    if st.button(t("Search"), type="primary"):
+    if not missing and st.button(t("Search"), type="primary"):
+        stamp("search")
         st.session_state.pop("eu_result", None)
         st.session_state.pop("eu_error", None)
         region_ids = [1] + [reg_names[n]["id"] for n in chosen]  # 1 = ES (Spain), always searched
@@ -771,17 +1084,27 @@ with tab_search, guarded(mark("Search")):
                      removed=sum(res.removed.values())))
 
         if res.queries:
-            with st.expander(t("{n} searches were run (Spanish + Catalan + generic NGO terms)", n=len(res.queries))):
+            with st.expander(t("{n} searches were run (Spanish + Catalan + generic NGO terms)", n=len(res.queries))
+                             if res.generic_used else t("{n} searches were run (Spanish + Catalan)", n=len(res.queries))):
                 st.write(t("**Keywords:** {keywords}", keywords=what))
                 st.write(", ".join(res.queries))
 
+        if res.generic_used:
+            st.caption(t("Your keywords found fewer than {n} open calls, so the generic NGO searches were added.",
+                         n=bdns.GENERIC_MIN_OPEN))
         if res.searched == 0:
             st.info(t("The search found nothing. Try other keywords, more months or more pages."))
         elif not res.open_calls and not res.verify_calls:
             st.info(t("Nothing left after filtering. Try other keywords, a wider region or more pages."))
 
-        for c in gap_fit.sort_calls(res.open_calls, search_sort, result):
+        main_calls, other_calls = split_by_location(res.open_calls)
+        for c in gap_fit.sort_calls(main_calls, search_sort, result):
             show_call(c, f"{c['end_date']}")
+        if other_calls:
+            with st.expander(t("Probably not for you (other province) ({n})", n=len(other_calls))):
+                st.caption(t("These calls are for a province or a municipality other than yours. They are not sent to the AI."))
+                for c, why in other_calls:
+                    show_call(c, f"{c['end_date']}")
 
         if res.verify_calls:
             st.subheader(t("{n} calls without an end date: verify", n=len(res.verify_calls)))
@@ -824,15 +1147,20 @@ with tab_search, guarded(mark("Search")):
                     st.write(f"{n} × {eu_portal.reason_text(reason)}")
 
 
+    nav(2)
+
 # ---------------------------------------------------------------------- 4 rank
 with tab_rank, guarded(mark("Rank")):
+    integrity_slot = st.container()     # filled below, once a run made by this very click is known
     st.caption(t("To rank, your mission, budget, focus areas, project idea and the funding you are looking for are sent to Claude (Anthropic). "
                  "Your organisation name is not sent."))
-    st.caption(t("AI model: `{model}`. The AI only recommends: you choose the grant. "
-                 "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data.",
-                 model=model_label()))
+    st.caption(t("The AI only recommends: you choose the grant. "
+                 "Deadlines and links are checked by the app, not by the AI. Call texts are treated as untrusted data."))
 
-    bd_calls = st.session_state["result"][0].open_calls if "result" in st.session_state else []
+    rank_missing = ps.missing_for_search(current_profile())
+    if rank_missing:
+        show_missing(rank_missing, "rank")
+    bd_calls = split_by_location(st.session_state["result"][0].open_calls)[0] if "result" in st.session_state else []
     eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
     searched = "result" in st.session_state or "eu_result" in st.session_state
     if not bd_calls and not eu_calls and searched:
@@ -850,27 +1178,34 @@ with tab_rank, guarded(mark("Rank")):
         force = st.checkbox(t("Force a new AI run (ignore the saved answer)"), value=False, key="rank_force",
                             help=t("Normally the same input reuses the saved answer and costs nothing."))
         # The API is called ONLY inside this click handler, never on a rerun.
-        if st.button(t("Rank with AI"), type="primary"):
+        if not rank_missing and st.button(t("Rank with AI"), type="primary"):
             try:
                 profile = ps.normalise(current_profile())
                 gap_line = fg.headline(result, lang="en") if result is not None else "Funding gap not calculated."
                 with st.spinner(t("Asking Claude to rank the calls…")):
                     st.session_state["rank_result"] = ranking.rank(
                         profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET, cache_dir=session_cache_dir("ranking"))
+                    stamp("rank")
             except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                 st.session_state.pop("rank_result", None)
                 st.error(str(e))
 
-    if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+    if DEV and online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
         st.caption(online.budget_line(BUDGET))
     rr = st.session_state.get("rank_result")
+    if rr is not None and rr.integrity.get("flag"):
+        with integrity_slot:
+            show_integrity(rr)
     if rr is not None:
         st.divider()
-        st.info(t("**This run:** ") + rr.cost.line())
-        tot = cost_log.summary()
-        st.caption(t("All runs so far: {runs} billed, {tin} in / {tout} out tokens, about ${usd} in total "
-                     "(prices verified {date}).", runs=tot["billed_runs"], tin=i18n.num(tot["input_tokens"]),
-                     tout=i18n.num(tot["output_tokens"]), usd=i18n.num(tot["billed_usd"], 4), date=cost_log.PRICES_VERIFIED_ON))
+        show_results_for("rank")
+        show_stale("rank")
+        if DEV:
+            st.info(t("**This run:** ") + rr.cost.line())
+            tot = cost_log.summary()
+            st.caption(t("All runs so far: {runs} billed, {tin} in / {tout} out tokens, about ${usd} in total "
+                         "(prices verified {date}).", runs=tot["billed_runs"], tin=i18n.num(tot["input_tokens"]),
+                         tout=i18n.num(tot["output_tokens"]), usd=i18n.num(tot["billed_usd"], 4), date=cost_log.PRICES_VERIFIED_ON))
         if rr.selection.available > len(rr.selection.items):
             st.caption(t("Ranked the top {n} of {total} calls.", n=len(rr.selection.items), total=rr.selection.available))
         for w in rr.warnings:
@@ -880,18 +1215,57 @@ with tab_rank, guarded(mark("Rank")):
                          title=st.session_state.get("chosen_title")))
         if not rr.rows:
             st.info(t("The AI returned no usable ranking. Try again."))
+        if rr.rows:
+            show_stale("elig")
+            st.caption(t("To check eligibility, only your legal form, location, year founded, co-funding and partner "
+                         "preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget."))
+            if st.button(t("Check eligibility in the call rules"), key="elig_btn",
+                         help=t("Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.",
+                                n=eligibility.TOP_N)):
+                try:
+                    with st.spinner(t("Reading the call rules…")):
+                        found, errs = eligibility.check_top(
+                            ps.normalise(current_profile()),
+                            [r["item"] for r in rr.rows if r["item"]["key"] not in (st.session_state.get("dismissed") or [])],
+                            lambda it: rules_text.get_rules(it, drafting.default_language(it["source"]), offline=offline),
+                            budget=BUDGET, cache_dir=session_cache_dir("eligibility"))
+                    st.session_state["elig"], st.session_state["elig_errors"] = found, errs
+                    stamp("elig")
+                except (eligibility.EligibilityError, cost_log.CostLogError, ps.ProfileError) as e:
+                    st.error(str(e))
+            for e in st.session_state.get("elig_errors") or []:
+                st.warning(e)
         rank_sort = st.selectbox(t("Sort the shortlist by"), [gap_fit.SORT_FIT, gap_fit.SORT_DEADLINE, gap_fit.SORT_TIMING],
                                  key="rank_sort", format_func=t,
                                  help=t("Only changes the order shown (no new AI run). The AI's fit score is about your "
                                         "profile only; timing and size are worked out by the app. Probably-not-eligible "
                                         "calls stay last."))
-        for row in gap_fit.sort_ranked(rr.rows, rank_sort, result):
+        gone = set(st.session_state.get("dismissed") or [])
+        ordered = [r for r in gap_fit.sort_ranked(rr.rows, rank_sort, result) if r["item"]["key"] not in gone]
+        if rr.rows and not any(ranking.is_strong(r["ai"]) for r in ordered):
+            show_no_strong_match()
+        for row in [r for r in ordered if r["ai"]["relevance"] != "low"]:
             show_ranked(row)
+        low = [r for r in ordered if r["ai"]["relevance"] == "low"]
+        if low:
+            with st.expander(t("Low relevance ({n})", n=len(low))):
+                st.caption(t("These calls are about a different subject than your profile. They are kept here in case you want to check."))
+                for row in low:
+                    show_ranked(row)
+        hidden = [r for r in rr.rows if r["item"]["key"] in gone]
+        if hidden:
+            with st.expander(t("Marked not relevant ({n})", n=len(hidden))):
+                for r in hidden:
+                    h1, h2 = st.columns([4, 1], vertical_alignment="center")
+                    h1.markdown(f"- {r['item']['call'].get('title') or t('(no title)')}")
+                    h2.button(t("Undo"), key=f"undo_{r['item']['key']}", on_click=set_dismissed, args=(r["item"]["key"], False))
         if rr.unranked:
             with st.expander(t("{n} calls without a usable AI ranking", n=len(rr.unranked))):
                 for it in rr.unranked:
                     st.markdown(f"- {it['call'].get('title')} ([link]({it['call']['link']}))")
 
+
+    nav(3)
 
 # ---------------------------------------------------------------------- 5 draft
 def chosen_row():
@@ -903,7 +1277,28 @@ def chosen_row():
     return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
 
 
+def show_shortlist() -> None:
+    """The calls saved with 'Save to shortlist' (Rank step): pick one to draft, or remove it."""
+    rr_ = st.session_state.get("rank_result")
+    keys = st.session_state.get("shortlist") or []
+    rows = [r for k in keys for r in (rr_.rows if rr_ else []) if r["item"]["key"] == k]
+    if not rows:
+        return
+    with st.expander(t("Your shortlist ({n})", n=len(rows)), expanded=True):
+        for r in rows:
+            c = r["item"]["call"]
+            dl = guardrails.call_deadline(c)
+            h1, h2, h3 = st.columns([4, 1, 1], vertical_alignment="center")
+            h1.markdown(f"**{c.get('title') or t('(no title)')}**" + (f"  \n{t('Deadline (checked in code)')}: {i18n.short_date(dl)}" if dl else ""))
+            h2.button(t("Draft this one"), key=f"pick_{r['item']['key']}", on_click=choose_grant, args=(r["item"]["key"], c.get("title")))
+            h3.button(t("Remove from shortlist"), key=f"unsave_{r['item']['key']}", on_click=toggle_shortlist, args=(r["item"]["key"],))
+
+
 with tab_draft, guarded(mark("Draft")):
+    _rr_top = st.session_state.get("rank_result")
+    if _rr_top is not None and _rr_top.integrity.get("flag"):
+        show_integrity(_rr_top)
+    show_shortlist()
     row = chosen_row()
     if row is None:
         st.info(t("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back."))
@@ -916,7 +1311,7 @@ with tab_draft, guarded(mark("Draft")):
         show_closing(c)
         st.caption(t("To write the draft, your mission, budget, focus areas, project idea and the funding you are looking for, plus the call's text, are "
                      "sent to Claude (Anthropic). Your organisation name is not sent. "
-                     "AI model: `{model}`. Section: no budget (out of scope).", model=model_label()))
+                     "Section: no budget (out of scope)."))
         codes = list(drafting.LANGUAGES)
         lang = st.selectbox(t("Language of the draft"), codes, key=f"draft_lang_{key}",
                             index=codes.index(drafting.default_language(it["source"])),
@@ -945,18 +1340,22 @@ with tab_draft, guarded(mark("Draft")):
                                                     force=force, offline=offline, budget=BUDGET,
                                                     cache_dir=session_cache_dir("drafting"))
                     st.session_state["draft"] = {"key": key, "lang": lang, "result": res_, "orig": dict(res_.sections)}
+                    stamp("draft")
                     for sec in drafting.SECTIONS:
                         st.session_state[wkey(sec)] = res_.sections[sec]
                     stored, has_draft = st.session_state["draft"], True
                 except (drafting.DraftError, ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                     st.error(str(e))
 
-        if online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
+        if DEV and online.budget_line(BUDGET):      # after the click handler, so a run just made is already counted
             st.caption(online.budget_line(BUDGET))
         if has_draft:
             res_ = stored["result"]
+            show_results_for("draft")
+            show_stale("draft")
             st.warning(drafting.DISCLAIMER[i18n.current()])
-            st.info(t("**This run:** ") + res_.cost.line())
+            if DEV:
+                st.info(t("**This run:** ") + res_.cost.line())
             for n in res_.rules.notes:
                 st.warning(n)
             if res_.rules.read_rules and not res_.rules.notes:      # a note means it was only partly read: no "read" banner
@@ -987,48 +1386,51 @@ with tab_draft, guarded(mark("Draft")):
                                file_name=base + ".txt", mime="text/plain")
 
 
+    nav(4)
+
 # ---------------------------------------------------------------------- costs
-with tab_costs, guarded(mark("Costs")):
-    st.caption(t("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
-                 "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs."))
-    steps = cost_log.by_step()
-    labels = {"profile": t("1 · Fill profile from a document (AI, Haiku)"), "keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
-              "drafting": t("5 · Draft (first application draft)")}
-    col = {"Step": t("Step"), "Billed runs": t("Billed runs"), "From cache": t("From cache"),
-           "Input tokens": t("Input tokens"), "Output tokens": t("Output tokens"), "Total $": t("Total $"),
-           "Cost per task $": t("Cost per task $")}
-    rows = [{col["Step"]: t("3 · Search (BDNS + EU portal)"), col["Billed runs"]: "-", col["From cache"]: "-",
-             col["Input tokens"]: "-", col["Output tokens"]: "-", col["Total $"]: t("0.0000 (free)"),
-             col["Cost per task $"]: "0.0000"}]
-    for key in ("profile", "keywords", "ranking", "drafting"):
-        s = steps.get(key)
-        if s:
-            rows.append({col["Step"]: labels[key], col["Billed runs"]: str(s["billed_runs"]),
-                         col["From cache"]: str(s["cached_runs"]), col["Input tokens"]: f"{s['input_tokens']:,}",
-                         col["Output tokens"]: f"{s['output_tokens']:,}", col["Total $"]: f"{s['billed_usd']:.4f}",
-                         col["Cost per task $"]: f"{s['avg_usd']:.4f}"})
-        else:
-            rows.append({col["Step"]: labels[key], col["Billed runs"]: "0", col["From cache"]: "0",
-                         col["Input tokens"]: "0", col["Output tokens"]: "0", col["Total $"]: "0.0000",
-                         col["Cost per task $"]: "-"})
-    total = cost_log.summary()
-    rows.append({col["Step"]: t("All steps"), col["Billed runs"]: str(total["billed_runs"]),
-                 col["From cache"]: str(total["runs"] - total["billed_runs"]),
-                 col["Input tokens"]: f"{total['input_tokens']:,}", col["Output tokens"]: f"{total['output_tokens']:,}",
-                 col["Total $"]: f"{total['billed_usd']:.4f}", col["Cost per task $"]: ""})
-    st.table(rows)
-    if steps.get("ranking", {}).get("billed_runs") and steps.get("drafting", {}).get("billed_runs"):
-        both = steps["ranking"]["avg_usd"] + steps["drafting"]["avg_usd"]
-        st.metric(t("Average cost to rank and draft one grant"), f"${both:.4f}",
-                  help=t("Average billed Rank run + average billed Draft run. Runs answered from the cache cost nothing."))
-    if BUDGET is not None:
-        st.info(online.budget_line(BUDGET))
-    st.markdown(t("**Model in use:** `{model}`. Prices are USD per million tokens, "
-                  "verified on {date}; Haiku 5.5 charges the higher rate when a prompt is over "
-                  "100,000 tokens (the app refuses to send more than about 50,000).", model=model_label(),
-                  date=cost_log.PRICES_VERIFIED_ON))
-    st.table(cost_log.price_table())
-    st.download_button(t("Download the run log (CSV)"), cost_log.log_as_csv(), file_name="grant_finder_costs.csv",
-                       mime="text/csv")
-    if ONLINE:
-        st.caption(t("Online, this log lives on the server and starts again if the server restarts."))
+if DEV:
+    with tab_costs, guarded(mark("Costs")):
+        st.caption(t("What the AI steps cost, from the run log (counts and cost only: no profile or call text is logged). "
+                     "Searching BDNS and the EU portal is free. 'Cost per task' = what one Rank or one Draft costs."))
+        steps = cost_log.by_step()
+        labels = {"profile": t("1 · Fill profile from a document (AI, Haiku)"), "keywords": t("3 · Suggest keywords (AI, Haiku)"), "ranking": t("4 · Rank (AI ranking of up to 20 calls)"),
+                  "eligibility": t("4 · Check eligibility in the rules (AI, Haiku)"), "drafting": t("5 · Draft (first application draft)")}
+        col = {"Step": t("Step"), "Billed runs": t("Billed runs"), "From cache": t("From cache"),
+               "Input tokens": t("Input tokens"), "Output tokens": t("Output tokens"), "Total $": t("Total $"),
+               "Cost per task $": t("Cost per task $")}
+        rows = [{col["Step"]: t("3 · Search (BDNS + EU portal)"), col["Billed runs"]: "-", col["From cache"]: "-",
+                 col["Input tokens"]: "-", col["Output tokens"]: "-", col["Total $"]: t("0.0000 (free)"),
+                 col["Cost per task $"]: "0.0000"}]
+        for key in ("profile", "keywords", "ranking", "eligibility", "drafting"):
+            s = steps.get(key)
+            if s:
+                rows.append({col["Step"]: labels[key], col["Billed runs"]: str(s["billed_runs"]),
+                             col["From cache"]: str(s["cached_runs"]), col["Input tokens"]: f"{s['input_tokens']:,}",
+                             col["Output tokens"]: f"{s['output_tokens']:,}", col["Total $"]: f"{s['billed_usd']:.4f}",
+                             col["Cost per task $"]: f"{s['avg_usd']:.4f}"})
+            else:
+                rows.append({col["Step"]: labels[key], col["Billed runs"]: "0", col["From cache"]: "0",
+                             col["Input tokens"]: "0", col["Output tokens"]: "0", col["Total $"]: "0.0000",
+                             col["Cost per task $"]: "-"})
+        total = cost_log.summary()
+        rows.append({col["Step"]: t("All steps"), col["Billed runs"]: str(total["billed_runs"]),
+                     col["From cache"]: str(total["runs"] - total["billed_runs"]),
+                     col["Input tokens"]: f"{total['input_tokens']:,}", col["Output tokens"]: f"{total['output_tokens']:,}",
+                     col["Total $"]: f"{total['billed_usd']:.4f}", col["Cost per task $"]: ""})
+        st.table(rows)
+        if steps.get("ranking", {}).get("billed_runs") and steps.get("drafting", {}).get("billed_runs"):
+            both = steps["ranking"]["avg_usd"] + steps["drafting"]["avg_usd"]
+            st.metric(t("Average cost to rank and draft one grant"), f"${both:.4f}",
+                      help=t("Average billed Rank run + average billed Draft run. Runs answered from the cache cost nothing."))
+        if BUDGET is not None:
+            st.info(online.budget_line(BUDGET))
+        st.markdown(t("**Model in use:** `{model}`. Prices are USD per million tokens, "
+                      "verified on {date}; Haiku 5.5 charges the higher rate when a prompt is over "
+                      "100,000 tokens (the app refuses to send more than about 50,000).", model=model_label(),
+                      date=cost_log.PRICES_VERIFIED_ON))
+        st.table(cost_log.price_table())
+        st.download_button(t("Download the run log (CSV)"), cost_log.log_as_csv(), file_name="grant_finder_costs.csv",
+                           mime="text/csv")
+        if ONLINE:
+            st.caption(t("Online, this log lives on the server and starts again if the server restarts."))

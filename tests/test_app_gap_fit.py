@@ -32,7 +32,7 @@ def start(load_profile=True, ends=("2027-03-01", "2027-01-10", "2027-02-01")):
     at = AppTest.from_file(APP, default_timeout=60).run()
     if load_profile:
         at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
-        at.button[0].click().run()
+        next(b for b in at.button if b.label == "Load").click().run()
     calls = [make_call(i, end=e, type="Concurrencia competitiva", text_start=None, text_end=None) for i, e in enumerate(ends, 1)]
     at.session_state["result"] = (bdns.SearchResult(open_calls=calls, searched=3, queries=["discapacidad", "discapacitat"]), ["discapacidad"], ["CATALUÑA"])
     return at.run()

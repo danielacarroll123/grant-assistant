@@ -32,7 +32,7 @@ def env(monkeypatch, tmp_path):
 def start():
     at = AppTest.from_file(APP, default_timeout=60).run()
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
-    at.button[0].click().run()
+    next(b for b in at.button if b.label == "Load").click().run()
     return at
 
 
@@ -48,6 +48,8 @@ def test_no_call_without_click_then_one_click_fills_both_boxes(env):
     assert not at.exception and env.n_calls == 1
     assert at.text_input(key="search_keywords").value == "discapacidad, inclusión social, discapacitat"
     assert at.text_input(key="search_eu_keywords").value == "disability, social inclusion"
+    assert not any("Suggestion" in i.value for i in at.info)       # cost line: Developer view only
+    at.checkbox(key="dev_view").check().run()
     assert any("Suggestion" in i.value and "claude-haiku-5-5" in i.value for i in at.info)
     at.run()
     assert env.n_calls == 1                       # reruns never call the API
@@ -64,6 +66,7 @@ def test_user_can_edit_and_the_exact_words_are_shown(env):
 
 def test_second_click_is_cached_and_costs_tab_has_a_keywords_row(env):
     at = start()
+    at.checkbox(key="dev_view").check().run()
     button(at).click().run()
     button(at).click().run()
     assert env.n_calls == 1 and any("From cache" in i.value for i in at.info)
@@ -93,6 +96,7 @@ def test_costs_tab_tables_convert_to_arrow_without_streamlit_repairing_them(env,
     import logging
     with caplog.at_level(logging.INFO):
         at = start()
+        at.checkbox(key="dev_view").check().run()
         button(at).click().run()
     assert at.table and not at.exception
     assert not [r for r in caplog.records if "Arrow" in r.getMessage()], "a table column mixes types"

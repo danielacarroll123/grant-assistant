@@ -31,7 +31,7 @@ def login(at, pw=PW):
 
 def test_local_mode_has_no_gate(denv):
     at = gate()
-    assert not at.exception and len(at.tabs) == 6 and not any(t.type == "password" for t in at.text_input)
+    assert not at.exception and len(at.tabs) == 5 and not any(t.type == "password" for t in at.text_input)
 
 
 def test_online_shows_only_the_password_screen(online_env):
@@ -45,7 +45,7 @@ def test_wrong_password_stays_closed_and_correct_one_opens(online_env):
     at = login(gate(), "nope")
     assert any("Wrong password" in e.value for e in at.error) and len(at.tabs) == 0
     at = login(at)
-    assert not at.exception and len(at.tabs) == 6
+    assert not at.exception and len(at.tabs) == 5
 
 
 def test_too_many_wrong_passwords_lock_the_session(online_env):
@@ -73,7 +73,7 @@ def test_password_is_never_shown_on_the_page(online_env):
 
 def start_online(at):
     at.selectbox(key="profile_to_load").select(ps.EXAMPLE_SLUG).run()
-    at.button[0].click().run()
+    next(b for b in at.button if b.label == "Load").click().run()
     return at
 
 
@@ -97,6 +97,8 @@ def test_budget_line_is_shown_online_and_a_paid_run_counts(online_env):
     start_online(at)
     at.session_state["result"] = (bdns.SearchResult(open_calls=[make_call(1, type="Concurrencia competitiva")], searched=1), ["x"], ["CATALUÑA"])
     at.run()
+    assert not any("Spending limits" in c.value for c in at.caption)        # hidden online too, unless Developer view
+    at.checkbox(key="dev_view").check().run()
     assert any("Spending limits: this session $0.000 of $0.50" in c.value for c in at.caption)
     rank_button(at).click().run()
     assert online_env.n_calls == 1
@@ -147,5 +149,6 @@ def test_online_ai_answers_are_cached_per_session_not_on_the_shared_disk(online_
 def test_upload_box_limit_matches_what_the_app_accepts(online_env):
     from profile_store import MAX_UPLOAD_BYTES
     at = login(gate())
-    assert at.get("file_uploader")[0].proto.max_upload_size_mb == 1 and MAX_UPLOAD_BYTES == 1024 * 1024
-    assert any("max 1 MB" in str(h) for h in [at.get("file_uploader")[0].proto.help])
+    up = next(u for u in at.get("file_uploader") if u.proto.id.endswith("profile_upload"))
+    assert up.proto.max_upload_size_mb == 1 and MAX_UPLOAD_BYTES == 1024 * 1024
+    assert any("max 1 MB" in str(h) for h in [up.proto.help])
