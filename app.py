@@ -534,15 +534,40 @@ def nav(i: int) -> None:
         nxt.button(t("Next ›"), key=f"next_{i}", on_click=go_step, args=(i + 1,), type="primary")
 
 
+STEPPER_CSS = """<style>
+/* Step bar (checkout style): numbered circles joined by a line; done = tick, current = filled, later = grey. */
+.st-key-stepper [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important; }
+.st-key-stepper [data-testid="stColumn"] { min-width: 0 !important; position: relative; }
+.st-key-stepper [class*="st-key-stepcol_"] { align-items: center; text-align: center; gap: 0.25rem; position: relative; }
+.st-key-stepper [class*="st-key-stepcol_"] button { width: 2.5rem; height: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: 50%;
+  font-weight: 600; position: relative; z-index: 1; border: 2px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12);
+  color: rgba(128,128,128,.9); }
+.st-key-stepper [class*="_done_"] button { border-color: var(--primary-color, #ff4b4b); background: var(--primary-color, #ff4b4b); color: #fff; }
+.st-key-stepper [class*="_current_"] button { border-color: var(--primary-color, #ff4b4b); background: transparent;
+  color: var(--primary-color, #ff4b4b); box-shadow: 0 0 0 4px rgba(255,75,75,.2); }
+.st-key-stepper [class*="stepcol_"][class*="_on"]::before, .st-key-stepper [class*="stepcol_"][class*="_off"]::before {
+  content: ""; position: absolute; top: 1.25rem; right: 50%; width: 100%; height: 2px; background: rgba(128,128,128,.35); z-index: 0; }
+.st-key-stepper [class*="stepcol_"][class*="_on"]::before { background: var(--primary-color, #ff4b4b); }
+.st-key-stepper [class*="stepcol_0_"]::before { display: none; }
+.st-key-stepper [class*="stepcol_"] p { font-size: 0.8rem; margin: 0; line-height: 1.2; }
+.st-key-stepper [class*="_todo_"] p { color: rgba(128,128,128,.9); }
+.st-key-stepper [class*="_current_"] p { font-weight: 700; }
+</style>"""
+
+
 def show_timeline(current: int, done: list[bool]) -> None:
-    """The five steps as one line at the top: done, current, still to do."""
-    parts = []
-    for i, name in enumerate(step_names()):
-        if i == current:
-            parts.append(f"🔵 **{name}**")
-        else:
-            parts.append(("✅ " if done[i] else "⚪ ") + name)
-    st.markdown("  ›  ".join(parts))
+    """The five steps as a checkout-style progress bar: numbered circles joined by a line; done steps have a tick, the
+    current one is highlighted, later ones are grey. Every circle is a button that jumps to its step."""
+    st.html(STEPPER_CSS)
+    with st.container(key="stepper"):
+        cols = st.columns(5)
+        for i, (col, name) in enumerate(zip(cols, step_names())):
+            state = "current" if i == current else "done" if done[i] else "todo"
+            line = "on" if i > 0 and (i <= current or done[i - 1]) else "off"      # the line into this step: reached or not
+            with col, st.container(key=f"stepcol_{i}_{state}_{line}"):
+                st.button("✓" if state == "done" else str(i + 1), key=f"stepper_{i}", on_click=go_step, args=(i,),
+                          help=name)
+                st.markdown(name.split(" · ", 1)[-1])
 
 
 def show_missing(missing: list[str], where: str) -> None:
