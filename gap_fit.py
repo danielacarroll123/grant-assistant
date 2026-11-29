@@ -102,17 +102,58 @@ def amount_sought(needs: dict | None) -> float | None:
         return None
 
 
-def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
-    """Grant size against the amount the NGO is looking for (Step F5), or against the funding gap when none is given."""
+def need_amount(result, needs: dict | None = None) -> float | None:
+    """What the NGO needs, in euros: the amount it is seeking, else the funding gap, else None."""
+    return amount_sought(needs) or (result.gap if result is not None and result.gap > 0 else None)
+
+
+IMPOSSIBLE_BELOW = 0.10     # a call that can cover less than this share of the need is not a realistic route (batch 5)
+
+
+def ceiling(call: dict, max_applicant: float | None = None) -> float | None:
+    """The most ONE applicant could get from this call, as far as we know, in euros (None = unknown).
+    Never confuses the two figures: the maximum per applicant (read from the rules, or the EU max grant per project) and
+    the TOTAL budget of a BDNS call (shared by all applicants). The total is only an upper limit: one applicant cannot
+    get more than the whole call, but the real maximum per applicant is usually far lower."""
+    known = [v for v in (_num(max_applicant), _num(call.get("budget")) if "bdns_code" in call else _num(call.get("max_grant")))
+             if v is not None]
+    return min(known) if known else None
+
+
+def coverage(call: dict, need: float | None, max_applicant: float | None = None) -> float | None:
+    """ceiling / need (1.0 = the call alone could cover the whole need). None when either is unknown."""
+    top = ceiling(call, max_applicant)
+    return top / need if top is not None and need else None
+
+
+def too_small(call: dict, need: float | None, max_applicant: float | None = None) -> bool:
+    """Financially impossible as a single route: even the ceiling covers less than IMPOSSIBLE_BELOW of the need."""
+    share = coverage(call, need, max_applicant)
+    return share is not None and share < IMPOSSIBLE_BELOW
+
+
+def size(call: dict, result, needs: dict | None = None, max_applicant: float | None = None) -> tuple[str, str]:
+    """Grant size against the amount the NGO is looking for (Step F5), or against the funding gap when none is given.
+    max_applicant: the maximum per applicant read from the call's rules (eligibility check), when known."""
     sought = amount_sought(needs)
     gap = sought or (result.gap if result is not None and result.gap > 0 else None)
     what = t("the amount you are seeking") if sought else t("your gap")
     whole = t("the whole amount you are seeking") if sought else t("your whole gap")
+    mx = _num(max_applicant)
+    if mx is not None:
+        if not gap:
+            return t("Max per applicant: {max} (read from the rules).", max=_money(mx)), "info"
+        if mx < gap:
+            share = (coverage(call, gap, mx) or mx / gap)
+            return (t("Max per applicant: {max} (read from the rules). You need {need}: this call can cover at most {share}.",
+                      max=_money(mx), need=_money(gap), share=f"{share:.0%}"), "warn" if share < 0.5 else "info")
+        return t("Max per applicant: {max} (read from the rules). Enough for {what} ({gap}).", max=_money(mx), what=what, gap=_money(gap)), "ok"
     if "bdns_code" in call:
         total = _num(call.get("budget"))
         if gap and total is not None and total < gap:
-            return (t("Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).",
-                      total=_money(total), what=what, gap=_money(gap)), "warn")
+            return (t("Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}). "
+                      "At most {share} of it could be covered, even if one applicant got the whole budget.",
+                      total=_money(total), what=what, gap=_money(gap), share=f"{total / gap:.0%}"), "warn")
         return t("Amount per grant: not in the data, check the rules."), "info"
     lo, hi = _num(call.get("min_grant")), _num(call.get("max_grant"))
     if lo is None and hi is None:
@@ -123,17 +164,18 @@ def size(call: dict, result, needs: dict | None = None) -> tuple[str, str]:
         return t("Grant size per project: {range}.", range=rng), "info"
     if hi is not None and hi < gap:
         return t("Grant size per project: {range}. Smaller than what you need: could cover part of it (at most about {share} of {what}, {gap}).", range=rng,
-                 share=f"{hi / gap:.0%}", what=what, gap=_money(gap)), "info"
+                 share=f"{hi / gap:.0%}", what=what, gap=_money(gap)), "warn" if hi / gap < 0.5 else "info"
     if lo is not None and lo > gap:
         return t("Grant size per project: {range}. The minimum is above {what} ({gap}): more than you need.",
                  range=rng, what=what, gap=_money(gap)), "warn"
     return t("Grant size per project: {range}. Could cover {whole} ({gap}).", range=rng, whole=whole, gap=_money(gap)), "ok"
 
 
-def assess(call: dict, result, today: date | None = None, needs: dict | None = None) -> GapFit:
+def assess(call: dict, result, today: date | None = None, needs: dict | None = None,
+           max_applicant: float | None = None) -> GapFit:
     today = today or date.today()
     timing_text, level, months = timing(call, result, today)
-    s, slevel = size(call, result, needs)
+    s, slevel = size(call, result, needs, max_applicant)
     partners = ""
     if (needs or {}).get("partners") == "no" and "bdns_code" not in call:
         partners = t("EU calls usually need partners from several countries, and you said you do not want partners.")

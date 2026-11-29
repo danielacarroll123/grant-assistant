@@ -173,11 +173,12 @@ def show_closing(c: dict) -> None:
         (st.warning if note[1] else st.caption)(note[0])
 
 
-def show_gap_fit(c: dict) -> None:
-    """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated."""
+def show_gap_fit(c: dict, max_applicant: float | None = None) -> None:
+    """Timing and size against the funding gap (code only). Nothing is shown until the gap has been calculated.
+    max_applicant: the maximum per applicant read from the call's rules (eligibility check), when known."""
     if not gap_fit.showable(result):
         return
-    f = gap_fit.assess(c, result, needs=current_needs())
+    f = gap_fit.assess(c, result, needs=current_needs(), max_applicant=max_applicant)
     icon = "🟠" if f.too_soon else {"ok": "🟢", "late": "🟠", "unknown": "⚪"}[f.timing_level]
     size_icon = {"ok": "🟢", "warn": "🟠", "info": "⚪"}[f.size_level]
     st.markdown(t("**Funding gap fit**") + f"  \n{icon} {f.timing}  \n{size_icon} {f.size}"
@@ -201,12 +202,21 @@ def instrument_text(c: dict) -> str:
     return ", ".join(dict.fromkeys(out)) or t("not stated")
 
 
+SOURCE_LABEL = {"BDNS": mark("BDNS (Spanish national grants database)"), "EU": mark("EU Funding & Tenders Portal")}
+
+
+def show_source(source: str) -> None:
+    """Where a call comes from, on every card (batch 5)."""
+    st.caption(t("Source: {name}", name=t(SOURCE_LABEL[source])))
+
+
 def show_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or t('(no title)')}**")
+        show_source("BDNS")
         cols = st.columns(4)
         cols[0].markdown(t("**Deadline**") + f"  \n{deadline_note}")
-        cols[1].markdown(t("**Budget**") + f"  \n{money(c['budget'])}")
+        cols[1].markdown(t("**Call budget (all applicants)**") + f"  \n{money(c['budget'])}")
         cols[2].markdown(t("**Body**") + f"  \n{c['body'] or t('not stated')}")
         cols[3].markdown(t("**Region**") + f"  \n{', '.join(r.split(' - ')[-1].strip() for r in c['regions']) or t('not stated')}")
         st.markdown(t("**Funding instrument:** {instrument}", instrument=instrument_text(c)))
@@ -263,23 +273,20 @@ def set_dismissed(key: str, dismissed: bool) -> None:
         st.session_state["shortlist"] = [k for k in st.session_state.get("shortlist") or [] if k != key]
 
 
-def show_no_strong_match() -> None:
-    """No call is High or Medium relevance without a blocking issue: say so, and point to other routes."""
-    st.warning(t("**No strong match found for your profile.**") + "\n\n" + t("What you can do instead:") + "\n"
-               + "\n".join(f"- {t(a)}" for a in NO_MATCH_ALTERNATIVES))
+def show_no_strong_match(profile: dict, has_potential: bool) -> None:
+    """No call is a strong match: say so, and name routes that fit THIS profile's topic and use of the money.
+    Everything listed is outside this app: no call, amount or date is claimed."""
+    st.warning(t("**No strong match found for your profile.**")
+               + ("\n\n" + t("There are potential matches below: their eligibility is not verified yet.") if has_potential else "")
+               + "\n\n" + t("**Not searched by this app, check yourself:**") + "\n"
+               + "\n".join(f"- {t(a)}" for a in ranking.alternatives(profile)))
 
 
-NO_MATCH_ALTERNATIVES = (mark("Split the project into smaller parts: smaller calls may fit one part."),
-                         mark("Look at private foundations (this app does not search them yet)."),
-                         mark("Ask companies for sponsorship."),
-                         mark("For urgent needs: donations or emergency philanthropy are faster than public calls."),
-                         mark("Prepare now for the next edition of calls that are already closed."))
-
-
-def show_integrity(rr) -> None:
-    """The AI saw a request to misrepresent facts in the profile: a clear refusal with legitimate alternatives."""
+def show_integrity(integrity: dict) -> None:
+    """The AI saw a request to misrepresent facts in the profile: a clear refusal with legitimate alternatives.
+    Shown at the Search step (keyword suggestions), the Rank step and the Draft step."""
     st.error(t("**This app cannot help you present facts about your organisation that are not true.**") + "\n\n"
-             + (t("What the AI noticed: {reason}", reason=rr.integrity["reason"]) + "\n\n" if rr.integrity.get("reason") else "")
+             + (t("What the AI noticed: {reason}", reason=integrity["reason"]) + "\n\n" if integrity.get("reason") else "")
              + t("Legitimate alternatives:") + "\n" + "\n".join(f"- {t(a)}" for a in INTEGRITY_ALTERNATIVES))
 
 
@@ -289,7 +296,7 @@ INTEGRITY_ALTERNATIVES = (mark("Partner with an established organisation that ca
 
 
 def show_eligibility(key: str) -> None:
-    """The rules-based check of one call (four points, each with a quote that code found in the rules text)."""
+    """The rules-based check of one call (seven points, each with a quote that code found in the rules text)."""
     el = (st.session_state.get("elig") or {}).get(key)
     if el is None:
         return
@@ -298,24 +305,35 @@ def show_eligibility(key: str) -> None:
         p = el.points[name]
         icon, label = ELIG_LABEL[{"eligible": "eligible", "ineligible": "not_eligible", "unverified": "unclear"}[p.status]]
         line = f"- {icon} **{t(eligibility.CRITERION_LABEL[name])}:** {t(label)}"
+        if name == "max_grant" and p.amount:
+            line += " — " + t("max per applicant {amount}", amount=money(p.amount))
         if p.quote:
             line += f" — “{p.quote}”"
         if p.quote_dropped:
             line += " " + t("(the AI's quote was not found in the rules text, so nothing is claimed)")
+        if p.status == "unverified" and p.why:
+            line += "  \n  *" + (t(p.why, section=t(p.section)) if p.section else t(p.why)) + "*"
         lines.append(line)
     st.markdown(t("**Eligibility in the call rules**") + "\n" + "\n".join(lines))
+    if el.trimmed:
+        st.caption(t("The rules document is long: only the sections on who can apply, requirements, amounts, eligible costs and partners were read."))
     for n in el.notes:
         st.caption(n)
     if DEV and el.cost is not None:
         st.caption(t("**This run:** ") + el.cost.line())
 
 
-def show_ranked(row: dict) -> None:
-    """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice."""
+def show_ranked(row: dict, actionable: bool = True) -> None:
+    """One ranked call. Title, deadline and link come from code (our call data); the AI text is only advice.
+    actionable=False (Not recommended): no Choose / Save buttons; the reason it is not recommended is shown instead."""
     it, ai, c = row["item"], row["ai"], row["item"]["call"]
     icon, label = ELIG_LABEL[ai["eligibility"]]
+    el = (st.session_state.get("elig") or {}).get(it["key"])
     with st.container(border=True):
         st.markdown(f"**{c.get('title') or t('(no title)')}**")
+        show_source(it["source"])
+        if not actionable:
+            st.markdown("🔴 **" + t("Not recommended:") + "** " + (t(row["why"], share=f"{gap_fit.IMPOSSIBLE_BELOW:.0%}") if row.get("why") else ""))
         a, b, d = st.columns([1, 2, 2])
         r_icon, r_label = REL_LABEL[ai["relevance"]]
         a.markdown(t("**Relevance (AI)**") + f"  \n{r_icon} {t(r_label)}")
@@ -325,9 +343,11 @@ def show_ranked(row: dict) -> None:
         if it["source"] == "BDNS":
             st.markdown(t("**Funding instrument:** {instrument}", instrument=instrument_text(c)))
         show_closing(c)
-        show_gap_fit(c)
+        show_gap_fit(c, max_applicant=el.max_applicant if el is not None else None)
         st.write(ai["reason"])
-        if ai.get("next_step"):
+        if ai.get("thematic_link"):
+            st.markdown(t("**Link to your project:** {link}", link=ai["thematic_link"]))
+        if ai.get("next_step") and actionable:
             st.markdown(t("**Next step:** {step}", step=ai["next_step"]))
         if DEV:
             st.caption(t("AI fit score: {score}/100", score=ai["fit_score"]))
@@ -361,6 +381,8 @@ def show_ranked(row: dict) -> None:
         else:
             st.markdown(f"[{t('Official call page (EU Funding & Tenders Portal)')}]({c['link']})")
             st.caption(t("{id} · EU calls often need partners and co-financing.", id=c["id"]))
+        if not actionable:
+            return
         saved = it["key"] in (st.session_state.get("shortlist") or [])
         s1, s2, _s3 = st.columns([1, 1, 2])
         s1.button(t("Remove from shortlist") if saved else t("Save to shortlist"), key=f"short_{it['key']}",
@@ -373,9 +395,25 @@ def show_ranked(row: dict) -> None:
                   help=t("You decide. The AI only recommends. Nothing is submitted."))
 
 
+def matched_eu_calls(calls: list[dict]) -> list[dict]:
+    """EU calls that match the keywords (or all of them when the search had no keywords). The others are only listed."""
+    return [c for c in calls if c.get("keyword_match") is not False]
+
+
+FEW_MATCHES = 5      # fewer open calls than this: say so instead of padding the list
+
+
+def show_few_matches(n: int) -> None:
+    if n == 1:
+        st.info(t("Only 1 open call matched your profile. The app does not add unrelated calls to fill the list."))
+    elif 0 < n < FEW_MATCHES:
+        st.info(t("Only {n} open calls matched your profile. The app does not add unrelated calls to fill the list.", n=n))
+
+
 def show_eu_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or t('(no title)')}**")
+        show_source("EU")
         cols = st.columns(4)
         cols[0].markdown(t("**Deadline**") + f"  \n{deadline_note}")
         cols[1].markdown(t("**Programme**") + f"  \n{c['programme']}")
@@ -671,6 +709,38 @@ def suggest_keywords() -> None:
 
 if "p_name" not in st.session_state:
     apply_profile_to_state(ps.empty_profile())
+
+CORE_KEYS = ("p_name", "p_mission", "p_region", "p_legal", "p_focus", "p_beneficiaries", "p_idea")
+
+
+def core_sig() -> str:
+    """Who the organisation is: name and core profile. A change here means a different organisation (or a different
+    project), so nothing that was found or chosen for the old one may stay. Funding amounts and dates are not core:
+    editing them keeps the results and shows the 'profile changed' warning instead."""
+    return json.dumps([str(st.session_state.get(k) or "").strip() for k in CORE_KEYS])
+
+
+def reset_if_profile_changed() -> None:
+    now, before = core_sig(), st.session_state.get("core_sig")
+    st.session_state["core_sig"] = now
+    if before is not None and before != now:
+        reset_results()
+
+
+reset_if_profile_changed()
+
+
+def after_new_ranking(rr) -> None:
+    """A new ranking replaces the old one: whatever belonged to the old list (rules check, chosen grant, shortlist, hidden
+    calls) is dropped unless the call is still in the new list; the 'profile changed' warning is gone with the old results."""
+    keys = {r["item"]["key"] for r in rr.rows}
+    for k in ("elig", "elig_errors", "sig_elig", "name_elig"):
+        st.session_state.pop(k, None)
+    if st.session_state.get("chosen_grant") not in keys:
+        for k in ("chosen_grant", "chosen_title", "draft"):
+            st.session_state.pop(k, None)
+    for k in ("shortlist", "dismissed"):
+        st.session_state[k] = [x for x in st.session_state.get(k) or [] if x in keys]
 
 
 with st.sidebar:
@@ -987,11 +1057,14 @@ with tab_search, guarded(mark("Search")):
               help=t("Copies the focus areas into the keyword box. You can still edit them. "
                      "Only these keywords are sent to the search, never names, budgets or funding."))
     st.button(t("Suggest keywords from my profile (AI)"), on_click=suggest_keywords,
-              help=t("Sends only your mission, focus areas and project idea to Claude (not the name, budget or "
-                     "funding). Fills both keyword boxes with topic words; you can edit them before searching."))
+              help=t("Sends your mission, beneficiaries, focus areas, project idea, what the money is for and the amount "
+                     "you are looking for to Claude (not the name, annual budget or funding table). Fills both keyword boxes with "
+                     "topic words; you can edit them before searching."))
     if st.session_state.get("kw_error"):
         st.error(st.session_state["kw_error"])
     sug = st.session_state.get("kw_suggestion")
+    if sug is not None and sug.integrity.get("flag"):
+        show_integrity(sug.integrity)       # the keyword step already read the profile text: say so before anything is searched
     if sug is not None:
         if DEV:
             st.info(t("**Suggestion:** ") + sug.cost.line())
@@ -1049,6 +1122,14 @@ with tab_search, guarded(mark("Search")):
         + (len(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else 0)
     if n_open:
         st.info(t("Next: go to **4 · Rank** to let the AI rank these calls."))
+    if "result" in st.session_state or "eu_result" in st.session_state:
+        n_matched = len(split_by_location(st.session_state["result"][0].open_calls)[0] if "result" in st.session_state else []) \
+            + len(matched_eu_calls(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else [])
+        show_few_matches(n_matched)
+        if DEV:
+            st.caption(t("Developer view: open calls by source: BDNS {b}, EU portal {e}.",
+                         b=len(st.session_state["result"][0].open_calls) if "result" in st.session_state else 0,
+                         e=len(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else 0))
 
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
@@ -1059,32 +1140,31 @@ with tab_search, guarded(mark("Search")):
                      removed=sum(res.removed.values())))
 
         if res.queries:
-            with st.expander(t("{n} searches were run (Spanish + Catalan + generic NGO terms)", n=len(res.queries))
-                             if res.generic_used else t("{n} searches were run (Spanish + Catalan)", n=len(res.queries))):
+            with st.expander(t("{n} searches were run (Spanish + Catalan)", n=len(res.queries))):
                 st.write(t("**Keywords:** {keywords}", keywords=what))
                 st.write(", ".join(res.queries))
 
-        if res.generic_used:
-            st.caption(t("Your keywords found fewer than {n} open calls, so the generic NGO searches were added.",
-                         n=bdns.GENERIC_MIN_OPEN))
         if res.searched == 0:
             st.info(t("The search found nothing. Try other keywords, more months or more pages."))
         elif not res.open_calls and not res.verify_calls:
             st.info(t("Nothing left after filtering. Try other keywords, a wider region or more pages."))
 
         main_calls, other_calls = split_by_location(res.open_calls)
+        main_verify, other_verify = split_by_location(res.verify_calls)       # the province filter applies to this list too
         for c in gap_fit.sort_calls(main_calls, search_sort, result):
             show_call(c, f"{c['end_date']}")
-        if other_calls:
-            with st.expander(t("Probably not for you (other province) ({n})", n=len(other_calls))):
+        if other_calls or other_verify:
+            with st.expander(t("Probably not for you (other province) ({n})", n=len(other_calls) + len(other_verify))):
                 st.caption(t("These calls are for a province or a municipality other than yours. They are not sent to the AI."))
                 for c, why in other_calls:
                     show_call(c, f"{c['end_date']}")
+                for c, why in other_verify:
+                    show_call(c, t("none listed: **verify**"))
 
-        if res.verify_calls:
-            st.subheader(t("{n} calls without an end date: verify", n=len(res.verify_calls)))
+        if main_verify:
+            st.subheader(t("{n} calls without an end date: verify", n=len(main_verify)))
             st.caption(t("BDNS lists no deadline for these. They may be open or closed: check the call before using them."))
-            for c in res.verify_calls:
+            for c in main_verify:
                 show_call(c, t("none listed: **verify**"))
 
         if res.removed:
@@ -1108,10 +1188,17 @@ with tab_search, guarded(mark("Search")):
                      removed=sum(eu_res.removed.values())))
         if not eu_res.open_calls and not eu_res.verify_calls:
             st.info(t("No open EU calls left after filtering. Try other keywords."))
-        st.subheader(t("{n} open EU calls", n=len(eu_res.open_calls)))
-        for c in gap_fit.sort_calls(eu_res.open_calls, search_sort, result):
+        eu_matched = matched_eu_calls(eu_res.open_calls)
+        eu_other = [c for c in eu_res.open_calls if c not in eu_matched]
+        st.subheader(t("{n} open EU calls", n=len(eu_matched)))
+        for c in gap_fit.sort_calls(eu_matched, search_sort, result):
             more = [d for d in c["deadlines"] if d > c["next_deadline"]]
             show_eu_call(c, c["next_deadline"] + (t(" (later stage: {dates})", dates=", ".join(more)) if more else ""))
+        if eu_other:
+            with st.expander(t("EU calls from NGO programmes that match none of your keywords ({n})", n=len(eu_other))):
+                st.caption(t("Not sent to the AI: nothing links them to your keywords."))
+                for c in gap_fit.sort_calls(eu_other, search_sort, result):
+                    show_eu_call(c, c["next_deadline"])
         if eu_res.verify_calls:
             st.subheader(t("{n} EU calls without a deadline: verify", n=len(eu_res.verify_calls)))
             for c in eu_res.verify_calls:
@@ -1136,7 +1223,7 @@ with tab_rank, guarded(mark("Rank")):
     if rank_missing:
         show_missing(rank_missing, "rank")
     bd_calls = split_by_location(st.session_state["result"][0].open_calls)[0] if "result" in st.session_state else []
-    eu_calls = st.session_state["eu_result"][0].open_calls if "eu_result" in st.session_state else []
+    eu_calls = matched_eu_calls(st.session_state["eu_result"][0].open_calls) if "eu_result" in st.session_state else []
     searched = "result" in st.session_state or "eu_result" in st.session_state
     if not bd_calls and not eu_calls and searched:
         st.info(t("Your search found **0 open calls**, so there is nothing to rank. Try unticking offline mode "
@@ -1160,6 +1247,7 @@ with tab_rank, guarded(mark("Rank")):
                 with st.spinner(t("Asking Claude to rank the calls…")):
                     st.session_state["rank_result"] = ranking.rank(
                         profile, gap_line, bd_calls, eu_calls, today=date.today(), force=force, budget=BUDGET, cache_dir=session_cache_dir("ranking"))
+                    after_new_ranking(st.session_state["rank_result"])
                     stamp("rank")
             except (ranking.RankingError, cost_log.CostLogError, ps.ProfileError) as e:
                 st.session_state.pop("rank_result", None)
@@ -1170,7 +1258,7 @@ with tab_rank, guarded(mark("Rank")):
     rr = st.session_state.get("rank_result")
     if rr is not None and rr.integrity.get("flag"):
         with integrity_slot:
-            show_integrity(rr)
+            show_integrity(rr.integrity)
     if rr is not None:
         st.divider()
         show_results_for("rank")
@@ -1190,20 +1278,26 @@ with tab_rank, guarded(mark("Rank")):
                          title=st.session_state.get("chosen_title")))
         if not rr.rows:
             st.info(t("The AI returned no usable ranking. Try again."))
+        need_amt = gap_fit.need_amount(result, current_needs())
+        gone = set(st.session_state.get("dismissed") or [])
+        visible = [r for r in rr.rows if r["item"]["key"] not in gone]
         if rr.rows:
             show_stale("elig")
-            st.caption(t("To check eligibility, only your legal form, location, year founded, co-funding and partner "
-                         "preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget."))
+            st.caption(t("To check eligibility, only your legal form, location, year founded, co-funding, partner preference, "
+                         "what the money is for and the amount are sent to Claude (Anthropic), with the relevant parts of the call's "
+                         "rules text. Not your name, mission or budget."))
             if st.button(t("Check eligibility in the call rules"), key="elig_btn",
-                         help=t("Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.",
+                         help=t("Reads the rules of the {n} best calls and checks seven points, each with a quote from the rules.",
                                 n=eligibility.TOP_N)):
                 try:
+                    shortlist_now = ranking.split_groups(visible, need_amt, None)      # chosen without the old rules check, so a re-check always works
+                    to_check = [r["item"] for r in shortlist_now[ranking.GROUP_STRONG] + shortlist_now[ranking.GROUP_POTENTIAL]]
                     with st.spinner(t("Reading the call rules…")):
                         found, errs = eligibility.check_top(
-                            ps.normalise(current_profile()),
-                            [r["item"] for r in rr.rows if r["item"]["key"] not in (st.session_state.get("dismissed") or [])],
-                            lambda it: rules_text.get_rules(it, drafting.default_language(it["source"]), offline=offline),
-                            budget=BUDGET, cache_dir=session_cache_dir("eligibility"))
+                            ps.normalise(current_profile()), to_check,
+                            lambda it: rules_text.get_rules(it, drafting.default_language(it["source"]), offline=offline,
+                                                            max_chars=eligibility.READ_CHARS),
+                            budget=BUDGET, cache_dir=session_cache_dir("eligibility"), need=need_amt)
                     st.session_state["elig"], st.session_state["elig_errors"] = found, errs
                     stamp("elig")
                 except (eligibility.EligibilityError, cost_log.CostLogError, ps.ProfileError) as e:
@@ -1215,18 +1309,33 @@ with tab_rank, guarded(mark("Rank")):
                                  help=t("Only changes the order shown (no new AI run). The AI's fit score is about your "
                                         "profile only; timing and size are worked out by the app. Probably-not-eligible "
                                         "calls stay last."))
-        gone = set(st.session_state.get("dismissed") or [])
         ordered = [r for r in gap_fit.sort_ranked(rr.rows, rank_sort, result) if r["item"]["key"] not in gone]
-        if rr.rows and not any(ranking.is_strong(r["ai"]) for r in ordered):
-            show_no_strong_match()
-        for row in [r for r in ordered if r["ai"]["relevance"] != "low"]:
-            show_ranked(row)
-        low = [r for r in ordered if r["ai"]["relevance"] == "low"]
-        if low:
-            with st.expander(t("Low relevance ({n})", n=len(low))):
-                st.caption(t("These calls are about a different subject than your profile. They are kept here in case you want to check."))
-                for row in low:
-                    show_ranked(row)
+        groups = ranking.split_groups(ordered, need_amt, st.session_state.get("elig"))
+        strong, potential, not_rec = (groups[ranking.GROUP_STRONG], groups[ranking.GROUP_POTENTIAL], groups[ranking.GROUP_NOT])
+        show_few_matches(len(strong) + len(potential))
+        if DEV:
+            n_src = {src: sum(1 for r in rr.rows if r["item"]["source"] == src) for src in ("BDNS", "EU")}
+            st.caption(t("Developer view: calls sent to the AI by source: BDNS {b}, EU portal {e}.", b=n_src["BDNS"], e=n_src["EU"]))
+        if rr.rows and not strong:
+            show_no_strong_match(ps.normalise(current_profile()), bool(potential))
+        if strong:
+            st.subheader(t("Strong matches ({n})", n=len(strong)))
+            st.caption(t("Relevant to your project and no known blocker."))
+            for row in strong:
+                show_ranked(row)
+        if potential:
+            st.subheader(t("Potential matches ({n})", n=len(potential)))
+            st.caption(t("Relevant to your project, but eligibility is not verified yet: check the rules before you decide."))
+            for row in potential:
+                show_ranked(row)
+        if need_amt and (strong or potential) and not ranking.single_call_can_cover(strong + potential, need_amt, st.session_state.get("elig")):
+            st.info(t("No single call is confirmed to cover the {need} you need. Plan to combine sources: more than one grant, "
+                      "a private foundation, your own co-funding.", need=money(need_amt)))
+        if not_rec:
+            with st.expander(t("Not recommended ({n})", n=len(not_rec))):
+                st.caption(t("Confirmed ineligible, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen."))
+                for row in not_rec:
+                    show_ranked(row, actionable=False)
         hidden = [r for r in rr.rows if r["item"]["key"] in gone]
         if hidden:
             with st.expander(t("Marked not relevant ({n})", n=len(hidden))):
@@ -1252,11 +1361,17 @@ def chosen_row():
     return next((r for r in rr_.rows if r["item"]["key"] == key_), None)
 
 
+def row_group(row: dict) -> tuple[str, str]:
+    """(group, why) of a ranked row as the Rank step shows it now (AI answer, rules check, size against the need)."""
+    return ranking.group_of(row, gap_fit.need_amount(result, current_needs()), (st.session_state.get("elig") or {}).get(row["item"]["key"]))
+
+
 def show_shortlist() -> None:
-    """The calls saved with 'Save to shortlist' (Rank step): pick one to draft, or remove it."""
+    """The calls saved with 'Save to shortlist' (Rank step): pick one to draft, or remove it. A call that is Not
+    recommended (for example after the rules check) is not offered here."""
     rr_ = st.session_state.get("rank_result")
     keys = st.session_state.get("shortlist") or []
-    rows = [r for k in keys for r in (rr_.rows if rr_ else []) if r["item"]["key"] == k]
+    rows = [r for k in keys for r in (rr_.rows if rr_ else []) if r["item"]["key"] == k and row_group(r)[0] != ranking.GROUP_NOT]
     if not rows:
         return
     with st.expander(t("Your shortlist ({n})", n=len(rows)), expanded=True):
@@ -1271,11 +1386,18 @@ def show_shortlist() -> None:
 
 with tab_draft, guarded(mark("Draft")):
     _rr_top = st.session_state.get("rank_result")
+    _kw_top = st.session_state.get("kw_suggestion")
     if _rr_top is not None and _rr_top.integrity.get("flag"):
-        show_integrity(_rr_top)
+        show_integrity(_rr_top.integrity)
+    elif _kw_top is not None and _kw_top.integrity.get("flag"):
+        show_integrity(_kw_top.integrity)
     show_shortlist()
     row = chosen_row()
-    if row is None:
+    if row is not None and row_group(row)[0] == ranking.GROUP_NOT:
+        st.error(t("**{title}** is now marked Not recommended: {why}. Choose another call in **4 · Rank**.",
+                   title=row["item"]["call"].get("title") or t("(no title)"),
+                   why=t(row_group(row)[1], share=f"{gap_fit.IMPOSSIBLE_BELOW:.0%}")))
+    elif row is None:
         st.info(t("No grant chosen yet. Choose one in **4 · Rank** (button \"Choose this grant\"), then come back."))
     else:
         it, c = row["item"], row["item"]["call"]

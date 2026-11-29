@@ -38,13 +38,16 @@ def test_always_haiku_even_when_ai_model_is_sonnet(tmp_path, monkeypatch):
     assert client.requests[0]["model"] == "claude-haiku-5-5"
 
 
-def test_only_mission_focus_and_idea_are_sent(tmp_path):
-    p = {**PROFILE, "name": "SECRET-ORG-NAME", "annual_budget": 987654, "beneficiaries": "SECRET-BENEFICIARIES",
-         "funding": [{"name": "SECRET-GRANT-NAME", "amount": 5, "end": "2027-01-01"}], "region": "CATALUÑA"}
+def test_the_whole_profile_text_is_sent_but_never_the_name_the_annual_budget_or_the_funding_rows(tmp_path):
+    p = {**PROFILE, "name": "SECRET-ORG-NAME", "annual_budget": 987654, "beneficiaries": "Families in Vallès",
+         "funding": [{"name": "SECRET-GRANT-NAME", "amount": 5, "end": "2027-01-01"}], "region": "CATALUÑA",
+         "funding_needs": {"uses": ["equipment", "staff"], "amount": 800000, "note": "Buy and renovate a building"}}
     _, client = go(tmp_path, profile=p)
     sent = json.dumps(client.requests[0], ensure_ascii=False)
-    for secret in ("SECRET-ORG-NAME", "987654", "SECRET-BENEFICIARIES", "SECRET-GRANT-NAME", "CATALUÑA"):
+    for secret in ("SECRET-ORG-NAME", "987654", "SECRET-GRANT-NAME", "CATALUÑA"):
         assert secret not in sent
+    for used in ("Families in Vallès", "equipment", "staff and salaries", "800000", "Buy and renovate a building"):
+        assert used in sent
     assert "Support young people with disabilities" in sent and "Inclusive leisure" in sent and "infancia" in sent
 
 

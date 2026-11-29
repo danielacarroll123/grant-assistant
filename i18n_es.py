@@ -137,8 +137,6 @@ ES: dict[str, str] = {
     "Copies the focus areas into the keyword box. You can still edit them. Only these keywords are sent to the search, never names, budgets or funding.":
         "Copia las áreas de actuación en el cuadro de palabras clave. Aún puedes editarlas. Solo estas palabras clave se envían a la búsqueda, nunca nombres, presupuestos ni financiación.",
     "Suggest keywords from my profile (AI)": "Sugerir palabras clave a partir de mi perfil (IA)",
-    "Sends only your mission, focus areas and project idea to Claude (not the name, budget or funding). Fills both keyword boxes with topic words; you can edit them before searching.":
-        "Envía solo tu misión, áreas de actuación e idea de proyecto a Claude (no el nombre, el presupuesto ni la financiación). Rellena los dos cuadros de palabras clave con palabras temáticas; puedes editarlas antes de buscar.",
     "**Suggestion:** ": "**Sugerencia:** ",
     "Removed by the app's checks: ": "Eliminadas por las comprobaciones de la aplicación: ",
     "Keywords (comma-separated, one search per keyword)": "Palabras clave (separadas por comas, una búsqueda por palabra)",
@@ -167,7 +165,6 @@ ES: dict[str, str] = {
     "Region: {regions} + national. {found} calls found by the search, {removed} removed by the filters.":
         "Región: {regions} + nacional. {found} convocatoria(s) encontrada(s) por la búsqueda, {removed} descartada(s) por los filtros.",
     "national only": "solo nacional",
-    "{n} searches were run (Spanish + Catalan + generic NGO terms)": "Se hicieron {n} búsqueda(s) (castellano + catalán + términos genéricos de ONG)",
     "**Keywords:** {keywords}": "**Palabras clave:** {keywords}",
     "The search found nothing. Try other keywords, more months or more pages.": "La búsqueda no ha encontrado nada. Prueba otras palabras clave, más meses o más páginas.",
     "Nothing left after filtering. Try other keywords, a wider region or more pages.": "No queda nada tras filtrar. Prueba otras palabras clave, una región más amplia o más páginas.",
@@ -192,7 +189,6 @@ ES: dict[str, str] = {
     "not stated": "no consta",
     "type not stated": "tipo no indicado",
     "**Deadline**": "**Plazo**",
-    "**Budget**": "**Presupuesto**",
     "**Body**": "**Organismo**",
     "**Region**": "**Región**",
     "**Programme**": "**Programa**",
@@ -315,8 +311,6 @@ ES: dict[str, str] = {
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: unos {n} meses sin cubrir.",
     "Money would arrive about {arrival}; yours runs out {out}: about {n} uncovered month.":
         "Los fondos llegarían hacia {arrival}; tu financiación actual se acaba en {out}: aproximadamente {n} mes sin cubrir.",
-    "Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}).":
-        "Menor de lo que necesitas: podría cubrir una parte. El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}).",
     "Amount per grant: not in the data, check the rules.": "Importe por ayuda: no consta en los datos, consulta las bases.",
     "Grant size: not stated.": "Importe de la ayuda: no consta.",
     "Grant size per project: {range}.": "Importe de la ayuda por proyecto: {range}.",
@@ -728,8 +722,6 @@ ES: dict[str, str] = {
     # --- Batch 3.2
     "{n} searches were run (Spanish + Catalan)":
         "Se hicieron {n} búsqueda(s) (castellano + catalán)",
-    "Your keywords found fewer than {n} open calls, so the generic NGO searches were added.":
-        "Tus palabras clave encontraron menos de {n} convocatorias abiertas, así que se añadieron las búsquedas genéricas de ONG.",
     # --- Batch 3.3
     "Eligible":
         "Elegible",
@@ -752,20 +744,10 @@ ES: dict[str, str] = {
     "AI fit score: {score}/100":
         "Puntuación de encaje de la IA: {score}/100",
     # --- Batch 3.4-3.6
-    "Low relevance ({n})":
-        "Relevancia baja ({n})",
-    "These calls are about a different subject than your profile. They are kept here in case you want to check.":
-        "Estas convocatorias tratan un tema distinto al de tu perfil. Se guardan aquí por si quieres comprobarlas.",
     "**No strong match found for your profile.**":
         "**No se ha encontrado ninguna coincidencia fuerte con tu perfil.**",
-    "What you can do instead:":
-        "Qué puedes hacer en su lugar:",
     "Split the project into smaller parts: smaller calls may fit one part.":
         "Divide el proyecto en partes más pequeñas: convocatorias más pequeñas pueden encajar con una parte.",
-    "Look at private foundations (this app does not search them yet).":
-        "Mira las fundaciones privadas (esta aplicación todavía no las busca).",
-    "Ask companies for sponsorship.":
-        "Pide patrocinio a empresas.",
     "For urgent needs: donations or emergency philanthropy are faster than public calls.":
         "Para necesidades urgentes: las donaciones o la filantropía de emergencia son más rápidas que las convocatorias públicas.",
     "Prepare now for the next edition of calls that are already closed.":
@@ -796,16 +778,10 @@ ES: dict[str, str] = {
         "(la cita de la IA no aparece en el texto de las bases, así que no se afirma nada)",
     "**Eligibility in the call rules**":
         "**Requisitos según las bases de la convocatoria**",
-    "To check eligibility, only your legal form, location, year founded, co-funding and partner preference are sent to Claude (Anthropic), with the call's rules text. Not your name, mission or budget.":
-        "Para comprobar los requisitos solo se envían a Claude (Anthropic) tu forma jurídica, ubicación, año de fundación, cofinanciación y preferencia sobre socios, junto con el texto de las bases. No tu nombre, misión ni presupuesto.",
     "Check eligibility in the call rules":
         "Comprobar requisitos en las bases",
-    "Reads the rules of the {n} best calls and checks four points, each with a quote from the rules.":
-        "Lee las bases de las {n} mejores convocatorias y comprueba cuatro puntos, cada uno con una cita de las bases.",
     "Reading the call rules…":
         "Leyendo las bases de las convocatorias…",
-    "Location":
-        "Ubicación",
     "Years of operation":
         "Años de actividad",
     "Co-funding and partners":
@@ -835,4 +811,123 @@ ES: dict[str, str] = {
         "Deshacer",
     "Deadline (checked in code)":
         "Plazo (comprobado por la aplicación)",
+    # --- batch 5
+    "Sends your mission, beneficiaries, focus areas, project idea, what the money is for and the amount you are looking for to Claude (not the name, annual budget or funding table). Fills both keyword boxes with topic words; you can edit them before searching.":
+        "Envía a Claude tu misión, beneficiarios, áreas de actuación, idea de proyecto, para qué es el dinero y la cantidad que buscas (no el nombre, el presupuesto anual ni la tabla de financiación). Rellena las dos casillas de palabras clave con temas; puedes editarlas antes de buscar.",
+    "Source: {name}":
+        "Fuente: {name}",
+    "BDNS (Spanish national grants database)":
+        "BDNS (base de datos nacional de subvenciones)",
+    "**Call budget (all applicants)**":
+        "**Presupuesto de la convocatoria (todos los solicitantes)**",
+    "Only 1 open call matched your profile. The app does not add unrelated calls to fill the list.":
+        "Solo 1 convocatoria abierta coincide con tu perfil. La aplicación no añade convocatorias sin relación para rellenar la lista.",
+    "Only {n} open calls matched your profile. The app does not add unrelated calls to fill the list.":
+        "Solo {n} convocatorias abiertas coinciden con tu perfil. La aplicación no añade convocatorias sin relación para rellenar la lista.",
+    "Developer view: open calls by source: BDNS {b}, EU portal {e}.":
+        "Vista de desarrollo: convocatorias abiertas por fuente: BDNS {b}, portal de la UE {e}.",
+    "Developer view: calls sent to the AI by source: BDNS {b}, EU portal {e}.":
+        "Vista de desarrollo: convocatorias enviadas a la IA por fuente: BDNS {b}, portal de la UE {e}.",
+    "EU calls from NGO programmes that match none of your keywords ({n})":
+        "Convocatorias de la UE de programas para ONG que no coinciden con ninguna de tus palabras clave ({n})",
+    "Not sent to the AI: nothing links them to your keywords.":
+        "No se envían a la IA: nada las relaciona con tus palabras clave.",
+    "**Not searched by this app, check yourself:**":
+        "**Esta aplicación no los busca, compruébalo tú:**",
+    "There are potential matches below: their eligibility is not verified yet.":
+        "Más abajo hay coincidencias potenciales: aún no se ha verificado si cumples los requisitos.",
+    "Strong matches ({n})":
+        "Coincidencias fuertes ({n})",
+    "Relevant to your project and no known blocker.":
+        "Relevantes para tu proyecto y sin impedimento conocido.",
+    "Potential matches ({n})":
+        "Coincidencias potenciales ({n})",
+    "Relevant to your project, but eligibility is not verified yet: check the rules before you decide.":
+        "Relevantes para tu proyecto, pero aún no se ha verificado si cumples los requisitos: lee las bases antes de decidir.",
+    "No single call is confirmed to cover the {need} you need. Plan to combine sources: more than one grant, a private foundation, your own co-funding.":
+        "No se ha confirmado que ninguna convocatoria cubra por sí sola los {need} que necesitas. Planifica combinar fuentes: más de una subvención, una fundación privada, tu propia cofinanciación.",
+    "Not recommended ({n})":
+        "No recomendadas ({n})",
+    "Confirmed ineligible, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen.":
+        "No cumples los requisitos (confirmado), no tienen relación con tu proyecto o son demasiado pequeñas para lo que necesitas. Se muestran para que veas el motivo; no se pueden elegir.",
+    "Not recommended:":
+        "No recomendada:",
+    "Confirmed ineligible":
+        "No elegible (confirmado)",
+    "Ineligible according to the call rules":
+        "No elegible según las bases de la convocatoria",
+    "Off-topic: no direct link to your mission or project":
+        "Fuera de tema: sin relación directa con tu misión o proyecto",
+    "Out of financial reach: this call can cover less than {share} of what you need":
+        "Fuera de alcance económico: esta convocatoria puede cubrir menos del {share} de lo que necesitas",
+    "**{title}** is now marked Not recommended: {why}. Choose another call in **4 · Rank**.":
+        "**{title}** está ahora como No recomendada: {why}. Elige otra convocatoria en **4 · Priorizar**.",
+    "**Link to your project:** {link}":
+        "**Relación con tu proyecto:** {link}",
+    "max per applicant {amount}":
+        "máximo por solicitante {amount}",
+    "The rules document is long: only the sections on who can apply, requirements, amounts, eligible costs and partners were read.":
+        "El documento de bases es largo: solo se leyeron las secciones sobre quién puede solicitar, requisitos, importes, gastos subvencionables y socios.",
+    "To check eligibility, only your legal form, location, year founded, co-funding, partner preference, what the money is for and the amount are sent to Claude (Anthropic), with the relevant parts of the call's rules text. Not your name, mission or budget.":
+        "Para comprobar los requisitos solo se envían a Claude (Anthropic) tu forma jurídica, ubicación, año de fundación, cofinanciación, preferencia sobre socios, para qué es el dinero y la cantidad, junto con las partes relevantes del texto de las bases. No se envían tu nombre, misión ni presupuesto.",
+    "Reads the rules of the {n} best calls and checks seven points, each with a quote from the rules.":
+        "Lee las bases de las {n} mejores convocatorias y comprueba siete puntos, cada uno con una cita de las bases.",
+    "Max per applicant: {max} (read from the rules).":
+        "Máximo por solicitante: {max} (leído en las bases).",
+    "Max per applicant: {max} (read from the rules). You need {need}: this call can cover at most {share}.":
+        "Máximo por solicitante: {max} (leído en las bases). Necesitas {need}: esta convocatoria puede cubrir como máximo el {share}.",
+    "Max per applicant: {max} (read from the rules). Enough for {what} ({gap}).":
+        "Máximo por solicitante: {max} (leído en las bases). Suficiente para {what} ({gap}).",
+    "Smaller than what you need: could cover part of it. The whole budget of this call ({total}, shared by all applicants) is smaller than {what} ({gap}). At most {share} of it could be covered, even if one applicant got the whole budget.":
+        "Menor de lo que necesitas: podría cubrir una parte. El presupuesto total de esta convocatoria ({total}, compartido entre todas las solicitudes) es menor que {what} ({gap}). Se podría cubrir como máximo el {share}, aunque un solo solicitante se llevara todo el presupuesto.",
+    "The rules document could not be read.":
+        "No se pudo leer el documento de bases.",
+    "Not found in the document: the section on {section}.":
+        "No encontrado en el documento: la sección sobre {section}.",
+    "The relevant section was read but does not say.":
+        "Se leyó la sección relevante pero no lo indica.",
+    "The only amount found is the total budget of the call (all applicants), not a maximum per applicant.":
+        "El único importe encontrado es el presupuesto total de la convocatoria (todos los solicitantes), no un máximo por solicitante.",
+    "Enter the amount you are looking for (step 2) to compare it with the maximum.":
+        "Indica la cantidad que buscas (paso 2) para compararla con el máximo.",
+    "Registered location":
+        "Domicilio social",
+    "Where the project runs":
+        "Dónde se ejecuta el proyecto",
+    "Maximum grant per applicant":
+        "Importe máximo por solicitante",
+    "Eligible costs":
+        "Gastos subvencionables",
+    "who can apply (beneficiaries)":
+        "quién puede solicitar (beneficiarios)",
+    "requirements":
+        "requisitos",
+    "amounts and maximum grant":
+        "importes y subvención máxima",
+    "eligible costs":
+        "gastos subvencionables",
+    "partners and co-funding":
+        "socios y cofinanciación",
+    "ESF+ (European Social Fund Plus): employment, training and social inclusion. It is managed by the regional government and the Ministry of Labour, so look at their calls.":
+        "ESF+ (Fondo Social Europeo Plus): empleo, formación e inclusión social. Lo gestionan el gobierno autonómico y el Ministerio de Trabajo: mira sus convocatorias.",
+    "LIFE (EU programme): nature, biodiversity and climate projects.":
+        "LIFE (programa de la UE): proyectos de naturaleza, biodiversidad y clima.",
+    "EMFAF (European Maritime, Fisheries and Aquaculture Fund): sea, coast and fishing communities.":
+        "EMFAF (Fondo Europeo Marítimo, de Pesca y de Acuicultura): mar, costa y comunidades pesqueras.",
+    "Horizon Europe: research and innovation (usually needs a consortium of several countries).":
+        "Horizonte Europa: investigación e innovación (suele exigir un consorcio de varios países).",
+    "Erasmus+ (EU programme): education, training, youth and sport projects.":
+        "Erasmus+ (programa de la UE): proyectos de educación, formación, juventud y deporte.",
+    "CERV (EU Citizens, Equality, Rights and Values) and AMIF (migration and integration): rights, equality and integration projects.":
+        "CERV (Ciudadanos, Igualdad, Derechos y Valores, UE) y AMIF (migración e integración): proyectos de derechos, igualdad e integración.",
+    "IRPF 0.7% social programmes (Spain): grants funded by the income-tax allocation, convened every year by the Ministry of Social Rights and by your regional government.":
+        "Programas sociales del IRPF 0,7 % (España): subvenciones financiadas con la asignación tributaria, convocadas cada año por el Ministerio de Derechos Sociales y por tu gobierno autonómico.",
+    "For buildings and equipment (investment): few public calls pay for construction. Look at the investment lines of your regional and provincial government and at foundations with capital programmes, and check that construction or equipment is an eligible cost.":
+        "Para edificios y equipamiento (inversión): pocas convocatorias públicas pagan obras. Mira las líneas de inversión de tu gobierno autonómico y provincial y las fundaciones con programas de capital, y comprueba que las obras o el equipamiento sean un gasto subvencionable.",
+    "For salaries and running costs: IRPF 0.7% programmes and many private foundations fund core costs; most project calls do not.":
+        "Para sueldos y gastos de funcionamiento: los programas del IRPF 0,7 % y muchas fundaciones privadas financian costes estructurales; la mayoría de convocatorias de proyectos, no.",
+    "Private foundations in your field, for example Fundación ONCE (disability), Fundación \"la Caixa\" (social and educational projects) or Fundación Adecco (employment).":
+        "Fundaciones privadas de tu ámbito, por ejemplo Fundación ONCE (discapacidad), Fundación \"la Caixa\" (proyectos sociales y educativos) o Fundación Adecco (empleo).",
+    "Combine sources: a smaller grant, a foundation, your own co-funding and sponsorship can add up to the amount you need.":
+        "Combina fuentes: una subvención más pequeña, una fundación, tu propia cofinanciación y patrocinios pueden sumar la cantidad que necesitas.",
 }

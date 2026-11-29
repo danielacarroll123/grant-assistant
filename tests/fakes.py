@@ -17,7 +17,7 @@ def ranking_json(ids, score=lambda i: 50, **over):
     for n, cid in enumerate(ids):
         s = score(n)
         row = {"id": cid, "fit_score": s, "relevance": "high" if s >= 65 else "medium" if s >= 40 else "low",
-               "reason": "Fits the mission.", "eligibility": "eligible", "blocking_requirement": "",
+               "thematic_link": "Same subject as the mission.", "reason": "Fits the mission.", "eligibility": "eligible", "blocking_requirement": "",
                "next_step": "Read the call rules.", "missing_requirements": [], "questions": [],
                "cofunding_needed": "no", "cofunding_note": "", "consortium_needed": "no",
                "grant_size_vs_budget": "fits", "size_note": ""}

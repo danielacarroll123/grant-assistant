@@ -69,7 +69,7 @@ def test_plain_edit_keeps_results_and_warns_on_search_rank_and_draft(denv):
     at = chosen(start())
     draft_button(at).click().run()
     assert not any(STALE in w.value for w in at.warning)               # nothing changed yet
-    at.text_area(key="p_mission").set_value("A different mission text").run()
+    at.number_input(key="n_amount").set_value(5000.0).run()       # the amount is not core: results stay and a warning shows
     assert not at.exception
     assert "rank_result" in at.session_state and "draft" in at.session_state and "chosen_grant" in at.session_state
     assert any(STALE in w.value for w in at.tabs[3].warning)       # Rank
@@ -197,7 +197,7 @@ def test_smaller_grant_wording_and_nothing_is_hidden():
     from tests.test_gap_fit import R, eu
     wording = "Smaller than what you need: could cover part of it"
     text, level = gap_fit.size({"id": "X", "min_grant": None, "max_grant": 10000}, None, {"amount": 40000})
-    assert wording in text and level == "info"                          # shown, never hidden
+    assert wording in text and level == "warn"                          # shown, never hidden, and not green
     text, level = gap_fit.size(make_call(1, budget=1000), R)            # BDNS: the whole budget is below the gap
     assert wording in text and level == "warn"
 
