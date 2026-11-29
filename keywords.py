@@ -23,11 +23,11 @@ from i18n import mark, t
 from ranking import RankingError
 
 MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 MAX_TOKENS = 700
 MAX_ES = 10                   # per language, not combined
 MAX_CA = 6
-MAX_EU = 12
+MAX_EU = 5
 MAX_WORDS = 3
 MAX_WORD_CHARS = 40
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "keywords"  # git-ignored
@@ -46,7 +46,7 @@ Rules:
 - Each keyword is one to three words. No names of organisations or people, no numbers, no amounts, no links, no email addresses, no quotation marks.
 - "bdns_es": Spanish keywords for the Spanish national grants database. At most 10.
 - "bdns_ca": Catalan keywords (or Catalan variants of the important Spanish ones), because the database also holds Catalan call titles. At most 6.
-- "eu": English keywords for the EU Funding & Tenders Portal. At most 12.
+- "eu": English keywords for the EU Funding & Tenders Portal. At most 5, each SPECIFIC to this project: a phrase of two or three words that names the theme together with the target group or the activity (for example "disability inclusion", "inclusive sport", "peer mentoring", "long-term unemployed"). Never a single generic word or a generic phrase such as "education", "children", "youth", "young people", "families", "schools", "inclusion", "social inclusion" or "training": they match almost every EU call.
 - Only use topics that are actually present in the texts. Translations and close synonyms of those topics are fine; do NOT add new themes, target groups or activities that the texts do not mention, even if they seem related or likely to find more calls.
 - Use ALL the texts, not only the mission: the beneficiaries and the project idea name the target group and the activity; what the money is for says what KIND of call to look for. If it is for equipment, a building or works, include up to three words for that kind of funding (for example "equipamiento", "infraestructuras", "inversiones"); if it is for salaries or running costs, words such as "contratación" or "funcionamiento"; if it is for training, "formación". Only when the texts say so.
 - Prefer broad single words that appear in call titles ("educación", "empleo") over long specific phrases, which usually find nothing.
@@ -92,6 +92,11 @@ def name_words(name) -> set[str]:
 
 
 _BAD = re.compile(r"https?:|www\.|@|\.(?:com|org|net|es|eu|cat|gov)\b|[\"'“”‘’«»`<>{}\[\]\\/]|\d", re.IGNORECASE)
+
+
+GENERIC_EU = {"education", "children", "child", "youth", "young", "young people", "families", "family", "school", "schools", "people",
+              "social", "inclusion", "social inclusion", "community", "training", "learning", "support", "society", "participation",
+              "civil society", "children and young people", "youth people", "women", "men", "health", "culture", "equality"}
 
 
 def check_keyword(raw, forbidden: set[str]) -> tuple[str | None, str]:
@@ -147,7 +152,16 @@ def validate(reply_text: str, org_name: str = "") -> Suggestion:
     seen: set[str] = set()      # shared by Spanish and Catalan: the same word is not searched twice
     es, d1 = clean_list(data.get("bdns_es"), forbidden, MAX_ES, seen)
     ca, d2 = clean_list(data.get("bdns_ca"), forbidden, MAX_CA, seen)
-    en, d3 = clean_list(data.get("eu"), forbidden, MAX_EU)
+    eu_raw = data.get("eu")
+    eu_raw = eu_raw.split(",") if isinstance(eu_raw, str) else eu_raw
+    specific, d_generic = [], []
+    for item in eu_raw if isinstance(eu_raw, list) else []:
+        if isinstance(item, str) and _norm(item) in GENERIC_EU:
+            d_generic.append((item[:60], mark("too generic for the EU search")))
+        else:
+            specific.append(item)
+    en, d3 = clean_list(specific, forbidden, MAX_EU)
+    d3 = d_generic + d3
     if not es and not ca and not en and not flagged["flag"]:
         raise KeywordError(t("The AI gave no usable keywords. Write them yourself or try again."))
     s = Suggestion(es, ca, en, d1 + d2 + d3)

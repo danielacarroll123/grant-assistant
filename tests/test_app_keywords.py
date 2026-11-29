@@ -24,7 +24,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(kw, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(cost_log, "LOG_FILE", tmp_path / "log.jsonl")
     client = FakeClient(make_response(json.dumps({"bdns_es": ["discapacidad", "inclusión social"], "bdns_ca": ["discapacitat"],
-                                                  "eu": ["disability", "social inclusion"]}), 400, 60))
+                                                  "eu": ["disability inclusion", "inclusive sport"]}), 400, 60))
     monkeypatch.setattr(ranking, "make_client", lambda: client)
     return client
 
@@ -47,7 +47,7 @@ def test_no_call_without_click_then_one_click_fills_both_boxes(env):
     button(at).click().run()
     assert not at.exception and env.n_calls == 1
     assert at.text_input(key="search_keywords").value == "discapacidad, inclusión social, discapacitat"
-    assert at.text_input(key="search_eu_keywords").value == "disability, social inclusion"
+    assert at.text_input(key="search_eu_keywords").value == "disability inclusion, inclusive sport"
     assert not any("Suggestion" in i.value for i in at.info)       # cost line: Developer view only
     at.checkbox(key="dev_view").check().run()
     assert any("Suggestion" in i.value and "claude-haiku-5-5" in i.value for i in at.info)
@@ -61,7 +61,7 @@ def test_user_can_edit_and_the_exact_words_are_shown(env):
     at.text_input(key="search_keywords").set_value("infancia, , Infancia").run()
     text = " ".join(c.value for c in at.caption)
     assert "Exactly these words will be sent" in text and "`infancia`" in text
-    assert text.count("`infancia`") == 1 and "`disability`" in text
+    assert text.count("`infancia`") == 1 and "`disability inclusion`" in text
 
 
 def test_second_click_is_cached_and_costs_tab_has_a_keywords_row(env):

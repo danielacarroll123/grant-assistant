@@ -693,21 +693,57 @@ def test_eu_keyword_match_is_whole_word_not_a_six_letter_stem():
     assert eu_portal.matches_keywords({"title": "Youth work in Europe", "call_title": "", "topics": []}, ["youth work"])
 
 
-def test_higher_education_calls_are_removed_unless_the_profile_is_a_university():
+def test_education_provider_and_remembrance_actions_are_removed_unless_the_profile_says_so():
     from tests.test_eu_portal import TODAY, make
-    he = make(ident="ERASMUS-EDU-2027-CBHE-REGION-5a", title=["Capacity Building in Higher Education: Asia"])
+    ids = ["ERASMUS-EDU-2027-CBHE-REGION-5a", "ERASMUS-JMO-2027-NETWORKS-SCHOOLS", "ERASMUS-EDU-2027-PEX-EMJM-MOB",
+           "ERASMUS-EDU-2027-EMJM-DESIGN", "ERASMUS-EDU-2027-EUR-UNIV", "ERASMUS-EDU-2026-EUED", "ERASMUS-EDU-2027-PEX-TEACH-ACA",
+           "ERASMUS-EDU-2027-PEX-COVE-TOP1", "ERASMUS-EDU-2027-CB-VET-WB", "ERASMUS-EDU-2027-VIRT-EXCH-NE"]
+    res = [make(ident=i, title=["Some action"]) for i in ids]
+    rem = make(ident="CERV-2026-CITIZENS-REM-GENCRIME-1", title=["Strengthening the remembrance of Roma victims"])
     other = make(ident="ERASMUS-YOUTH-2027-YOUTH-TOG", title=["European Youth Together 2027"])
-    res = eu_portal.filter_results([he, other], TODAY)
-    assert [c["id"] for c in res.open_calls] == ["ERASMUS-YOUTH-2027-YOUTH-TOG"]
-    assert res.removed["higher education (for universities)"] == 1
-    assert len(eu_portal.filter_results([he, other], TODAY, higher_education=True).open_calls) == 2
+    out = eu_portal.filter_results(res + [rem, other], TODAY)
+    assert [c["id"] for c in out.open_calls] == ["ERASMUS-YOUTH-2027-YOUTH-TOG"]
+    assert out.removed["for universities, schools or training providers"] == len(ids)
+    assert out.removed["remembrance (history and memory projects)"] == 1
+    assert len(eu_portal.filter_results(res + [rem, other], TODAY, education_providers=True).open_calls) == len(ids) + 1
+    assert len(eu_portal.filter_results(res + [rem, other], TODAY, remembrance=True).open_calls) == 2
+
+
+def test_the_profile_decides_who_sees_education_and_remembrance_actions():
+    app = eu_portal
+    assert not app.is_education_provider({"name": "Associació Camins Oberts", "legal_form": "association"})
+    assert app.is_education_provider({"name": "Universitat Popular", "legal_form": "association"})
+    assert app.is_education_provider({"name": "Escola Nova", "legal_form": "association"})
+    assert not app.works_on_remembrance({"mission": "Inclusive leisure for young people with disabilities", "focus_areas": ["discapacidad"]})
+    assert app.works_on_remembrance({"mission": "We keep the memory of the civil war alive", "focus_areas": []})
+    assert app.works_on_remembrance({"mission": "x", "focus_areas": ["historia"]})
+
+
+def test_generic_eu_keywords_are_dropped_and_at_most_five_are_kept():
+    data = {"bdns_es": ["discapacidad"], "eu": ["education", "children", "young people", "families", "disability inclusion",
+                                              "inclusive sport", "peer mentoring", "a one", "a two", "a three", "a four"]}
+    s = kw.validate(json.dumps(data), "Org")
+    assert s.eu == ["disability inclusion", "inclusive sport", "peer mentoring", "a one", "a two"]
+    assert [w for w, why in s.dropped if why == "too generic for the EU search"] == ["education", "children", "young people", "families"]
 
 
 def test_regional_variants_of_one_call_become_one_line():
     calls = [eu_result("ERASMUS-EDU-2027-CBHE-REGION-1", "Capacity Building in Higher Education: Western Balkans"),
              eu_result("ERASMUS-EDU-2027-CBHE-REGION-5a", "Capacity Building in Higher Education: Asia"),
              eu_result("ERASMUS-EDU-2027-CBHE-CROSS-REGIONAL", "Capacity Building in Higher Education: Cross-Regional"),
-             eu_result("ERASMUS-YOUTH-2027-YOUTH-TOG", "European Youth Together 2027")]
+             eu_result("ERASMUS-EDU-2027-CB-VET-WB", "Capacity building in VET in Western Balkans"),
+             eu_result("ERASMUS-EDU-2027-CB-VET-SMC", "Capacity building in VET in South Mediterranean Countries"),
+             eu_result("ERASMUS-YOUTH-2027-CB-SSA", "Capacity Building in the field of Youth in Sub-Saharan Africa"),
+             eu_result("ERASMUS-YOUTH-2027-CB-WB", "Capacity Building in the field of Youth in Western Balkans"),
+             eu_result("ERASMUS-EDU-2027-VIRT-EXCH-NE", "Erasmus+ Virtual Exchanges in Neighborhood East"),
+             eu_result("ERASMUS-EDU-2027-VIRT-EXCH-SSA", "Erasmus+ Virtual Exchanges in Sub-Saharan Africa"),
+             eu_result("ERASMUS-YOUTH-2027-YOUTH-TOG", "European Youth Together 2027"),
+             eu_result("EU4H-2027-SANTE-01-PJ-01", "Call for proposals to support action for addressing health inequalities"),
+             eu_result("EU4H-2027-SANTE-01-PJ-02", "Call for proposals to address the broader impacts of social media")]
     out = eu_portal.merge_regional_variants(calls)
-    assert [c["id"] for c in out] == ["ERASMUS-EDU-2027-CBHE-REGION-1", "ERASMUS-YOUTH-2027-YOUTH-TOG"]
-    assert out[0]["variants"] == ["Western Balkans", "Asia", "Cross-Regional"] and "variants" not in out[1]
+    assert [c["id"] for c in out] == ["ERASMUS-EDU-2027-CBHE-REGION-1", "ERASMUS-EDU-2027-CB-VET-WB", "ERASMUS-YOUTH-2027-CB-SSA",
+                                      "ERASMUS-EDU-2027-VIRT-EXCH-NE", "ERASMUS-YOUTH-2027-YOUTH-TOG",
+                                      "EU4H-2027-SANTE-01-PJ-01", "EU4H-2027-SANTE-01-PJ-02"]     # different subjects are not merged
+    assert out[0]["variants"] == ["Western Balkans", "Asia", "Cross-Regional"]
+    assert out[1]["variants"] == ["Western Balkans", "South Mediterranean Countries"]
+    assert out[3]["variants"] == ["Neighborhood East", "Sub-Saharan Africa"] and "variants" not in out[4]

@@ -208,7 +208,7 @@ def to_call(result: dict, today: date) -> dict:
 
 
 REMOVAL_REASONS = (mark("other programme (e.g. research)"), mark("no official link"), mark("deadline passed"),
-                   mark("higher education (for universities)"))
+                   mark("for universities, schools or training providers"), mark("remembrance (history and memory projects)"))
 
 
 def reason_text(reason: str) -> str:
@@ -224,15 +224,43 @@ class EUResult:
     queries: list[str] = field(default_factory=list)
 
 
-def is_higher_education(ident: str, meta: dict) -> bool:
-    """Calls for universities and higher-education institutions (Capacity Building in Higher Education, one per world
-    region, ...): an NGO is not an eligible applicant. From the identifier and the title, in code."""
-    text = " ".join([ident or "", first(meta, "title") or "", first(meta, "callTitle") or ""]).lower()
-    return "cbhe" in text or "higher education" in text or "higher-education" in text
+# Actions meant for universities, schools and VET providers (identifier fragments; the portal's own naming)
+EDUCATION_PROVIDER_ACTIONS = ("-JMO-", "-EMJM", "EUR-UNIV", "-EUED", "TEACH-ACA", "-COVE-", "-CB-VET", "VIRT-EXCH", "-CBHE")
+REMEMBRANCE_ACTIONS = ("CITIZENS-REM",)
+
+
+def is_for_education_providers(ident: str, meta: dict) -> bool:
+    """Jean Monnet, Erasmus Mundus, European Universities, European Degree, Teacher Academies, Centres of Vocational
+    Excellence, Capacity Building in VET and in Higher Education, Virtual Exchanges: an NGO is not an eligible applicant.
+    From the identifier and the title, in code."""
+    text = " ".join([ident or "", first(meta, "title") or "", first(meta, "callTitle") or ""])
+    up = text.upper()
+    return any(f in up for f in EDUCATION_PROVIDER_ACTIONS) or "higher education" in text.lower() or "higher-education" in text.lower()
+
+
+_EDUCATION_WORDS = ("univers", "school", "escola", "escuela", "colegio", "college", "institut", "vocational", "formación profesional",
+                    "formació professional")
+_MEMORY_WORDS = ("histor", "memor", "memòr", "remembr", "holocaust", "genocid")
+
+
+def is_education_provider(profile: dict) -> bool:
+    """University, school or VET provider: the name or the legal form says so. Only then are the EU actions meant for them shown."""
+    return any(w in f"{profile.get('name', '')} {profile.get('legal_form', '')}".lower() for w in _EDUCATION_WORDS)
+
+
+def works_on_remembrance(profile: dict) -> bool:
+    """The profile mentions history, memory or remembrance: only then are the CERV remembrance calls shown."""
+    text = " ".join(str(profile.get(k) or "") for k in ("name", "mission", "project_idea", "beneficiaries")) + " " + " ".join(profile.get("focus_areas") or [])
+    return any(w in text.lower() for w in _MEMORY_WORDS)
+
+
+def is_remembrance(ident: str) -> bool:
+    return any(f in (ident or "").upper() for f in REMEMBRANCE_ACTIONS)
 
 
 def filter_results(results: list[dict], today: date,
-                   prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, higher_education: bool = False) -> EUResult:
+                   prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, education_providers: bool = False,
+                   remembrance: bool = False) -> EUResult:
     """Apply the code filters. Each call is counted under the first filter that removes it."""
     out = EUResult(searched=len(results))
     for r in results:
@@ -240,8 +268,10 @@ def filter_results(results: list[dict], today: date,
         ident = first(meta, "identifier")
         if not programme_ok(ident, prefixes):
             out.removed["other programme (e.g. research)"] += 1
-        elif not higher_education and is_higher_education(ident, meta):
-            out.removed["higher education (for universities)"] += 1
+        elif not education_providers and is_for_education_providers(ident, meta):
+            out.removed["for universities, schools or training providers"] += 1
+        elif not remembrance and is_remembrance(ident):
+            out.removed["remembrance (history and memory projects)"] += 1
         elif official_link(r, meta) is None:
             out.removed["no official link"] += 1
         else:
@@ -292,31 +322,47 @@ def matches_keywords(call: dict, keywords: list[str]) -> bool:
     return False
 
 
-_VARIANT_ID = re.compile(r"-(?:REGION-\w+|CROSS-REGIONAL)$", re.IGNORECASE)
+_LAST_SEGMENT = re.compile(r"-(?:REGION-\w+|CROSS-REGIONAL|[A-Za-z]{1,4})$")
+MAX_VARIANT_TAIL_WORDS = 4
 
 
 def merge_regional_variants(calls: list[dict]) -> list[dict]:
-    """One line for calls that are the same action once per world region (identifier ending -REGION-n or -CROSS-REGIONAL,
-    title 'Capacity Building ...: Asia'). The first call stays (its link), with "variants" = the other titles' tails."""
-    out: list[dict] = []
-    groups: dict[str, dict] = {}
+    """One line for calls that are the same action once per region (CB-VET-CA / -WB / -SMC, VIRT-EXCH-SMC / -SSA,
+    CBHE-REGION-1 / -5a ...): same identifier apart from the last segment, same next deadline, and titles that share
+    their first words and differ only in a short tail (the region). The first call stays (its link) with "variants" =
+    the regions. Calls whose titles differ in substance (EU4H-...-PJ-01 / -02) are not merged."""
+    groups: dict[str, list[dict]] = {}
     for c in calls:
-        ident = str(c.get("id") or "")
-        if not _VARIANT_ID.search(ident):
-            out.append(c)
+        m = _LAST_SEGMENT.search(str(c.get("id") or ""))
+        key = (str(c["id"])[: m.start()] if m else str(c.get("id"))) + "|" + str(c.get("next_deadline"))
+        groups.setdefault(key, []).append(c)
+    merged: dict[str, dict] = {}
+    for key, members in groups.items():
+        if len(members) < 2:
             continue
-        key = _VARIANT_ID.sub("", ident) + "|" + str(c.get("next_deadline"))
-        if key in groups:
-            groups[key]["variants"].append(c["title"].split(": ", 1)[-1])
+        words = [re.sub(r"[:]", "", m["title"]).split() for m in members]
+        n = 0
+        while all(len(w) > n for w in words) and len({w[n].lower() for w in words}) == 1:
+            n += 1
+        tails = [" ".join(w[n:]).removeprefix("in ").strip() for w in words]
+        if n >= 3 and all(tails) and all(len(tl.split()) <= MAX_VARIANT_TAIL_WORDS for tl in tails):
+            merged[members[0]["id"]] = {**members[0], "variants": tails}
+            for m in members[1:]:
+                merged[m["id"]] = None
+    out = []
+    for c in calls:
+        if c["id"] in merged:
+            if merged[c["id"]] is not None:
+                out.append(merged[c["id"]])
         else:
-            groups[key] = {**c, "variants": [c["title"].split(": ", 1)[-1]]}
-            out.append(groups[key])
-    return [c if len(c.get("variants", [])) > 1 else {k: v for k, v in c.items() if k != "variants"} for c in out]
+            out.append(c)
+    return out
 
 
 def find_calls(keywords: str | list[str] | None, today: date | None = None, pages: int = 25,
                offline: bool = False, browse: bool = True,
-               prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, higher_education: bool = False) -> EUResult:
+               prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, education_providers: bool = False,
+               remembrance: bool = False) -> EUResult:
     """Full pipeline: one search per keyword (+ a browse of all open/forthcoming calls), merged by
     call identifier, then the code filters.
 
@@ -336,7 +382,7 @@ def find_calls(keywords: str | list[str] | None, today: date | None = None, page
         for r in search(query, pages=pages, offline=offline):
             ident = first(r.get("metadata") or {}, "identifier") or r.get("reference") or str(len(merged))
             merged.setdefault(ident, r)
-    out = filter_results(list(merged.values()), today, prefixes, higher_education)
+    out = filter_results(list(merged.values()), today, prefixes, education_providers, remembrance)
     out.queries = texts
     if kws:
         for c in out.open_calls + out.verify_calls:

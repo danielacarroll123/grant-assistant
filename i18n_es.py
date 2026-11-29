@@ -385,6 +385,7 @@ ES: dict[str, str] = {
     "not text": "no es texto",
     "empty": "vacía",
     "digit, link, email or quote": "cifra, enlace, correo o comillas",
+    "too generic for the EU search": "demasiado genérica para la búsqueda de la UE",
     "too long": "demasiado larga",
     "more than 3 words": "más de 3 palabras",
     "not plain words": "no son palabras simples",
@@ -947,8 +948,10 @@ ES: dict[str, str] = {
         "Cierra muy pronto: poco tiempo para prepararla",
     "Needs co-funding or partners: check that you can offer them":
         "Exige cofinanciación o socios: comprueba que puedes aportarlos",
-    "higher education (for universities)":
-        "educación superior (para universidades)",
+    "for universities, schools or training providers":
+        "para universidades, escuelas o centros de formación",
+    "remembrance (history and memory projects)":
+        "memoria (proyectos de historia y memoria)",
     "One call per region ({n} regional variants, same rules and deadline): {regions}. Open the official page for each region.":
         "Una convocatoria por región ({n} variantes regionales, mismas bases y plazo): {regions}. Abre la página oficial de cada región.",
 }

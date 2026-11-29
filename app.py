@@ -402,11 +402,6 @@ def matched_eu_calls(calls: list[dict]) -> list[dict]:
     return eu_portal.merge_regional_variants([c for c in calls if c.get("keyword_match") is not False])
 
 
-def is_university(profile: dict) -> bool:
-    """Higher-education calls are shown only to a university (the name or legal form says so)."""
-    return "univers" in f"{profile.get('name', '')} {profile.get('legal_form', '')}".lower()
-
-
 FEW_MATCHES = 5      # fewer open calls than this: say so instead of padding the list
 
 
@@ -1124,7 +1119,8 @@ with tab_search, guarded(mark("Search")):
             with st.spinner(t("Searching the EU Funding & Tenders Portal…")):
                 try:
                     st.session_state["eu_result"] = (
-                        eu_portal.find_calls(eu_keywords, offline=offline, higher_education=is_university(current_profile())),
+                        eu_portal.find_calls(eu_keywords, offline=offline, education_providers=eu_portal.is_education_provider(current_profile()),
+                                            remembrance=eu_portal.works_on_remembrance(current_profile())),
                         eu_portal.parse_keywords(eu_keywords))
                 except eu_portal.EUPortalError as e:
                     st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
