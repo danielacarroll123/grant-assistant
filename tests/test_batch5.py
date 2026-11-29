@@ -684,13 +684,18 @@ def eu_result(ident, title):
             "keyword_match": True, "deadlines": ["2027-02-09"]}
 
 
-def test_eu_keyword_match_is_whole_word_not_a_six_letter_stem():
-    c = {"title": "Educational tools for higher education", "call_title": "", "topics": []}
-    assert eu_portal.matches_keywords(c, ["education"])                      # the word is there
-    assert not eu_portal.matches_keywords({"title": "Educational tools", "call_title": "", "topics": []}, ["education"])
-    assert eu_portal.matches_keywords({"title": "People with disabilities", "call_title": "", "topics": []}, ["disability"])
-    assert not eu_portal.matches_keywords({"title": "Youth workers", "call_title": "", "topics": []}, ["youth work"])
-    assert eu_portal.matches_keywords({"title": "Youth work in Europe", "call_title": "", "topics": []}, ["youth work"])
+def test_eu_keyword_match_is_a_five_letter_stem_at_the_start_of_a_word():
+    def call(title, topics=()):
+        return {"title": title, "call_title": "", "topics": list(topics)}
+    assert eu_portal.matches_keywords(call("Support for disabled people"), ["disability"])         # disab...
+    assert eu_portal.matches_keywords(call("People with disabilities"), ["disability"])
+    assert eu_portal.matches_keywords(call("Inclusion through sport"), ["inclusive sport"])        # inclu... + sport
+    assert not eu_portal.matches_keywords(call("Sport events"), ["inclusive sport"])               # every word must match
+    assert not eu_portal.matches_keywords(call("Indisabled gear"), ["disability"])                 # not inside a word
+    assert not eu_portal.matches_keywords(call("Including all partners, sport"), ["inclusive sport"])
+    assert eu_portal.matches_keywords(call("Youth work in Europe"), ["youth work"])
+    assert not eu_portal.matches_keywords(call("Youth workers"), ["youth wor"])                    # 'wor' is short: whole word only
+    assert eu_portal.matches_keywords(call("x", ["Peer-to-peer mentoring schemes"]), ["peer mentoring"])
 
 
 def test_education_provider_and_remembrance_actions_are_removed_unless_the_profile_says_so():

@@ -295,16 +295,18 @@ def parse_keywords(text: str | list[str] | None) -> list[str]:
     return list(seen.values())
 
 
-def _forms(word: str) -> set[str]:
-    """The word and its simple plural / singular ('disability' = 'disabilities', 'children' stays 'children')."""
-    forms = {word, word + "s", word + "es"}
-    if word.endswith("y") and len(word) > 3:
-        forms.add(word[:-1] + "ies")
-    if word.endswith("ies"):
-        forms.add(word[:-3] + "y")
-    if word.endswith("s") and len(word) > 3:
-        forms.add(word[:-1])
-    return forms
+STEM_LETTERS = 5
+_NOT_A_STEM_MATCH = {"including", "included", "includes", "include"}      # would match every "inclu..." keyword
+
+
+def _word_matches(word: str, tokens: set[str]) -> bool:
+    """A keyword word matches a word of the call when that word STARTS with the keyword word's first 5 letters
+    ('disab' = disability, disabled, disabilities; 'inclu' = inclusion, inclusive), never in the middle of a word.
+    Words shorter than 5 letters must be the whole word (plural allowed)."""
+    if len(word) < STEM_LETTERS:
+        return bool({word, word + "s", word + "es"} & tokens)
+    stem = word[:STEM_LETTERS]
+    return any(tok.startswith(stem) and tok not in _NOT_A_STEM_MATCH for tok in tokens)
 
 
 def _tokens(text: str) -> set[str]:
@@ -312,12 +314,12 @@ def _tokens(text: str) -> set[str]:
 
 
 def matches_keywords(call: dict, keywords: list[str]) -> bool:
-    """True if every word of at least one keyword appears as a WHOLE word (plural allowed) in the call's title, call
-    title or topics. Not a prefix match: 'education' no longer matches 'educational' or 'Higher Education: Pacific' only by accident."""
+    """True if every word of at least one keyword matches a word in the call's title, call title or topics by its first
+    5 letters at the start of a word (see _word_matches)."""
     tokens = _tokens(" ".join([call["title"], call.get("call_title") or "", *call.get("topics", [])]))
     for k in keywords:
         words = k.lower().split()
-        if words and all(_forms(w) & tokens for w in words):
+        if words and all(_word_matches(w, tokens) for w in words):
             return True
     return False
 
