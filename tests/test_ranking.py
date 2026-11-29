@@ -144,7 +144,7 @@ def test_ai_cannot_override_deadline_or_link_fields(tmp_path):
             r.update({"deadline": "2099-01-01", "link": "https://evil.example", "title": "Hacked"})
         return make_response(json.dumps(rows))
     res, _ = run([bdns(1)], reply=reply, tmp=tmp_path)
-    assert set(res.rows[0]["ai"]) == {"relevance", "blocking_requirement", "next_step", "fit_score", "reason", "eligibility",
+    assert set(res.rows[0]["ai"]) == {"relevance", "thematic_link", "off_topic", "blocking_requirement", "next_step", "fit_score", "reason", "eligibility",
                                       "missing_requirements", "questions",
                                       "cofunding_needed", "cofunding_note", "consortium_needed",
                                       "grant_size_vs_budget", "size_note"}

@@ -9,7 +9,7 @@ from tests.fakes import FakeClient, make_response
 from tests.test_ranking import PROFILE
 
 
-def reply(bdns=("discapacidad", "inclusión social"), eu=("disability", "social inclusion"), ca=("discapacitat",), **k):
+def reply(bdns=("discapacidad", "inclusión social"), eu=("disability inclusion", "inclusive sport"), ca=("discapacitat",), **k):
     return make_response(json.dumps({"bdns_es": list(bdns), "bdns_ca": list(ca), "eu": list(eu)}),
                          input_tokens=400, output_tokens=60, **k)
 
@@ -24,7 +24,7 @@ def test_happy_path_and_logged_as_keywords(tmp_path):
     s, client = go(tmp_path)
     assert s.bdns_es == ["discapacidad", "inclusión social"] and s.bdns_ca == ["discapacitat"]
     assert s.bdns == ["discapacidad", "inclusión social", "discapacitat"]
-    assert s.eu == ["disability", "social inclusion"]
+    assert s.eu == ["disability inclusion", "inclusive sport"]
     assert client.n_calls == 1
     req = client.requests[0]
     assert req["model"] == "claude-haiku-5-5" and req["thinking"] == {"type": "disabled"}
@@ -38,13 +38,16 @@ def test_always_haiku_even_when_ai_model_is_sonnet(tmp_path, monkeypatch):
     assert client.requests[0]["model"] == "claude-haiku-5-5"
 
 
-def test_only_mission_focus_and_idea_are_sent(tmp_path):
-    p = {**PROFILE, "name": "SECRET-ORG-NAME", "annual_budget": 987654, "beneficiaries": "SECRET-BENEFICIARIES",
-         "funding": [{"name": "SECRET-GRANT-NAME", "amount": 5, "end": "2027-01-01"}], "region": "CATALUÑA"}
+def test_the_whole_profile_text_is_sent_but_never_the_name_the_annual_budget_or_the_funding_rows(tmp_path):
+    p = {**PROFILE, "name": "SECRET-ORG-NAME", "annual_budget": 987654, "beneficiaries": "Families in Vallès",
+         "funding": [{"name": "SECRET-GRANT-NAME", "amount": 5, "end": "2027-01-01"}], "region": "CATALUÑA",
+         "funding_needs": {"uses": ["equipment", "staff"], "amount": 800000, "note": "Buy and renovate a building"}}
     _, client = go(tmp_path, profile=p)
     sent = json.dumps(client.requests[0], ensure_ascii=False)
-    for secret in ("SECRET-ORG-NAME", "987654", "SECRET-BENEFICIARIES", "SECRET-GRANT-NAME", "CATALUÑA"):
+    for secret in ("SECRET-ORG-NAME", "987654", "SECRET-GRANT-NAME", "CATALUÑA"):
         assert secret not in sent
+    for used in ("Families in Vallès", "equipment", "staff and salaries", "800000", "Buy and renovate a building"):
+        assert used in sent
     assert "Support young people with disabilities" in sent and "Inclusive leisure" in sent and "infancia" in sent
 
 
@@ -63,7 +66,7 @@ def test_caps_are_per_language_not_combined(tmp_path):
     many = [f"tema{'abcdefghijklmnopqrstuvwxyz'[i]}" for i in range(20)]
     cat = [f"tòpic{'abcdefghijklmnopqrstuvwxyz'[i]}" for i in range(20)]
     s, _ = go(tmp_path, client=FakeClient(reply(bdns=many, ca=cat, eu=many)))
-    assert len(s.bdns_es) == 10 and len(s.bdns_ca) == 6 and len(s.eu) == 12 and len(s.bdns) == 16
+    assert len(s.bdns_es) == 10 and len(s.bdns_ca) == 6 and len(s.eu) == 5 and len(s.bdns) == 16
     assert ("temak", "over the limit") in s.dropped
 
 

@@ -131,32 +131,24 @@ def rows_for(queries, n_first, n_other=0):
     return rows
 
 
-def test_generic_searches_are_skipped_when_the_keywords_find_enough_open_calls(monkeypatch):
-    kw_queries = bdns.expand_keywords(["discapacidad"], generic=False)
-    rows = rows_for(kw_queries + list(bdns.GENERIC_QUERIES), n_first=bdns.GENERIC_MIN_OPEN)
-    calls = fake_search(monkeypatch, rows)
-    r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=date(2026, 11, 12))
-    assert len(r.open_calls) >= bdns.GENERIC_MIN_OPEN and not r.generic_used
-    assert not any(c[0] in bdns.GENERIC_QUERIES for c in calls) and set(r.queries) == {c[0] for c in calls}
-
-
-def test_generic_searches_are_added_when_there_are_few_open_calls(monkeypatch):
+def test_generic_searches_are_never_added_even_when_there_are_few_open_calls(monkeypatch):
+    """Batch 5: a short list is better than a padded one. Two open calls stay two open calls."""
     kw_queries = bdns.expand_keywords(["discapacidad"], generic=False)
     rows = rows_for(kw_queries + list(bdns.GENERIC_QUERIES), n_first=2)
     rows[(bdns.GENERIC_QUERIES[0], None)] = [{"numeroConvocatoria": 500 + j} for j in range(6)]
     calls = fake_search(monkeypatch, rows)
     r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=date(2026, 11, 12))
-    assert r.generic_used and all(g in r.queries for g in bdns.GENERIC_QUERIES)
-    assert len(r.open_calls) == 8 and r.searched == 8             # the first two plus the six new ones, no duplicates
-    first_generic = next(i for i, c in enumerate(calls) if c[0] in bdns.GENERIC_QUERIES)
-    assert all(c[0] not in bdns.GENERIC_QUERIES for c in calls[:first_generic])      # the keyword searches ran first
+    assert not any(c[0] in bdns.GENERIC_QUERIES for c in calls) and set(r.queries) == {c[0] for c in calls}
+    assert len(r.open_calls) == 2 and r.searched == 2 and not any(q in r.queries for q in bdns.GENERIC_QUERIES)
 
 
-def test_app_says_when_generic_terms_were_added(env):
-    at = start(n_calls=0)
-    at.session_state["result"] = (bdns.SearchResult(open_calls=[], searched=0, generic_used=True), ["x"], [])
-    at.run()
-    assert any("fewer than 5 open calls" in c.value for c in at.tabs[2].caption)
+def test_app_says_how_few_calls_matched_instead_of_padding(env):
+    at = start(n_calls=2)
+    assert any("Only 2 open calls matched your profile" in i.value for i in at.tabs[2].info)
+    at = start(n_calls=1)
+    assert any("Only 1 open call matched your profile" in i.value for i in at.tabs[2].info)
+    at = start(n_calls=6)
+    assert not any("matched your profile" in i.value for i in at.tabs[2].info)
 
 
 def eu_call(n, match, deadline="2027-03-01"):
@@ -166,14 +158,13 @@ def eu_call(n, match, deadline="2027-03-01"):
     return c
 
 
-def test_eu_calls_without_a_keyword_match_are_capped_at_three(env):
+def test_eu_calls_without_a_keyword_match_are_not_sent_to_the_ai(env):
     import ranking
     eus = [eu_call(i, True) for i in range(1, 4)] + [eu_call(i, False, deadline=f"2027-0{i - 2}-15") for i in range(4, 10)]
     sel = ranking.select_candidates([], eus, {}, TODAY)
     ids = [it["call"]["id"] for it in sel.items]
-    assert len(ids) == 6 and all(f"CERV-2027-{i}" in ids for i in (1, 2, 3))
-    assert ids.count("CERV-2027-4") + ids.count("CERV-2027-5") + ids.count("CERV-2027-6") == 3     # the three nearest deadlines
-    assert sel.dropped["EU call without a keyword match"] == 3
+    assert len(ids) == 3 and all(f"CERV-2027-{i}" in ids for i in (1, 2, 3))     # no programme-only padding (was: 3 extra)
+    assert sel.dropped["EU call without a keyword match"] == 6
 
 
 def test_eu_calls_are_all_kept_when_the_search_had_no_keywords():
@@ -190,6 +181,7 @@ IDS = {"c1", "c2", "c3"}
 
 
 def vrows(rows):
+    rows = [{"thematic_link": "Same subject.", **r} for r in rows]       # a call needs a named thematic link to stay relevant
     return rk.validate(json.dumps({"rankings": rows}), IDS)[0]
 
 
@@ -254,15 +246,20 @@ def ranked_app(env, score=None, integrity=None, **over):
 
 
 def test_cards_show_relevance_words_eligibility_blocking_line_and_next_step_but_no_number(env):
-    at = ranked_app(env, eligibility="not_eligible", blocking_requirement="Only for federations.", relevance="medium",
-                    next_step="Ask the body whether associations qualify.")
+    at = ranked_app(env, eligibility="unclear", relevance="medium", next_step="Ask the body whether associations qualify.")
     md = texts(at.tabs[3].markdown)
     assert "**Relevance (AI)**  \n🟡 Medium" in md
-    assert "🔴 Ineligible" in md and "Blocking requirement: Only for federations." in md
+    assert "🟡 Unverified" in md
     assert "**Next step:** Ask the body whether associations qualify." in md
     assert "/100" not in md and "AI fit score" not in texts(at.tabs[3].caption)
     at.checkbox(key="dev_view").check().run()
     assert any("AI fit score:" in c.value and "/100" in c.value for c in at.tabs[3].caption)
+
+
+def test_a_blocked_call_shows_its_blocking_line_and_why_it_is_not_recommended(env):
+    at = ranked_app(env, eligibility="not_eligible", blocking_requirement="Only for federations.", relevance="medium")
+    md = texts(at.tabs[3].markdown)
+    assert "🔴 Ineligible" in md and "Blocking requirement: Only for federations." in md and "Possibly ineligible (from the call summary, not confirmed): Only for federations." in md
 
 
 def test_eligibility_labels(env):
@@ -277,12 +274,13 @@ def test_eligible_label(env):
 
 # ---- 3.4 low relevance section, 3.5 no-strong-match banner ---------------------------------------------------------
 
-def test_low_relevance_calls_go_into_a_collapsed_section(env):
+def test_low_relevance_calls_go_into_the_collapsed_not_recommended_group(env):
     at = ranked_app(env, score=lambda i: [90, 20, 10][i])
     main = [b for b in at.tabs[3].button if b.label == "Choose this grant"]
-    ex = [e for e in at.tabs[3].expander if e.label.startswith("Low relevance")]
-    assert len(ex) == 1 and ex[0].label == "Low relevance (2)"
-    assert sum(b.label == "Choose this grant" for b in ex[0].button) == 2 and len(main) == 3     # all three exist, two are inside
+    ex = [e for e in at.tabs[3].expander if e.label.startswith("Not recommended")]
+    assert len(ex) == 1 and ex[0].label == "Not recommended (2)"
+    assert not any(b.label == "Choose this grant" for b in ex[0].button) and len(main) == 1     # not recommended = not actionable
+    assert not any(b.label == "Save to shortlist" for b in ex[0].button)
     assert "Ayudas a entidades de discapacidad 0" in texts(at.tabs[3].markdown)
     assert not any("No strong match" in w.value for w in at.tabs[3].warning)
 
@@ -290,11 +288,11 @@ def test_low_relevance_calls_go_into_a_collapsed_section(env):
 def test_banner_when_no_call_is_high_or_medium(env):
     at = ranked_app(env, score=lambda i: 10)
     warn = " ".join(w.value for w in at.tabs[3].warning)
-    assert "No strong match found for your profile" in warn
-    for alt in ("Split the project into smaller parts", "private foundations", "sponsorship", "emergency philanthropy",
-                "next edition of calls that are already closed"):
+    assert "No strong match found for your profile" in warn and "Not searched by this app, check yourself" in warn
+    for alt in ("Split the project into smaller parts", "Private foundations", "sponsorship",
+                "next edition of calls that are already closed", "IRPF 0.7%"):
         assert alt in warn
-    assert at.tabs[3].expander[0].label == "Low relevance (3)"
+    assert at.tabs[3].expander[0].label == "Not recommended (3)"
 
 
 def test_banner_also_when_the_only_good_calls_are_blocked(env):

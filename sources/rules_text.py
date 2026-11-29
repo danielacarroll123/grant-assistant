@@ -116,7 +116,7 @@ def _bdns_fields_text(detail: dict) -> str:
     return "\n".join(f"{k}: {v}" for k, v in bits if v not in (None, "", []))
 
 
-def get_bdns_rules(call: dict, language: str = "es", offline: bool = False) -> RulesText:
+def get_bdns_rules(call: dict, language: str = "es", offline: bool = False, max_chars: int = MAX_CHARS) -> RulesText:
     out = RulesText()
     try:
         detail = bdns.get_detail(str(call.get("bdns_code")), offline=offline)
@@ -134,13 +134,13 @@ def get_bdns_rules(call: dict, language: str = "es", offline: bool = False) -> R
     if offline:
         out.notes.append(t("Offline mode: the rules document was not downloaded. Check the rules yourself."))
         return out
-    key = f"bdns_{doc['id']}"
+    key = f"bdns_{doc['id']}" + ("" if max_chars == MAX_CHARS else f"_{max_chars}")   # the draft's 40,000-character text keeps its own cache
     cached = _cache_read(key)
     try:
         if cached:
             text, truncated = cached["text"], bool(cached.get("truncated"))
         else:
-            text, truncated = extract_pdf_text(_download(doc["id"]))
+            text, truncated = extract_pdf_text(_download(doc["id"]), cap=max_chars)
             _cache_write(key, {"text": text, "truncated": truncated})
     except ImportError:
         out.notes.append(t("The PDF reader (pypdf) is not installed, so the rules were not read: "
@@ -155,7 +155,7 @@ def get_bdns_rules(call: dict, language: str = "es", offline: bool = False) -> R
     out.text += f"\n\nRules document ({out.doc_name}):\n{text}"
     out.read_rules, out.truncated = True, truncated
     if truncated:
-        out.notes.append(t("Only the first {n} characters of the rules were read. Read the rest yourself.", n=f"{MAX_CHARS:,}"))
+        out.notes.append(t("Only the first {n} characters of the rules were read. Read the rest yourself.", n=f"{max_chars:,}"))
     return out
 
 
@@ -185,7 +185,9 @@ def get_eu_rules(call: dict, offline: bool = False) -> RulesText:
     return out
 
 
-def get_rules(item: dict, language: str = "es", offline: bool = False) -> RulesText:
+def get_rules(item: dict, language: str = "es", offline: bool = False, max_chars: int = MAX_CHARS) -> RulesText:
+    """max_chars: how much of the rules document is read. The draft uses the default (40,000); the eligibility check
+    reads the whole document (it then picks the relevant sections itself, see eligibility.select_sections)."""
     if item["source"] == "BDNS":
-        return get_bdns_rules(item["call"], language, offline)
+        return get_bdns_rules(item["call"], language, offline, max_chars)
     return get_eu_rules(item["call"], offline)

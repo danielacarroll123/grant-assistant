@@ -35,5 +35,8 @@
       "end": "2026-12-31"
     }
   ],
-  "lead_months": 6
+  "lead_months": 6,
+  "provinces": [
+    "Barcelona"
+  ]
 }

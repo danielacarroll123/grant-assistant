@@ -82,7 +82,7 @@ def run_one(tmp_path, reply=GOOD, rules=RULES, client=None, **kw):
     return res, client
 
 
-def test_facts_contain_only_what_the_four_points_need():
+def test_facts_contain_only_what_the_seven_points_need():
     f = el.facts(PROFILE, TODAY)
     assert f["legal_form"] == "association" and f["years_of_operation"] == 8 and f["cofunding_available_eur"] == 10000
     assert f["open_to_partners"] == "no" and f["provinces"] == ["Barcelona"] and f["municipality"] == "Moià"
@@ -208,7 +208,7 @@ def eenv(env, monkeypatch, tmp_path):
             return make_response(json.dumps(GOOD), 3000, 250)
         return make_response(ranking_json(ids_in_request(req), score=lambda i: 90 - i))
     env._reply = dispatch
-    monkeypatch.setattr(rt, "get_rules", lambda item, language="es", offline=False: RULES)
+    monkeypatch.setattr(rt, "get_rules", lambda item, language="es", offline=False, max_chars=40_000: RULES)
     return env
 
 
@@ -229,7 +229,7 @@ def test_button_appears_after_ranking_and_nothing_is_sent_before_the_click(eenv)
     assert md.count("**Eligibility in the call rules**") == 3
     assert "🟢 **Legal form:** Eligible — “las asociaciones y fundaciones sin ánimo de lucro”" in md
     assert "🔴 **Co-funding and partners:** Ineligible — “La entidad aportará como mínimo el 20% del presupuesto”" in md
-    assert "🟡 **Location:** Unverified" in md
+    assert "🟡 **Registered location:** Unverified" in md
     at.run()
     assert elig_calls(eenv) == 3                                                           # reruns never call the API
 

@@ -381,7 +381,6 @@ class SearchResult:
     removed: Counter = field(default_factory=Counter)       # reason -> count
     searched: int = 0                                       # candidates returned by the search
     queries: list[str] = field(default_factory=list)        # searches actually run (after expansion)
-    generic_used: bool = False                              # the generic NGO searches were added (few results)
 
 
 def filter_details(details: list[dict], today: date,
@@ -437,7 +436,8 @@ _TO_CA = {_norm(k): v for k, v in ES_CA.items()}
 _TO_ES = {_norm(v): k for k, v in ES_CA.items() if v != k}
 
 
-GENERIC_MIN_OPEN = 5      # the generic NGO searches are added only when the keywords find fewer open calls than this
+# Batch 5: the generic NGO searches (GENERIC_QUERIES) are never added automatically any more. Adding them "to reach 5 calls"
+# padded the list with calls that have nothing to do with the profile (the same town-council calls came back for every NGO).
 
 
 def expand_keywords(user_keywords: list[str], generic: bool = True) -> list[str]:
@@ -472,8 +472,8 @@ def find_calls(keywords: str | list[str] | None, since: date, today: date | None
     """Full pipeline: search, detail per candidate, filters.
 
     keywords: comma-separated text or a list. With expand=True each keyword also searches its
-    Spanish/Catalan counterpart, and the generic NGO searches are added. One search per query,
-    merged without duplicates.
+    Spanish/Catalan counterpart (no generic NGO searches: a short list is better than a padded one). One search per
+    query, merged without duplicates.
     No keyword: one search per id in region_ids (region-only browsing); without either, error.
     finalidad: optional theme id (e.g. 5 = social services) applied to every search.
     pages: pages of 50 per search. Details are fetched with at most MAX_WORKERS in parallel; a
@@ -518,13 +518,6 @@ def find_calls(keywords: str | list[str] | None, since: date, today: date | None
         return res
 
     result = run(searches)
-    if kws and expand and len(result.open_calls) < GENERIC_MIN_OPEN:
-        # Few open calls from the keywords alone: now (and only now) add the generic NGO searches.
-        extra = [q for q in expand_keywords(kws, generic=True) if q not in queries]
-        if extra:
-            queries = queries + extra
-            result = run([dict(keywords=k) for k in extra])
-            result.generic_used = True
     result.queries = queries
     if failed:
         result.removed["detail unavailable"] += failed

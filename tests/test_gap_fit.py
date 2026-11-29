@@ -69,7 +69,9 @@ def test_eu_with_deadline_timing_and_size_cases():
     c = eu(1)
     c.update(min_grant=None, max_grant=gap / 4)
     f = gf.assess(c, R)
-    assert "25%" in f.size and f.size_level == "info"
+    assert "25%" in f.size and f.size_level == "warn"                       # a quarter of the need: never shown as good news
+    c.update(min_grant=None, max_grant=gap * 0.75)
+    assert "75%" in gf.assess(c, R).size and gf.assess(c, R).size_level == "info"
     c.update(min_grant=gap / 2, max_grant=gap * 2)
     assert "whole gap" in gf.assess(c, R).size and gf.assess(c, R).size_level == "ok"
     c.update(min_grant=gap * 2, max_grant=gap * 3)

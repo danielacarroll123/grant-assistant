@@ -295,12 +295,12 @@ def test_expand_unknown_word_kept_and_accents_ignored():
 
 def test_find_calls_runs_the_expanded_queries(monkeypatch):
     rows = {}
-    for k in bdns.expand_keywords(["discapacidad"]):
+    for k in bdns.expand_keywords(["discapacidad"], generic=False):
         rows[(k, None)] = [{"numeroConvocatoria": 1}]
     calls = fake_search(monkeypatch, rows)
     r = bdns.find_calls("discapacidad", since=date(2026, 5, 12), today=TODAY)
     assert {c[0] for c in calls} == set(r.queries)
-    assert "discapacitat" in r.queries and "IRPF" in r.queries
+    assert "discapacitat" in r.queries and "IRPF" not in r.queries        # batch 5: no generic NGO searches, ever
     assert r.searched == 1
 
 

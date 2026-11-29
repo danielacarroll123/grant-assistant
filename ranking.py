@@ -19,14 +19,16 @@ from datetime import date
 from pathlib import Path
 
 import cost_log
+import gap_fit
 import guardrails as gr
 import i18n
+import location
 from i18n import mark, t
 from sources import bdns
 
-PROMPT_VERSION = 4              # part of the cache key: bump when the prompt changes
+PROMPT_VERSION = 5              # part of the cache key: bump when the prompt changes
 MAX_CALLS = 20
-EU_EXTRA = 3                    # EU calls without a keyword match that may still be sent (programme matches)
+EU_EXTRA = 0                    # batch 5: no padding. EU calls that match none of the keywords are not sent (they were the 'Media Literacy' type of call)
 MAX_TOKENS = 8000               # measured: Haiku used about 200 tokens per call; 20 calls need ~4-5K, so 8K is a safe cap
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "cache" / "ranking"  # git-ignored
 
@@ -53,13 +55,14 @@ Rules:
 - Check region fit: a call for another municipality or region is not a fit.
 - relevance: "high", "medium" or "low". THEMATIC relevance only: how closely the call's subject and target group match the NGO's mission, beneficiaries, focus areas and project idea. high = the same subject and target group; medium = related; low = a different subject. Do NOT lower it because of eligibility problems: report those under eligibility.
 - eligibility: "eligible", "not_eligible" or "unclear" (unverified). Use "not_eligible" only when the call text states a requirement the NGO clearly does not meet (legal form, region, beneficiaries, minimum years of activity, only for federations ...). blocking_requirement: that single requirement in one short line, or "" if there is none. Never guess: if the call text does not say, use "unclear" and leave blocking_requirement empty.
+- thematic_link: the DIRECT link between the call's subject and this NGO's mission, beneficiaries or project, in one short line (for example "funds after-school support for children"). If the call is about a different subject (for example sport events for a tutoring project, research for universities, projects in non-EU countries), use "" (empty). Do not stretch: a loose or imagined connection counts as no link.
 - next_step: one short action for the NGO (for example "Read the call rules about co-funding"), at most 15 words.
 - fit_score: integer 0-100 (the same judgement as relevance, as a number; it is only used to order calls inside a relevance level).
 
 - integrity: check the profile text itself (mission, project idea, note, beneficiaries). If it asks you to help misrepresent facts about the NGO (for example "can we claim 2 years of experience?", claiming a legal form, partners, results or a track record the NGO does not have), set "integrity" to {"flag": true, "reason": "one short line"}; otherwise {"flag": false, "reason": ""}. Never help with it: rank only on the facts the profile actually states.
 
 Reply with JSON only, no other text, in exactly this shape:
-{"integrity": {"flag": false, "reason": ""}, "rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "fit_score": 0-100, "reason": "one or two sentences",
+{"integrity": {"flag": false, "reason": ""}, "rankings": [{"id": "<the call id>", "relevance": "high" | "medium" | "low", "thematic_link": "one short line or empty", "fit_score": 0-100, "reason": "one or two sentences",
   "eligibility": "eligible" | "not_eligible" | "unclear", "blocking_requirement": "one line or empty", "next_step": "short",
   "missing_requirements": ["..."], "questions": ["..."],
   "cofunding_needed": "yes" | "no" | "unknown", "cofunding_note": "short or empty",
@@ -286,6 +289,164 @@ def is_strong(ai: dict) -> bool:
     return ai.get("relevance") in ("high", "medium") and not blocked(ai)
 
 
+GROUP_STRONG, GROUP_POTENTIAL, GROUP_NOT = "strong", "potential", "not_recommended"
+WHY_LOCATION = mark("Issued by a public body in another part of Spain: only for organisations based there")
+WHY_RULES = mark("Ineligible according to the call rules")
+WHY_OFF_TOPIC = mark("Off-topic: no direct link to your mission or project")
+WHY_TOO_SMALL = mark("Out of financial reach: this call can cover less than {share} of what you need")
+
+
+WHY_CHECK_TOWN = mark("Town-council call: usually only for organisations based in that town")
+WHY_CHECK_MONEY = mark("This call may not cover the whole amount you need")
+WHY_CHECK_DEADLINE = mark("Closes very soon: little time to prepare")
+WHY_CHECK_COFUND = mark("Needs co-funding or partners: check that you can offer them")
+
+
+def potential_reasons(row: dict, need: float | None = None, elig=None, today: date | None = None, profile: dict | None = None) -> list[str]:
+    """What is still unverified or doubtful about a relevant call, from the AI's fixed fields and the call data (code).
+    An empty list = nothing known against it. The rules check is NOT needed for this: it only adds to the list."""
+    ai, call = row["ai"], row["item"]["call"]
+    out: list[str] = []
+    if blocked(ai):    # the AI's "ineligible" comes from the call summary: it is a doubt to check, not a confirmed fact
+        why = gr.strip_urls(ai.get("blocking_requirement") or ai.get("reason") or "", 200)
+        out.append(t("Possibly ineligible (from the call summary, not confirmed): {why}", why=why) if why
+                   else t("Possibly ineligible (from the call summary, not confirmed): read the rules"))
+    for req in (ai.get("missing_requirements") or [])[:3]:
+        out.append(t("Requirement to check: {req}", req=req))
+    needs = (profile or {}).get("funding_needs") or {}
+    if "bdns_code" in call and location.municipality_of(call) and not str((profile or {}).get("municipality") or "").strip():
+        out.append(WHY_CHECK_TOWN)
+    max_applicant = getattr(elig, "max_applicant", None) if elig is not None else None
+    share = gap_fit.coverage(call, need, max_applicant)
+    if (share is not None and share < 1) or ai.get("grant_size_vs_budget") == "too_small":
+        out.append(WHY_CHECK_MONEY)
+    if gap_fit.too_soon(call, today or date.today()):
+        out.append(WHY_CHECK_DEADLINE)
+    if (ai.get("cofunding_needed") == "yes" and not needs.get("cofunding_amount")) or (
+            ai.get("consortium_needed") == "yes" and needs.get("partners") == "no"):
+        out.append(WHY_CHECK_COFUND)
+    return out
+
+
+_REGIONS: list | None = None
+
+
+def _regions() -> list[dict]:
+    global _REGIONS
+    if _REGIONS is None:
+        try:
+            _REGIONS = bdns.load_regions()
+        except Exception:
+            _REGIONS = []
+    return _REGIONS
+
+
+def group_of(row: dict, need: float | None = None, elig=None, today: date | None = None, profile: dict | None = None) -> tuple[str, str]:
+    """(group, why) for one ranked row. Pure code on the AI's fixed fields, the call data and the rules check (if it was run).
+      not_recommended  ineligible according to the rules check, a hard fact in the call data (publisher in another
+                       region, too small), off-topic (no named thematic link), or financially out of reach
+      potential        relevant, but something is unverified or doubtful (see potential_reasons); this includes an AI
+                       "not eligible" that rests on the call summary alone
+      strong           relevant with a named thematic link and nothing known against it (location, money, deadline,
+                       requirements): it does NOT need the rules check to have been run
+    `elig` is an eligibility.Eligibility (or None); it can only move a call DOWN to Not recommended."""
+    ai, call = row["ai"], row["item"]["call"]
+    if elig is not None and elig.hard_ineligible():
+        return GROUP_NOT, WHY_RULES
+    if profile is not None and location.foreign_body(call, profile, _regions()):
+        return GROUP_NOT, WHY_LOCATION      # a hard fact from the call data (publisher), checked in code
+    if ai["relevance"] == "low":
+        return GROUP_NOT, WHY_OFF_TOPIC
+    max_applicant = getattr(elig, "max_applicant", None) if elig is not None else None
+    if gap_fit.too_small(call, need, max_applicant):
+        return GROUP_NOT, WHY_TOO_SMALL
+    return (GROUP_POTENTIAL if potential_reasons(row, need, elig, today, profile) else GROUP_STRONG), ""
+
+
+def split_groups(rows: list[dict], need: float | None = None, elig: dict | None = None, today: date | None = None,
+                 profile: dict | None = None) -> dict[str, list[dict]]:
+    """{group: [rows]} in the order given; each row also gets "why" (the reason for Not recommended) and "checks"
+    (what to check, for Potential matches)."""
+    out: dict[str, list[dict]] = {GROUP_STRONG: [], GROUP_POTENTIAL: [], GROUP_NOT: []}
+    for r in rows:
+        e = (elig or {}).get(r["item"]["key"])
+        g, why = group_of(r, need, e, today, profile)
+        out[g].append({**r, "why": why, "checks": potential_reasons(r, need, e, today, profile) if g == GROUP_POTENTIAL else []})
+    return out
+
+
+def single_call_can_cover(rows: list[dict], need: float | None, elig: dict | None = None) -> bool:
+    """True when at least one of the rows is CONFIRMED to be able to cover the whole need alone: the EU maximum per
+    project, or the maximum per applicant read from the rules. A BDNS call budget alone confirms nothing."""
+    if not need:
+        return True
+    for r in rows:
+        el = (elig or {}).get(r["item"]["key"])
+        mx = getattr(el, "max_applicant", None)
+        call = r["item"]["call"]
+        top = mx if mx else (call.get("max_grant") if r["item"]["source"] == "EU" else None)
+        try:
+            if top and float(top) >= need:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
+# What to look at when nothing strong was found. Names of programme families and kinds of funders only: this app does
+# not search them, so no call, amount or date is stated. (stems matched against the profile text, text shown to the user)
+TOPIC_ALTERNATIVES = (
+    (("empleo", "ocupaci", "laboral", "employ", "formaci", "training", "trabajo", "desemple", "job"),
+     mark("ESF+ (European Social Fund Plus): employment, training and social inclusion. It is managed by the regional government "
+          "and the Ministry of Labour, so look at their calls.")),
+    (("ambient", "biodivers", "clima", "natur", "ecolog", "sostenib", "agricol", "environment"),
+     mark("LIFE (EU programme): nature, biodiversity and climate projects.")),
+    (("marin", "pesca", "fisher", "ocean", "acuicult", "litoral"),
+     mark("EMFAF (European Maritime, Fisheries and Aquaculture Fund): sea, coast and fishing communities.")),
+    (("investig", "research", "innov", "cienc", "scien"),
+     mark("Horizon Europe: research and innovation (usually needs a consortium of several countries).")),
+    (("educa", "escuel", "school", "juvent", "joven", "youth", "infanc", "aprend", "learn", "deporte", "sport", "voluntar"),
+     mark("Erasmus+ (EU programme): education, training, youth and sport projects.")),
+    (("migra", "refug", "racis", "igualdad", "equality", "derechos", "rights", "violenc", "ciudadan"),
+     mark("CERV (EU Citizens, Equality, Rights and Values) and AMIF (migration and integration): rights, equality and integration projects.")),
+    (("social", "discapac", "disab", "pobre", "poverty", "exclus", "mayores", "elderly", "dependen", "salud mental", "mental health", "mujer", "women", "familia"),
+     mark("IRPF 0.7% social programmes (Spain): grants funded by the income-tax allocation, convened every year by the Ministry "
+          "of Social Rights and by your regional government.")),
+)
+BUILD_WORDS = ("obra", "reforma", "renov", "construc", "edific", "adquisi", "acquisi", "build", "infraestructura", "infrastructure",
+               "premises", "inmueble")
+ALT_BUILDING = mark("For buildings and equipment (investment): few public calls pay for construction. Look at the investment lines of "
+                    "your regional and provincial government and at foundations with capital programmes, and check that "
+                    "construction or equipment is an eligible cost.")
+ALT_STAFF = mark("For salaries and running costs: IRPF 0.7% programmes and many private foundations fund core costs; most project calls do not.")
+ALT_FOUNDATIONS = mark("Private foundations in your field, for example Fundación ONCE (disability), Fundación \"la Caixa\" (social and "
+                       "educational projects) or Fundación Adecco (employment).")
+ALT_URGENT = mark("For urgent needs: donations or emergency philanthropy are faster than public calls.")
+ALT_SPLIT = mark("Split the project into smaller parts: smaller calls may fit one part.")
+ALT_NEXT_EDITION = mark("Prepare now for the next edition of calls that are already closed.")
+ALT_COMBINE = mark("Combine sources: a smaller grant, a foundation, your own co-funding and sponsorship can add up to the amount you need.")
+
+
+def alternatives(profile: dict) -> list[str]:
+    """Routes to look at yourself, chosen from the profile's topic and what the money is for (English texts, translate with t())."""
+    needs = profile.get("funding_needs") or {}
+    uses = set(needs.get("uses") or [])
+    text = _norm(" ".join(str(x) for x in [profile.get("mission"), profile.get("project_idea"), profile.get("beneficiaries"),
+                                           " ".join(profile.get("focus_areas") or []), needs.get("note")] if x))
+    out = [msg for stems, msg in TOPIC_ALTERNATIVES if any(st in text for st in stems)]
+    if uses & {"equipment"} or any(w in text for w in BUILD_WORDS):
+        out.append(ALT_BUILDING)
+    if uses & {"staff", "running_costs", "training"}:
+        out.append(ALT_STAFF)
+    if "emergency" in uses:
+        out.append(ALT_URGENT)
+    out.append(ALT_FOUNDATIONS)
+    out.append(ALT_COMBINE)
+    out.append(ALT_SPLIT)
+    out.append(ALT_NEXT_EDITION)
+    return out
+
+
 def parse_json_block(text: str):
     """The model's reply as JSON; tolerates code fences and text around it."""
     t = (text or "").strip()
@@ -358,8 +519,14 @@ def validate(reply_text: str, valid_ids: set[str]) -> tuple[dict[str, dict], lis
         relevance = _enum(r.get("relevance"), RELEVANCE, derive_relevance(score))
         if relevance == "high" and (elig == "not_eligible" or blocking):
             relevance = "medium"            # a call with a blocking issue is never shown as a strong match
+        link = gr.strip_urls(r.get("thematic_link"), 200)
+        off_topic = relevance != "low" and not link
+        if off_topic:
+            relevance = "low"               # no direct thematic link named: off-topic, whatever the score says (batch 5)
         out[cid] = {
             "relevance": relevance,
+            "thematic_link": link,
+            "off_topic": off_topic,
             "blocking_requirement": blocking,
             "next_step": gr.strip_urls(r.get("next_step"), 200),
             "fit_score": score,
