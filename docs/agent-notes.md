@@ -638,3 +638,6 @@ Run A2: identical profile and settings as A ("specific project", partners "maybe
 
 ### Follow-up 5 to batch 5 (29 Nov 2026, EU match loosened)
 Whole-word matching gave 1 match for the example profile; it is now a 5-letter stem at the START of a word: every word of a keyword must match a word of the title, call title or tags that starts with its first 5 letters ("disab" = disability / disabled, "inclu" = inclusion / inclusive; never inside a word; words under 5 letters must be whole; "including" is excluded). The deny-list and the generic-word filter are unchanged. Example profile (cached keywords): 6 matches, 13 listed under "match none of your keywords".
+
+### No sidebar (29 Nov 2026)
+The sidebar is gone. The language switch stays at the top right of the page. "Advanced settings" is a collapsed expander at the bottom of the page with the offline switch, the Developer view switch and the connection check (and, in the Developer view, the AI key / model line). The two switches keep their keys; the page reads their values from the session at the top of the script.

@@ -102,10 +102,9 @@ def test_costs_tab_tables_convert_to_arrow_without_streamlit_repairing_them(env,
     assert not [r for r in caplog.records if "Arrow" in r.getMessage()], "a table column mixes types"
 
 
-def test_search_settings_are_in_the_search_tab_not_the_sidebar(env):
+def test_search_settings_are_in_the_search_tab_and_there_is_no_sidebar(env):
     at = start()
-    assert not any(w.key == "search_regions" for w in at.sidebar.multiselect)
-    assert not at.sidebar.slider and not at.sidebar.number_input and not at.sidebar.selectbox
-    assert at.sidebar.checkbox(key="offline_mode") is not None
+    assert not at.sidebar.checkbox and not at.sidebar.multiselect and not at.sidebar.button and not at.sidebar.header
+    assert at.checkbox(key="offline_mode") is not None and at.checkbox(key="dev_view") is not None   # Advanced settings, bottom of the page
     assert at.tabs[2].expander[0].label.startswith("Search settings")
     assert at.multiselect(key="search_regions").value == ["CATALUÑA"]     # pre-filled from the profile

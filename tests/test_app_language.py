@@ -74,12 +74,12 @@ def all_text(at) -> list[str]:
     return out
 
 
-def test_english_is_the_default_and_the_sidebar_is_advanced_settings(env):
+def test_english_is_the_default_and_advanced_settings_are_at_the_bottom_not_in_a_sidebar(env):
     at = start()
     assert at.radio(key="ui_lang").value == "en" and not at.exception
     assert [t.label for t in at.tabs][:3] == ["1 · Profile", "2 · Funding needs", "3 · Search"]
-    assert any(h.value == "Advanced settings" for h in at.sidebar.header)
-    assert "initial_sidebar_state=\"collapsed\"" in Path(APP).read_text(encoding="utf-8")
+    assert [e.label for e in at.expander][-1] == "Advanced settings" and not at.sidebar.header
+    assert "st.sidebar" not in Path(APP).read_text(encoding="utf-8").replace("no sidebar", "")
 
 
 def test_switching_to_spanish_translates_tabs_cards_and_messages_without_a_crash(env):
@@ -87,7 +87,7 @@ def test_switching_to_spanish_translates_tabs_cards_and_messages_without_a_crash
     assert not at.exception and at.radio(key="ui_lang").value == "es"
     assert [t.label for t in at.tabs] == ["1 · Perfil", "2 · Necesidades de financiación", "3 · Búsqueda", "4 · Priorizar",
                                           "5 · Borrador"]
-    assert any(h.value == "Ajustes avanzados" for h in at.sidebar.header)
+    assert [e.label for e in at.expander][-1] == "Ajustes avanzados"
     text = " ".join(all_text(at))
     for fragment in ("Encaje con tu necesidad de financiación", "convocatoria(s) abierta(s)", "Estimación: fecha límite + tu plazo de cobro; no es una garantía."):
         assert fragment in text, fragment
