@@ -42,7 +42,7 @@ streamlit run app.py
   Catalonia) can be loaded from the Profile tab.
 - **Search works without a key.** Keywords, ranking, eligibility check, draft and profile-from-PDF need `ANTHROPIC_API_KEY`
   (your own key from console.anthropic.com). `.env` is git-ignored; never commit it.
-- BDNS or the EU portal down, or no internet? Tick **Use saved sample data (offline)** in the sidebar. It is a snapshot, so its
+- BDNS or the EU portal down, or no internet? Tick **Use saved sample data (offline)** under **Advanced settings** (the collapsed box at the bottom of the page). It is a snapshot, so its
   calls are mostly closed.
 - **Tests** (641, none calls the real API, about 2 minutes):
   ```bash

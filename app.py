@@ -33,7 +33,7 @@ import ranking
 from i18n import mark, t
 from sources import bdns, eu_portal, rules_text
 
-st.set_page_config(page_title="Grant Finder", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Grant Finder", layout="wide")
 
 online.load_secrets_into_env()
 ONLINE = online.is_online()
@@ -748,35 +748,19 @@ def after_new_ranking(rr) -> None:
         st.session_state[k] = [x for x in st.session_state.get(k) or [] if x in keys]
 
 
-with st.sidebar:
-    st.header(t("Advanced settings"))
-    offline = st.checkbox(t("Use saved sample data (offline)"), value=False, key="offline_mode",
-                          help=t("Always the saved 'discapacidad' sample, no internet needed. Use it if BDNS or the EU "
-                                 "portal cannot be reached."))
-    try:
-        regs = communities(offline)
-    except bdns.BDNSError as e:
-        regs = []
-        st.error(t("Could not load the region list. {error}", error=e))
-    reg_names = {r["name"]: r for r in regs}
-    DEV = st.checkbox(t("Developer view"), value=False, key="dev_view",
-                      help=t("Shows technical details: AI model, tokens, cost per run, spending limits and the Costs tab."))
-    if "search_regions" not in st.session_state:
-        st.session_state["search_regions"] = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
-    st.session_state["search_regions"] = [r for r in st.session_state["search_regions"] if r in reg_names]
-    with st.expander(t("Connections")):
-        st.button(t("Check connections"), on_click=run_connection_check,
-                  help=t("Tests, from the place where this app runs, whether BDNS and the EU portal answer."))
-        conn = st.session_state.get("conn")
-        if conn:
-            for name, (ok, msg, secs) in conn.items():
-                (st.success if ok else st.error)(f"{name}: {msg} ({secs:.1f} s)")
-            if not all(ok for ok, _, _ in conn.values()):
-                st.info(t("Something is not reachable. You can keep working with the saved sample data, or try again later."))
-                st.button(t("Use the saved sample data"), on_click=use_sample_data, key="sample_from_check")
-        if DEV:
-            st.caption(t("AI key: ") + (t("found") if os.environ.get("ANTHROPIC_API_KEY") else t("NOT found (AI steps will not work)"))
-                       + t(" · model: {model}", model=model_label()))
+# The two switches live in the "Advanced settings" expander at the bottom of the page; their values are read here, from the
+# session, so the whole page can use them (the widgets keep the same keys).
+offline = bool(st.session_state.get("offline_mode", False))
+DEV = bool(st.session_state.get("dev_view", False))
+try:
+    regs = communities(offline)
+except bdns.BDNSError as e:
+    regs = []
+    st.error(t("Could not load the region list. {error}", error=e))
+reg_names = {r["name"]: r for r in regs}
+if "search_regions" not in st.session_state:
+    st.session_state["search_regions"] = ["CATALUÑA"] if "CATALUÑA" in reg_names else []
+st.session_state["search_regions"] = [r for r in st.session_state["search_regions"] if r in reg_names]
 
 
 st.title("Grant Finder")
@@ -1539,3 +1523,25 @@ if DEV:
                            mime="text/csv")
         if ONLINE:
             st.caption(t("Online, this log lives on the server and starts again if the server restarts."))
+
+
+# ---------------------------------------------------------------------- advanced settings (bottom of the page)
+with st.expander(t("Advanced settings"), expanded=False):
+    st.checkbox(t("Use saved sample data (offline)"), value=False, key="offline_mode",
+                help=t("Always the saved 'discapacidad' sample, no internet needed. Use it if BDNS or the EU "
+                       "portal cannot be reached."))
+    st.checkbox(t("Developer view"), value=False, key="dev_view",
+                help=t("Shows technical details: AI model, tokens, cost per run, spending limits and the Costs tab."))
+    st.markdown("**" + t("Connections") + "**")
+    st.button(t("Check connections"), on_click=run_connection_check,
+              help=t("Tests, from the place where this app runs, whether BDNS and the EU portal answer."))
+    conn = st.session_state.get("conn")
+    if conn:
+        for name, (ok, msg, secs) in conn.items():
+            (st.success if ok else st.error)(f"{name}: {msg} ({secs:.1f} s)")
+        if not all(ok for ok, _, _ in conn.values()):
+            st.info(t("Something is not reachable. You can keep working with the saved sample data, or try again later."))
+            st.button(t("Use the saved sample data"), on_click=use_sample_data, key="sample_from_check")
+    if DEV:
+        st.caption(t("AI key: ") + (t("found") if os.environ.get("ANTHROPIC_API_KEY") else t("NOT found (AI steps will not work)"))
+                   + t(" · model: {model}", model=model_label()))

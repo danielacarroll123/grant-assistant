@@ -73,7 +73,7 @@ def test_connection_check_when_all_is_well_shows_no_warning(env, monkeypatch):
     assert len(at.success) >= 2 and not any("not reachable" in i.value for i in at.info)
 
 
-def test_the_sidebar_says_whether_the_ai_key_is_there(env, monkeypatch):
+def test_advanced_settings_say_whether_the_ai_key_is_there(env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not any("AI key" in c.value for c in at.caption)       # Developer view only
