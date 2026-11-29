@@ -54,6 +54,6 @@ Conclusion of both testers: the fixes improved how the app explains and calculat
 - Grants on offer change between test dates, so scores are not fully comparable.
 - Safety & Guardrails is scored only in some scenarios.
 - The LLM judge and the app use models from the same provider.
-- The full scoring sheets are not in the repo: they are in the team's shared testing spreadsheet, linked below (view only).
+- The full scoring sheets are not in the repo: they are in the team's shared testing spreadsheet, linked below.
 
 Full scoring sheets (view only): https://docs.google.com/spreadsheets/d/1KoIYoiGq0DQFLUWub6LIbdCNf2auwOBYluxGjVARGvs/edit?usp=sharing
