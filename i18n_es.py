@@ -947,4 +947,8 @@ ES: dict[str, str] = {
         "Cierra muy pronto: poco tiempo para prepararla",
     "Needs co-funding or partners: check that you can offer them":
         "Exige cofinanciación o socios: comprueba que puedes aportarlos",
+    "higher education (for universities)":
+        "educación superior (para universidades)",
+    "One call per region ({n} regional variants, same rules and deadline): {regions}. Open the official page for each region.":
+        "Una convocatoria por región ({n} variantes regionales, mismas bases y plazo): {regions}. Abre la página oficial de cada región.",
 }

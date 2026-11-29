@@ -399,7 +399,12 @@ def show_ranked(row: dict, actionable: bool = True) -> None:
 
 def matched_eu_calls(calls: list[dict]) -> list[dict]:
     """EU calls that match the keywords (or all of them when the search had no keywords). The others are only listed."""
-    return [c for c in calls if c.get("keyword_match") is not False]
+    return eu_portal.merge_regional_variants([c for c in calls if c.get("keyword_match") is not False])
+
+
+def is_university(profile: dict) -> bool:
+    """Higher-education calls are shown only to a university (the name or legal form says so)."""
+    return "univers" in f"{profile.get('name', '')} {profile.get('legal_form', '')}".lower()
 
 
 FEW_MATCHES = 5      # fewer open calls than this: say so instead of padding the list
@@ -416,6 +421,9 @@ def show_eu_call(c: dict, deadline_note: str) -> None:
     with st.container(border=True):
         st.markdown(f"**{c['title'] or t('(no title)')}**")
         show_source("EU")
+        if len(c.get("variants", [])) > 1:
+            st.caption(t("One call per region ({n} regional variants, same rules and deadline): {regions}. Open the official page for each region.",
+                         n=len(c["variants"]), regions=", ".join(c["variants"])))
         cols = st.columns(4)
         cols[0].markdown(t("**Deadline**") + f"  \n{deadline_note}")
         cols[1].markdown(t("**Programme**") + f"  \n{c['programme']}")
@@ -1116,7 +1124,8 @@ with tab_search, guarded(mark("Search")):
             with st.spinner(t("Searching the EU Funding & Tenders Portal…")):
                 try:
                     st.session_state["eu_result"] = (
-                        eu_portal.find_calls(eu_keywords, offline=offline), eu_portal.parse_keywords(eu_keywords))
+                        eu_portal.find_calls(eu_keywords, offline=offline, higher_education=is_university(current_profile())),
+                        eu_portal.parse_keywords(eu_keywords))
                 except eu_portal.EUPortalError as e:
                     st.session_state["eu_error"] = str(e)  # the Spanish results stay visible
 
@@ -1136,7 +1145,9 @@ with tab_search, guarded(mark("Search")):
     if "result" in st.session_state:
         res, kws, chosen_regions = st.session_state["result"]
         what = ", ".join(kws) if kws else t("all topics")
-        st.subheader(t("{n} open calls", n=len(res.open_calls)))
+        main_calls, other_calls = split_by_location(res.open_calls)
+        main_verify, other_verify = split_by_location(res.verify_calls)       # the province filter applies to this list too
+        st.subheader(t("{n} open calls", n=len(main_calls)))
         st.caption(t("Region: {regions} + national. {found} calls found by the search, {removed} removed by the filters.",
                      regions=", ".join(chosen_regions) or t("national only"), found=res.searched,
                      removed=sum(res.removed.values())))
@@ -1151,8 +1162,6 @@ with tab_search, guarded(mark("Search")):
         elif not res.open_calls and not res.verify_calls:
             st.info(t("Nothing left after filtering. Try other keywords, a wider region or more pages."))
 
-        main_calls, other_calls = split_by_location(res.open_calls)
-        main_verify, other_verify = split_by_location(res.verify_calls)       # the province filter applies to this list too
         for c in gap_fit.sort_calls(main_calls, search_sort, result):
             show_call(c, f"{c['end_date']}")
         if other_calls or other_verify:
@@ -1191,7 +1200,7 @@ with tab_search, guarded(mark("Search")):
         if not eu_res.open_calls and not eu_res.verify_calls:
             st.info(t("No open EU calls left after filtering. Try other keywords."))
         eu_matched = matched_eu_calls(eu_res.open_calls)
-        eu_other = [c for c in eu_res.open_calls if c not in eu_matched]
+        eu_other = [c for c in eu_res.open_calls if c.get("keyword_match") is False]
         st.subheader(t("{n} open EU calls", n=len(eu_matched)))
         for c in gap_fit.sort_calls(eu_matched, search_sort, result):
             more = [d for d in c["deadlines"] if d > c["next_deadline"]]

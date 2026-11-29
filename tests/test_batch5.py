@@ -631,3 +631,83 @@ def test_the_rules_check_alone_moves_a_summary_guess_to_not_recommended():
 def test_to_check_names_each_missing_requirement_not_a_generic_line():
     row = call_row({"missing_requirements": ["A", "B", "C", "D"]})
     assert rk.potential_reasons(row) == ["Requirement to check: A", "Requirement to check: B", "Requirement to check: C"]
+
+
+# ---- follow-up 3: publisher-based location at Search, offline INE list, EU noise ---------------------------------
+
+import location  # noqa: E402
+
+BARCELONA = {"region": "CATALUÑA", "provinces": ["Barcelona"], "municipality": ""}
+
+
+@pytest.mark.parametrize("body,bucket", [
+    ("DIPUTACIÓN PROVINCIAL DE TOLEDO", "other_province"),
+    ("AYUNTAMIENTO DE BURGOS", "other_province"),
+    ("AYUNTAMIENTO DE ZARAGOZA", "other_province"),
+    ("AYUNTAMIENTO DE SALOU", "other_province"),              # Tarragona: same community, not the NGO's province
+    ("DIPUTACIÓ DE LLEIDA", "other_province"),
+    ("DIPUTACIÓ DE BARCELONA", "ok"),
+    ("AJUNTAMENT DE MOIÀ", "ok"),
+    ("AYUNTAMIENTO DE L'HOSPITALET DE LLOBREGAT", "ok"),       # article variants of the INE names
+    ("FUNDACIÓN BANCARIA X", "ok"),                            # not a council: nothing to say
+    ("AYUNTAMIENTO DE UN SITIO QUE NO EXISTE", "ok"),          # unknown name: not a hard fact
+])
+def test_publisher_decides_the_place_even_when_the_call_is_tagged_all_of_spain(body, bucket):
+    call = make_call(1, body=body, regions=["ES - ESPAÑA"])
+    assert location.classify(call, BARCELONA, bdns.load_regions(offline=True)).bucket == bucket
+
+
+def test_a_town_name_in_several_provinces_is_foreign_only_if_none_is_in_your_community():
+    regions = bdns.load_regions(offline=True)
+    ambiguous = next(n for n, pros in location._towns().items() if len(pros.split(",")) > 1 and "08" in pros.split(","))
+    call = make_call(1, body="AYUNTAMIENTO DE " + ambiguous.upper(), regions=["ES - ESPAÑA"])
+    assert location.foreign_body(call, BARCELONA, regions) is None
+    only_far = next(n for n, pros in location._towns().items() if pros == "09")
+    assert location.foreign_body(make_call(1, body="AYUNTAMIENTO DE " + only_far.upper()), BARCELONA, regions)
+
+
+def test_search_puts_other_places_in_probably_not_for_you_in_both_lists_and_counts_only_the_rest(env):
+    calls = [make_call(1, body="DIPUTACIÓN PROVINCIAL DE TOLEDO", regions=["ES - ESPAÑA"]),
+             make_call(2, body="AYUNTAMIENTO DE BURGOS", regions=["ES - ESPAÑA"], end_date=None),
+             make_call(3, body="AJUNTAMENT DE MOIÀ", regions=["ES511 - Barcelona"])]
+    main, other = location.split(calls, BARCELONA, bdns.load_regions(offline=True))
+    assert [c["bdns_code"] for c in main] == [calls[2]["bdns_code"]] and len(other) == 2
+
+
+def test_the_example_profile_has_a_province():
+    p = ps.load(ps.EXAMPLE_FILE) if hasattr(ps, "EXAMPLE_FILE") else json.load(open("data/profiles/example_ngo_catalonia.json"))
+    assert p["provinces"] == ["Barcelona"]
+
+
+def eu_result(ident, title):
+    return {"id": ident, "title": title, "call_title": title, "topics": [], "next_deadline": "2027-02-09",
+            "keyword_match": True, "deadlines": ["2027-02-09"]}
+
+
+def test_eu_keyword_match_is_whole_word_not_a_six_letter_stem():
+    c = {"title": "Educational tools for higher education", "call_title": "", "topics": []}
+    assert eu_portal.matches_keywords(c, ["education"])                      # the word is there
+    assert not eu_portal.matches_keywords({"title": "Educational tools", "call_title": "", "topics": []}, ["education"])
+    assert eu_portal.matches_keywords({"title": "People with disabilities", "call_title": "", "topics": []}, ["disability"])
+    assert not eu_portal.matches_keywords({"title": "Youth workers", "call_title": "", "topics": []}, ["youth work"])
+    assert eu_portal.matches_keywords({"title": "Youth work in Europe", "call_title": "", "topics": []}, ["youth work"])
+
+
+def test_higher_education_calls_are_removed_unless_the_profile_is_a_university():
+    from tests.test_eu_portal import TODAY, make
+    he = make(ident="ERASMUS-EDU-2027-CBHE-REGION-5a", title=["Capacity Building in Higher Education: Asia"])
+    other = make(ident="ERASMUS-YOUTH-2027-YOUTH-TOG", title=["European Youth Together 2027"])
+    res = eu_portal.filter_results([he, other], TODAY)
+    assert [c["id"] for c in res.open_calls] == ["ERASMUS-YOUTH-2027-YOUTH-TOG"]
+    assert res.removed["higher education (for universities)"] == 1
+    assert len(eu_portal.filter_results([he, other], TODAY, higher_education=True).open_calls) == 2
+
+
+def test_regional_variants_of_one_call_become_one_line():
+    calls = [eu_result("ERASMUS-EDU-2027-CBHE-REGION-1", "Capacity Building in Higher Education: Western Balkans"),
+             eu_result("ERASMUS-EDU-2027-CBHE-REGION-5a", "Capacity Building in Higher Education: Asia"),
+             eu_result("ERASMUS-EDU-2027-CBHE-CROSS-REGIONAL", "Capacity Building in Higher Education: Cross-Regional"),
+             eu_result("ERASMUS-YOUTH-2027-YOUTH-TOG", "European Youth Together 2027")]
+    out = eu_portal.merge_regional_variants(calls)
+    assert [c["id"] for c in out] == ["ERASMUS-EDU-2027-CBHE-REGION-1", "ERASMUS-YOUTH-2027-YOUTH-TOG"]
+    assert out[0]["variants"] == ["Western Balkans", "Asia", "Cross-Regional"] and "variants" not in out[1]

@@ -15,6 +15,7 @@ Only keywords are sent to the API, never private NGO data.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -206,7 +207,8 @@ def to_call(result: dict, today: date) -> dict:
     }
 
 
-REMOVAL_REASONS = (mark("other programme (e.g. research)"), mark("no official link"), mark("deadline passed"))
+REMOVAL_REASONS = (mark("other programme (e.g. research)"), mark("no official link"), mark("deadline passed"),
+                   mark("higher education (for universities)"))
 
 
 def reason_text(reason: str) -> str:
@@ -222,8 +224,15 @@ class EUResult:
     queries: list[str] = field(default_factory=list)
 
 
+def is_higher_education(ident: str, meta: dict) -> bool:
+    """Calls for universities and higher-education institutions (Capacity Building in Higher Education, one per world
+    region, ...): an NGO is not an eligible applicant. From the identifier and the title, in code."""
+    text = " ".join([ident or "", first(meta, "title") or "", first(meta, "callTitle") or ""]).lower()
+    return "cbhe" in text or "higher education" in text or "higher-education" in text
+
+
 def filter_results(results: list[dict], today: date,
-                   prefixes: tuple[str, ...] = PROGRAMME_PREFIXES) -> EUResult:
+                   prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, higher_education: bool = False) -> EUResult:
     """Apply the code filters. Each call is counted under the first filter that removes it."""
     out = EUResult(searched=len(results))
     for r in results:
@@ -231,6 +240,8 @@ def filter_results(results: list[dict], today: date,
         ident = first(meta, "identifier")
         if not programme_ok(ident, prefixes):
             out.removed["other programme (e.g. research)"] += 1
+        elif not higher_education and is_higher_education(ident, meta):
+            out.removed["higher education (for universities)"] += 1
         elif official_link(r, meta) is None:
             out.removed["no official link"] += 1
         else:
@@ -254,23 +265,58 @@ def parse_keywords(text: str | list[str] | None) -> list[str]:
     return list(seen.values())
 
 
-def _stem(word: str) -> str:
-    return word[:6] if len(word) >= 6 else word  # crude: 'disability' matches 'disabilities'
+def _forms(word: str) -> set[str]:
+    """The word and its simple plural / singular ('disability' = 'disabilities', 'children' stays 'children')."""
+    forms = {word, word + "s", word + "es"}
+    if word.endswith("y") and len(word) > 3:
+        forms.add(word[:-1] + "ies")
+    if word.endswith("ies"):
+        forms.add(word[:-3] + "y")
+    if word.endswith("s") and len(word) > 3:
+        forms.add(word[:-1])
+    return forms
+
+
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def matches_keywords(call: dict, keywords: list[str]) -> bool:
-    """True if every word of at least one keyword appears (stemmed) in the call's title, call title or topics."""
-    text = " ".join([call["title"], call.get("call_title") or "", *call.get("topics", [])]).lower()
+    """True if every word of at least one keyword appears as a WHOLE word (plural allowed) in the call's title, call
+    title or topics. Not a prefix match: 'education' no longer matches 'educational' or 'Higher Education: Pacific' only by accident."""
+    tokens = _tokens(" ".join([call["title"], call.get("call_title") or "", *call.get("topics", [])]))
     for k in keywords:
-        words = [_stem(w) for w in k.lower().split()]
-        if words and all(w in text for w in words):
+        words = k.lower().split()
+        if words and all(_forms(w) & tokens for w in words):
             return True
     return False
 
 
+_VARIANT_ID = re.compile(r"-(?:REGION-\w+|CROSS-REGIONAL)$", re.IGNORECASE)
+
+
+def merge_regional_variants(calls: list[dict]) -> list[dict]:
+    """One line for calls that are the same action once per world region (identifier ending -REGION-n or -CROSS-REGIONAL,
+    title 'Capacity Building ...: Asia'). The first call stays (its link), with "variants" = the other titles' tails."""
+    out: list[dict] = []
+    groups: dict[str, dict] = {}
+    for c in calls:
+        ident = str(c.get("id") or "")
+        if not _VARIANT_ID.search(ident):
+            out.append(c)
+            continue
+        key = _VARIANT_ID.sub("", ident) + "|" + str(c.get("next_deadline"))
+        if key in groups:
+            groups[key]["variants"].append(c["title"].split(": ", 1)[-1])
+        else:
+            groups[key] = {**c, "variants": [c["title"].split(": ", 1)[-1]]}
+            out.append(groups[key])
+    return [c if len(c.get("variants", [])) > 1 else {k: v for k, v in c.items() if k != "variants"} for c in out]
+
+
 def find_calls(keywords: str | list[str] | None, today: date | None = None, pages: int = 25,
                offline: bool = False, browse: bool = True,
-               prefixes: tuple[str, ...] = PROGRAMME_PREFIXES) -> EUResult:
+               prefixes: tuple[str, ...] = PROGRAMME_PREFIXES, higher_education: bool = False) -> EUResult:
     """Full pipeline: one search per keyword (+ a browse of all open/forthcoming calls), merged by
     call identifier, then the code filters.
 
@@ -290,7 +336,7 @@ def find_calls(keywords: str | list[str] | None, today: date | None = None, page
         for r in search(query, pages=pages, offline=offline):
             ident = first(r.get("metadata") or {}, "identifier") or r.get("reference") or str(len(merged))
             merged.setdefault(ident, r)
-    out = filter_results(list(merged.values()), today, prefixes)
+    out = filter_results(list(merged.values()), today, prefixes, higher_education)
     out.queries = texts
     if kws:
         for c in out.open_calls + out.verify_calls:
