@@ -1335,7 +1335,7 @@ with tab_rank, guarded(mark("Rank")):
                       "a private foundation, your own co-funding.", need=money(need_amt)))
         if not_rec:
             with st.expander(t("Not recommended ({n})", n=len(not_rec))):
-                st.caption(t("Confirmed ineligible, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen."))
+                st.caption(t("Ineligible according to the rules, issued in another part of Spain, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen."))
                 for row in not_rec:
                     show_ranked(row, actionable=False)
         hidden = [r for r in rr.rows if r["item"]["key"] in gone]

@@ -846,12 +846,12 @@ ES: dict[str, str] = {
         "No se ha confirmado que ninguna convocatoria cubra por sí sola los {need} que necesitas. Planifica combinar fuentes: más de una subvención, una fundación privada, tu propia cofinanciación.",
     "Not recommended ({n})":
         "No recomendadas ({n})",
-    "Confirmed ineligible, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen.":
-        "No cumples los requisitos (confirmado), no tienen relación con tu proyecto o son demasiado pequeñas para lo que necesitas. Se muestran para que veas el motivo; no se pueden elegir.",
+    "Ineligible according to the rules, issued in another part of Spain, off-topic or far too small for what you need. They are kept here so you can see why; they cannot be chosen.":
+        "No elegibles según las bases, convocadas en otra parte de España, sin relación con tu proyecto o demasiado pequeñas para lo que necesitas. Se muestran para que veas el motivo; no se pueden elegir.",
     "Not recommended:":
         "No recomendada:",
-    "Confirmed ineligible":
-        "No elegible (confirmado)",
+    "Issued by a public body in another part of Spain: only for organisations based there":
+        "Convocada por un organismo público de otra parte de España: solo para entidades con sede allí",
     "Ineligible according to the call rules":
         "No elegible según las bases de la convocatoria",
     "Off-topic: no direct link to your mission or project":
@@ -933,8 +933,12 @@ ES: dict[str, str] = {
         "Relevantes para tu proyecto, pero algo sigue sin verificar o es dudoso (mira \"A comprobar\" en cada tarjeta): compruébalo antes de decidir.",
     "**To check:**":
         "**A comprobar:**",
-    "Some requirements may not be met: check the rules":
-        "Puede que no cumplas algún requisito: revisa las bases",
+    "Possibly ineligible (from the call summary, not confirmed): {why}":
+        "Posiblemente no elegible (según el resumen de la convocatoria, sin confirmar): {why}",
+    "Possibly ineligible (from the call summary, not confirmed): read the rules":
+        "Posiblemente no elegible (según el resumen de la convocatoria, sin confirmar): lee las bases",
+    "Requirement to check: {req}":
+        "Requisito a comprobar: {req}",
     "Town-council call: usually only for organisations based in that town":
         "Convocatoria municipal: normalmente solo para entidades con sede en ese municipio",
     "This call may not cover the whole amount you need":

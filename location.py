@@ -44,6 +44,26 @@ def municipality_of(call: dict) -> str | None:
     return m.group(1).strip() if m else None
 
 
+_PROVINCIAL = re.compile(r"^(?:DIPUTACI[OÓ]N?|DIPUTACI[OÓ]) (?:PROVINCIAL |FORAL |GENERAL )?(?:DE LA |DE LOS |DE LAS |DEL |DE |D')\s*(.+)$",
+                         re.IGNORECASE)
+
+
+def foreign_body(call: dict, profile: dict, regions: list[dict]) -> str | None:
+    """The province named by a provincial council ("DIPUTACIÓN PROVINCIAL DE TOLEDO") when it lies in another community
+    than the NGO's, else None. A fact from the issuing body, checked in code; it needs the NGO's region, and the
+    call's own region tags are not trusted (a Toledo council call can be tagged just "ES - ESPAÑA")."""
+    m = _PROVINCIAL.match(" ".join(str(call.get("body") or "").split()))
+    mine = next((r for r in regions if _norm(r["name"]) == _norm(profile.get("region")) and len(r["code"]) == 4), None)
+    if not m or not mine:
+        return None
+    prov = next((r for r in province_options(regions) if _norm(r["name"]) == _norm(m.group(1))), None)
+    if not prov or prov["code"].startswith(mine["code"]):
+        return None
+    if prov["code"] in province_codes(profile.get("provinces"), regions):
+        return None
+    return prov["name"]
+
+
 @dataclass
 class Where:
     bucket: str            # "ok" | "other_province" | "other_municipality"

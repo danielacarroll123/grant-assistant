@@ -290,13 +290,12 @@ def is_strong(ai: dict) -> bool:
 
 
 GROUP_STRONG, GROUP_POTENTIAL, GROUP_NOT = "strong", "potential", "not_recommended"
-WHY_INELIGIBLE = mark("Confirmed ineligible")
+WHY_LOCATION = mark("Issued by a public body in another part of Spain: only for organisations based there")
 WHY_RULES = mark("Ineligible according to the call rules")
 WHY_OFF_TOPIC = mark("Off-topic: no direct link to your mission or project")
 WHY_TOO_SMALL = mark("Out of financial reach: this call can cover less than {share} of what you need")
 
 
-WHY_CHECK_REQ = mark("Some requirements may not be met: check the rules")
 WHY_CHECK_TOWN = mark("Town-council call: usually only for organisations based in that town")
 WHY_CHECK_MONEY = mark("This call may not cover the whole amount you need")
 WHY_CHECK_DEADLINE = mark("Closes very soon: little time to prepare")
@@ -308,8 +307,12 @@ def potential_reasons(row: dict, need: float | None = None, elig=None, today: da
     An empty list = nothing known against it. The rules check is NOT needed for this: it only adds to the list."""
     ai, call = row["ai"], row["item"]["call"]
     out: list[str] = []
-    if ai.get("missing_requirements"):
-        out.append(WHY_CHECK_REQ)
+    if blocked(ai):    # the AI's "ineligible" comes from the call summary: it is a doubt to check, not a confirmed fact
+        why = gr.strip_urls(ai.get("blocking_requirement") or ai.get("reason") or "", 200)
+        out.append(t("Possibly ineligible (from the call summary, not confirmed): {why}", why=why) if why
+                   else t("Possibly ineligible (from the call summary, not confirmed): read the rules"))
+    for req in (ai.get("missing_requirements") or [])[:3]:
+        out.append(t("Requirement to check: {req}", req=req))
     needs = (profile or {}).get("funding_needs") or {}
     if "bdns_code" in call and location.municipality_of(call) and not str((profile or {}).get("municipality") or "").strip():
         out.append(WHY_CHECK_TOWN)
@@ -325,18 +328,33 @@ def potential_reasons(row: dict, need: float | None = None, elig=None, today: da
     return out
 
 
+_REGIONS: list | None = None
+
+
+def _regions() -> list[dict]:
+    global _REGIONS
+    if _REGIONS is None:
+        try:
+            _REGIONS = bdns.load_regions()
+        except Exception:
+            _REGIONS = []
+    return _REGIONS
+
+
 def group_of(row: dict, need: float | None = None, elig=None, today: date | None = None, profile: dict | None = None) -> tuple[str, str]:
     """(group, why) for one ranked row. Pure code on the AI's fixed fields, the call data and the rules check (if it was run).
-      not_recommended  confirmed ineligible (AI or rules check), off-topic (no named thematic link), or financially out of reach
-      potential        relevant, nothing against it, but something is unverified or doubtful (see potential_reasons)
+      not_recommended  ineligible according to the rules check, a hard fact in the call data (publisher in another
+                       region, too small), off-topic (no named thematic link), or financially out of reach
+      potential        relevant, but something is unverified or doubtful (see potential_reasons); this includes an AI
+                       "not eligible" that rests on the call summary alone
       strong           relevant with a named thematic link and nothing known against it (location, money, deadline,
                        requirements): it does NOT need the rules check to have been run
     `elig` is an eligibility.Eligibility (or None); it can only move a call DOWN to Not recommended."""
     ai, call = row["ai"], row["item"]["call"]
-    if blocked(ai):
-        return GROUP_NOT, WHY_INELIGIBLE
     if elig is not None and elig.hard_ineligible():
         return GROUP_NOT, WHY_RULES
+    if profile is not None and location.foreign_body(call, profile, _regions()):
+        return GROUP_NOT, WHY_LOCATION      # a hard fact from the call data (publisher), checked in code
     if ai["relevance"] == "low":
         return GROUP_NOT, WHY_OFF_TOPIC
     max_applicant = getattr(elig, "max_applicant", None) if elig is not None else None

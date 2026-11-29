@@ -259,7 +259,7 @@ def test_cards_show_relevance_words_eligibility_blocking_line_and_next_step_but_
 def test_a_blocked_call_shows_its_blocking_line_and_why_it_is_not_recommended(env):
     at = ranked_app(env, eligibility="not_eligible", blocking_requirement="Only for federations.", relevance="medium")
     md = texts(at.tabs[3].markdown)
-    assert "🔴 Ineligible" in md and "Blocking requirement: Only for federations." in md and "Not recommended:** Confirmed ineligible" in md
+    assert "🔴 Ineligible" in md and "Blocking requirement: Only for federations." in md and "Possibly ineligible (from the call summary, not confirmed): Only for federations." in md
 
 
 def test_eligibility_labels(env):

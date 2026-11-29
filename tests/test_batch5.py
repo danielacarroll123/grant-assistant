@@ -138,9 +138,11 @@ def test_group_rules():
     assert rk.group_of(call_row({"relevance": "medium"}))[0] == rk.GROUP_STRONG
     assert rk.group_of(call_row({"eligibility": "unclear"}))[0] == rk.GROUP_STRONG        # the rules check is not needed for Strong
     assert rk.group_of(call_row({"eligibility": "unclear", "missing_requirements": ["Needs 2 years of activity"]}))[0] == rk.GROUP_POTENTIAL
-    g, why = rk.group_of(call_row({"eligibility": "not_eligible", "blocking_requirement": "Only federations"}))
-    assert g == rk.GROUP_NOT and why == rk.WHY_INELIGIBLE
-    assert rk.group_of(call_row({"blocking_requirement": "Needs 3 years"}))[0] == rk.GROUP_NOT        # a blocker is enough
+    # the AI's "not eligible" rests on the call summary: it is a doubt to check (Potential), not a confirmed fact
+    row = call_row({"eligibility": "not_eligible", "blocking_requirement": "Only federations"})
+    assert rk.group_of(row)[0] == rk.GROUP_POTENTIAL
+    assert rk.potential_reasons(row)[0] == "Possibly ineligible (from the call summary, not confirmed): Only federations"
+    assert rk.group_of(call_row({"blocking_requirement": "Needs 3 years"}))[0] == rk.GROUP_POTENTIAL
     assert rk.group_of(call_row({"relevance": "low"})) == (rk.GROUP_NOT, rk.WHY_OFF_TOPIC)
 
 
@@ -158,7 +160,8 @@ def test_potential_reasons_are_the_known_doubts_in_code():
         (call_row({"cofunding_needed": "yes"}), [rk.WHY_CHECK_COFUND], {}),
         (call_row({"consortium_needed": "yes"}), [rk.WHY_CHECK_COFUND], {}),
         (call_row({"grant_size_vs_budget": "too_small"}), [rk.WHY_CHECK_MONEY], {}),
-        (call_row({"missing_requirements": ["x"]}), [rk.WHY_CHECK_REQ], {}),
+        (call_row({"missing_requirements": ["Applicant must lead a consortium of 3+ countries"]}),
+         ["Requirement to check: Applicant must lead a consortium of 3+ countries"], {}),
     ]
     for row, expected, over in cases:
         assert rk.potential_reasons(row, None, None, today, {**profile, **over}) == expected
@@ -170,7 +173,7 @@ def test_potential_reasons_are_the_known_doubts_in_code():
 def test_the_potential_card_says_what_to_check(env):
     at = grouped_app(env, [{}, {"missing_requirements": ["Needs 2 years of activity"]}, {"cofunding_needed": "yes"}])
     md = texts(at.tabs[3].markdown)
-    assert "**To check:**" in md and "Some requirements may not be met: check the rules" in md
+    assert "**To check:**" in md and "Requirement to check: Needs 2 years of activity" in md
     assert [s.value for s in at.tabs[3].subheader if s.value.startswith(("Strong", "Potential"))] == ["Strong matches (1)", "Potential matches (2)"]
 
 
@@ -218,14 +221,14 @@ def grouped_app(env, rows):
 
 def test_the_app_shows_three_groups_and_not_recommended_is_collapsed_and_not_actionable(env):
     at = grouped_app(env, [{}, {"eligibility": "unclear", "missing_requirements": ["Needs 2 years of activity"]},
-                           {"eligibility": "not_eligible", "blocking_requirement": "Only federations."}])
+                           {"relevance": "low", "thematic_link": ""}])
     subs = [s.value for s in at.tabs[3].subheader]
     assert "Strong matches (1)" in subs and "Potential matches (1)" in subs
     ex = [e for e in at.tabs[3].expander if e.label.startswith("Not recommended")]
     assert len(ex) == 1 and ex[0].label == "Not recommended (1)"
     assert sum(b.label == "Choose this grant" for b in at.tabs[3].button) == 2 and not any(b.label == "Choose this grant" for b in ex[0].button)
     assert not any(b.label in ("Save to shortlist", "Not relevant") for b in ex[0].button)
-    assert "Not recommended:** Confirmed ineligible" in texts(ex[0].markdown)
+    assert "Not recommended:** Off-topic" in texts(ex[0].markdown)
 
 
 def test_off_topic_call_is_listed_under_not_recommended_in_the_app(env):
@@ -604,3 +607,27 @@ def test_two_different_profiles_give_different_keywords_searches_and_cache_entri
     keys = {kw.cache_key(ps.normalise(p)) for p in (T10, T02, T05)}
     assert len(keys) == 3
     assert kw.cache_key(ps.normalise({**T02, "funding_needs": {**T02["funding_needs"], "amount": 5000}})) != kw.cache_key(ps.normalise(T02))
+
+
+# ---- follow-up: an AI "ineligible" from the summary is a doubt; only hard facts and the rules check make Not recommended ----
+
+def test_a_provincial_council_of_another_community_is_not_recommended_but_a_summary_guess_is_potential():
+    toledo = make_call(7, body="DIPUTACIÓN PROVINCIAL DE TOLEDO", regions=["ES - ESPAÑA"])
+    profile = {"region": "CATALUÑA", "provinces": []}
+    row = call_row({"eligibility": "not_eligible", "blocking_requirement": "Call is for Toledo provincial bodies"}, call=toledo)
+    assert rk.group_of(row, None, None, None, profile) == (rk.GROUP_NOT, rk.WHY_LOCATION)
+    own = make_call(8, body="DIPUTACIÓ DE BARCELONA", regions=["ES - ESPAÑA"])
+    assert rk.group_of(call_row({"eligibility": "not_eligible", "blocking_requirement": "x"}, call=own), None, None, None, profile)[0] == rk.GROUP_POTENTIAL
+    assert rk.group_of(row, None, None, None, {"region": "", "provinces": []})[0] == rk.GROUP_POTENTIAL   # no region typed: not a hard fact
+
+
+def test_the_rules_check_alone_moves_a_summary_guess_to_not_recommended():
+    from types import SimpleNamespace
+    row = call_row({"eligibility": "not_eligible", "blocking_requirement": "Only federations"})
+    hard = SimpleNamespace(hard_ineligible=lambda: True, max_applicant=None)
+    assert rk.group_of(row, None, hard)[0] == rk.GROUP_NOT
+
+
+def test_to_check_names_each_missing_requirement_not_a_generic_line():
+    row = call_row({"missing_requirements": ["A", "B", "C", "D"]})
+    assert rk.potential_reasons(row) == ["Requirement to check: A", "Requirement to check: B", "Requirement to check: C"]
