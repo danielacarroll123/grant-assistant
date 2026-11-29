@@ -84,7 +84,7 @@ TOPICS = {
                                 r"|\bsolicitantes\b|\bdestinatari|quien(?:es)? puede|qui pot |who can apply|eligible applicants|\bapplicants\b|\beligibility\b"),
     "requirements": re.compile(r"\brequisit|\brequirements?\b|condiciones? (?:para|de) (?:ser|solicitar|participar)|condicions? per|acreditar|inscrit|inscrip"
                                r"|antiguedad|(?:anos|anys|years) de (?:existencia|actividad|activitat|experiencia)|domicili|\bsede\b|\bseu\b|establec|establert"),
-    "amount": re.compile(r"\bcuantia|\bquantia|\bimporte maximo|\bimport maxim|maximo por|maxim per|\bdotacion|\bcredito presupuestario|credit pressupostari"
+    "amount": re.compile(r"\bindividualizad|\bcuantia|\bquantia|\bimporte maximo|\bimport maxim|maximo por|maxim per|\bdotacion|\bcredito presupuestario|credit pressupostari"
                          r"|\bmaximum (?:grant|amount)|funding rate|eu contribution|\bintensidad|\bintensitat|porcentaje|percentatge|presupuesto total|importe total"),
     "costs": re.compile(r"gastos? (?:subvencionable|elegible|financiable)|despeses? (?:subvencionable|elegible)|conceptos? subvencionable|actuaci[o]ns? subvencionable"
                         r"|\beligible (?:costs?|expenses?|activities)|inversion(?:es)? subvencionable|\bobjeto de la (?:subvencion|convocatoria)|\bobjecte de la"),
@@ -95,11 +95,11 @@ SECTION_LABEL = {"beneficiaries": mark("who can apply (beneficiaries)"), "requir
 NEEDS = {"legal_form": ("beneficiaries",), "location": ("beneficiaries", "requirements"), "project_location": ("beneficiaries", "requirements"),
          "years_of_operation": ("requirements", "beneficiaries"), "cofunding_partners": ("requirements", "amount", "partners"),
          "max_grant": ("amount",), "eligible_costs": ("costs",)}
-_HEADING = re.compile(r"^(?:articulo|article|base|capitulo|capitol|titulo|apartado|section|anexo|anex|punto|\d+[\.\)]|[ivxl]+[\.\)])\b")
-HEADING_WINDOW = 3_000      # at most this many characters kept after a heading that names a topic (it ends at the next heading)
+_HEADING = re.compile(r"^(?:articulo|article|base|capitulo|capitol|titulo|apartado|section|anexo|anex|punto)\b|^\d{1,2}[\.\)]\s+[a-z]|^\d{1,2}\.\d{1,2}(?:\.\d{1,2})*\.?\s+[a-z]|^[ivxl]+[\.\)]\s+[a-z]")
+HEADING_WINDOW = 2_000      # at most this many characters kept after a heading that names a topic (it ends at the next heading)
 MIN_WINDOW = 600            # ... and at least this many
 BODY_WINDOW = 700           # characters kept around a plain mention
-SOFT_CAP = 12_000           # plain mentions are only added while less than this is chosen; headings may fill the rest
+SOFT_CAP = 15_000           # plain mentions are only added while less than this is chosen; headings may fill the rest
 RULES_MARKER = "\n\nRules document ("
 
 

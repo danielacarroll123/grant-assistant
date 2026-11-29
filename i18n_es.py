@@ -842,8 +842,6 @@ ES: dict[str, str] = {
         "Relevantes para tu proyecto y sin impedimento conocido.",
     "Potential matches ({n})":
         "Coincidencias potenciales ({n})",
-    "Relevant to your project, but eligibility is not verified yet: check the rules before you decide.":
-        "Relevantes para tu proyecto, pero aún no se ha verificado si cumples los requisitos: lee las bases antes de decidir.",
     "No single call is confirmed to cover the {need} you need. Plan to combine sources: more than one grant, a private foundation, your own co-funding.":
         "No se ha confirmado que ninguna convocatoria cubra por sí sola los {need} que necesitas. Planifica combinar fuentes: más de una subvención, una fundación privada, tu propia cofinanciación.",
     "Not recommended ({n})":
@@ -930,4 +928,19 @@ ES: dict[str, str] = {
         "Fundaciones privadas de tu ámbito, por ejemplo Fundación ONCE (discapacidad), Fundación \"la Caixa\" (proyectos sociales y educativos) o Fundación Adecco (empleo).",
     "Combine sources: a smaller grant, a foundation, your own co-funding and sponsorship can add up to the amount you need.":
         "Combina fuentes: una subvención más pequeña, una fundación, tu propia cofinanciación y patrocinios pueden sumar la cantidad que necesitas.",
+    # --- batch 5 follow-up
+    "Relevant to your project, but something is still unverified or doubtful (see \"To check\" on each card): check it before you decide.":
+        "Relevantes para tu proyecto, pero algo sigue sin verificar o es dudoso (mira \"A comprobar\" en cada tarjeta): compruébalo antes de decidir.",
+    "**To check:**":
+        "**A comprobar:**",
+    "Some requirements may not be met: check the rules":
+        "Puede que no cumplas algún requisito: revisa las bases",
+    "Town-council call: usually only for organisations based in that town":
+        "Convocatoria municipal: normalmente solo para entidades con sede en ese municipio",
+    "This call may not cover the whole amount you need":
+        "Esta convocatoria puede no cubrir toda la cantidad que necesitas",
+    "Closes very soon: little time to prepare":
+        "Cierra muy pronto: poco tiempo para prepararla",
+    "Needs co-funding or partners: check that you can offer them":
+        "Exige cofinanciación o socios: comprueba que puedes aportarlos",
 }

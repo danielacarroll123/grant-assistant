@@ -50,13 +50,22 @@ def test_changing_the_organisation_name_clears_results_ranking_choice_and_shortl
     assert not any(STALE in w.value for w in at.warning)
 
 
-def test_changing_the_core_profile_clears_too_but_changing_the_amount_only_warns(env):
+def test_editing_the_profile_keeps_the_results_and_warns_until_a_new_ranking(env):
+    """Only a new name (or loading another profile) clears everything; other edits show the warning."""
     at = start()
     rank_button(at).click().run()
+    next(b for b in at.button if b.label == "Choose this grant").click().run()
+    for key, value in (("p_mission", "A different mission text"), ("p_idea", "A very different project idea"),
+                       ("p_beneficiaries", "Other people")):
+        at.text_area(key=key).set_value(value).run()
+        assert not at.exception and "rank_result" in at.session_state and "result" in at.session_state and "chosen_grant" in at.session_state, key
+        assert any(STALE in w.value for w in at.tabs[3].warning), key
     at.number_input(key="n_amount").set_value(5000.0).run()
-    assert "rank_result" in at.session_state and any(STALE in w.value for w in at.tabs[3].warning)     # not core: warning only
-    at.text_area(key="p_idea").set_value("A very different project idea").run()
-    assert "rank_result" not in at.session_state and "result" not in at.session_state                  # core: cleared
+    assert "rank_result" in at.session_state
+    rank_button(at).click().run()                                                  # a new ranking: the warning is gone
+    assert not any(STALE in w.value for w in at.tabs[3].warning)
+    at.text_input(key="p_name").set_value("Another NGO").run()                     # a new name: everything goes
+    assert "rank_result" not in at.session_state and "result" not in at.session_state
 
 
 def test_a_new_ranking_removes_the_old_rules_check_and_the_stale_warning(eenv):
@@ -127,17 +136,48 @@ def test_programme_only_eu_calls_are_listed_collapsed_and_never_ranked(env):
 def test_group_rules():
     assert rk.group_of(call_row())[0] == rk.GROUP_STRONG
     assert rk.group_of(call_row({"relevance": "medium"}))[0] == rk.GROUP_STRONG
-    assert rk.group_of(call_row({"eligibility": "unclear"}))[0] == rk.GROUP_POTENTIAL
+    assert rk.group_of(call_row({"eligibility": "unclear"}))[0] == rk.GROUP_STRONG        # the rules check is not needed for Strong
+    assert rk.group_of(call_row({"eligibility": "unclear", "missing_requirements": ["Needs 2 years of activity"]}))[0] == rk.GROUP_POTENTIAL
     g, why = rk.group_of(call_row({"eligibility": "not_eligible", "blocking_requirement": "Only federations"}))
     assert g == rk.GROUP_NOT and why == rk.WHY_INELIGIBLE
     assert rk.group_of(call_row({"blocking_requirement": "Needs 3 years"}))[0] == rk.GROUP_NOT        # a blocker is enough
     assert rk.group_of(call_row({"relevance": "low"})) == (rk.GROUP_NOT, rk.WHY_OFF_TOPIC)
 
 
+def test_potential_reasons_are_the_known_doubts_in_code():
+    today = date(2026, 11, 26)
+    profile = {"municipality": "", "funding_needs": {"cofunding_amount": None, "partners": "no"}}
+    town = make_call(1, body="AYUNTAMIENTO DE MOIÀ")
+    soon = make_call(2, end_date="2026-11-30")
+    big_need = call_row(call=make_call(3, budget=300_000))
+    cases = [
+        (call_row(), [], {}),
+        (call_row(call=town), [rk.WHY_CHECK_TOWN], {}),
+        (call_row(call=town), [], {"municipality": "Moià"}),                                   # the NGO is in that town
+        (call_row(call=soon), [rk.WHY_CHECK_DEADLINE], {}),
+        (call_row({"cofunding_needed": "yes"}), [rk.WHY_CHECK_COFUND], {}),
+        (call_row({"consortium_needed": "yes"}), [rk.WHY_CHECK_COFUND], {}),
+        (call_row({"grant_size_vs_budget": "too_small"}), [rk.WHY_CHECK_MONEY], {}),
+        (call_row({"missing_requirements": ["x"]}), [rk.WHY_CHECK_REQ], {}),
+    ]
+    for row, expected, over in cases:
+        assert rk.potential_reasons(row, None, None, today, {**profile, **over}) == expected
+    assert rk.potential_reasons(big_need, 800_000, None, today, profile) == [rk.WHY_CHECK_MONEY]    # covers 37%: partial
+    assert rk.group_of(big_need, 800_000, None, today, profile)[0] == rk.GROUP_POTENTIAL
+    assert rk.group_of(call_row(call=make_call(4, budget=5_000_000)), 800_000, None, today, {"funding_needs": {"cofunding_amount": 1}})[0] == rk.GROUP_STRONG
+
+
+def test_the_potential_card_says_what_to_check(env):
+    at = grouped_app(env, [{}, {"missing_requirements": ["Needs 2 years of activity"]}, {"cofunding_needed": "yes"}])
+    md = texts(at.tabs[3].markdown)
+    assert "**To check:**" in md and "Some requirements may not be met: check the rules" in md
+    assert [s.value for s in at.tabs[3].subheader if s.value.startswith(("Strong", "Potential"))] == ["Strong matches (1)", "Potential matches (2)"]
+
+
 def test_the_rules_check_can_only_move_a_call_down():
     ok, _ = run_one_points({**GOOD, "cofunding_partners": {"status": "eligible", "quote": "La entidad aportará como mínimo el 20% del presupuesto"}})
     bad, _ = run_one_points({**GOOD, "legal_form": {"status": "ineligible", "quote": "las asociaciones y fundaciones sin ánimo de lucro"}})
-    row = call_row({"eligibility": "unclear"})
+    row = call_row({"eligibility": "unclear", "missing_requirements": ["Needs 2 years of activity"]})
     assert rk.group_of(row, None, ok)[0] == rk.GROUP_POTENTIAL                 # an 'eligible' answer does not promote
     assert rk.group_of(call_row(), None, bad) == (rk.GROUP_NOT, rk.WHY_RULES)
 
@@ -177,7 +217,8 @@ def grouped_app(env, rows):
 
 
 def test_the_app_shows_three_groups_and_not_recommended_is_collapsed_and_not_actionable(env):
-    at = grouped_app(env, [{}, {"eligibility": "unclear"}, {"eligibility": "not_eligible", "blocking_requirement": "Only federations."}])
+    at = grouped_app(env, [{}, {"eligibility": "unclear", "missing_requirements": ["Needs 2 years of activity"]},
+                           {"eligibility": "not_eligible", "blocking_requirement": "Only federations."}])
     subs = [s.value for s in at.tabs[3].subheader]
     assert "Strong matches (1)" in subs and "Potential matches (1)" in subs
     ex = [e for e in at.tabs[3].expander if e.label.startswith("Not recommended")]
@@ -308,6 +349,24 @@ def test_the_sections_after_the_first_40000_characters_are_found():
     for needle in ("Podrán solicitar la subvención", "30.000 euros", "No se subvencionarán obras", "Title: Convocatoria X"):
         assert needle in sel
     assert sel.count("Disposición número") < 300                     # the filler is not what is sent
+
+
+NUMBERED = """12. Importe individualizado de las subvenciones
+El importe máximo subvencionado por proyecto será de 10.000 euros.
+12.1 Cubrirá un máximo del 50% del presupuesto total del proyecto.
+17. Gastos subvencionables
+Con carácter general se considerarán gastos subvencionables los gastos de personal y de difusión."""
+
+
+def test_numbered_headings_without_the_word_article_are_found():
+    """Real BDNS bases use '12. Importe individualizado' and '17. Gastos subvencionables' (found in the live run)."""
+    sel, topics, _ = el.select_sections(long_rules(NUMBERED))
+    assert "importe máximo subvencionado por proyecto será de 10.000" in sel and "17. Gastos subvencionables" in sel
+    assert "Cubrirá un máximo del 50%" in sel and {"amount", "costs"} <= topics
+    assert sel.count("Disposición número") < 300
+    for line in ("12. Importe individualizado", "12.1 Cubrirá un máximo", "17. Gastos subvencionables", "5.3. Ayuntamientos"):
+        assert el._HEADING.match(el._norm(line)), line
+    assert not el._HEADING.match(el._norm("10.000 euros por proyecto"))                     # an amount is not a heading
 
 
 def test_catalan_headings_are_found_too():

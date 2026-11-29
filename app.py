@@ -347,6 +347,8 @@ def show_ranked(row: dict, actionable: bool = True) -> None:
         st.write(ai["reason"])
         if ai.get("thematic_link"):
             st.markdown(t("**Link to your project:** {link}", link=ai["thematic_link"]))
+        if row.get("checks"):
+            st.markdown(t("**To check:**") + "\n" + "\n".join(f"- {t(c)}" for c in row["checks"]))
         if ai.get("next_step") and actionable:
             st.markdown(t("**Next step:** {step}", step=ai["next_step"]))
         if DEV:
@@ -710,13 +712,13 @@ def suggest_keywords() -> None:
 if "p_name" not in st.session_state:
     apply_profile_to_state(ps.empty_profile())
 
-CORE_KEYS = ("p_name", "p_mission", "p_region", "p_legal", "p_focus", "p_beneficiaries", "p_idea")
+CORE_KEYS = ("p_name",)
 
 
 def core_sig() -> str:
-    """Who the organisation is: name and core profile. A change here means a different organisation (or a different
-    project), so nothing that was found or chosen for the old one may stay. Funding amounts and dates are not core:
-    editing them keeps the results and shows the 'profile changed' warning instead."""
+    """Who the organisation is: its name. A different name means a different organisation, so nothing that was found or
+    chosen for the old one may stay (loading another profile does the same, see apply_profile_to_state). Every other edit
+    (mission, idea, beneficiaries, amounts ...) keeps the results and shows the 'Your profile changed' warning instead."""
     return json.dumps([str(st.session_state.get(k) or "").strip() for k in CORE_KEYS])
 
 
@@ -1290,7 +1292,7 @@ with tab_rank, guarded(mark("Rank")):
                          help=t("Reads the rules of the {n} best calls and checks seven points, each with a quote from the rules.",
                                 n=eligibility.TOP_N)):
                 try:
-                    shortlist_now = ranking.split_groups(visible, need_amt, None)      # chosen without the old rules check, so a re-check always works
+                    shortlist_now = ranking.split_groups(visible, need_amt, None, date.today(), current_profile())      # chosen without the old rules check, so a re-check always works
                     to_check = [r["item"] for r in shortlist_now[ranking.GROUP_STRONG] + shortlist_now[ranking.GROUP_POTENTIAL]]
                     with st.spinner(t("Reading the call rules…")):
                         found, errs = eligibility.check_top(
@@ -1310,7 +1312,7 @@ with tab_rank, guarded(mark("Rank")):
                                         "profile only; timing and size are worked out by the app. Probably-not-eligible "
                                         "calls stay last."))
         ordered = [r for r in gap_fit.sort_ranked(rr.rows, rank_sort, result) if r["item"]["key"] not in gone]
-        groups = ranking.split_groups(ordered, need_amt, st.session_state.get("elig"))
+        groups = ranking.split_groups(ordered, need_amt, st.session_state.get("elig"), date.today(), current_profile())
         strong, potential, not_rec = (groups[ranking.GROUP_STRONG], groups[ranking.GROUP_POTENTIAL], groups[ranking.GROUP_NOT])
         show_few_matches(len(strong) + len(potential))
         if DEV:
@@ -1325,7 +1327,7 @@ with tab_rank, guarded(mark("Rank")):
                 show_ranked(row)
         if potential:
             st.subheader(t("Potential matches ({n})", n=len(potential)))
-            st.caption(t("Relevant to your project, but eligibility is not verified yet: check the rules before you decide."))
+            st.caption(t("Relevant to your project, but something is still unverified or doubtful (see \"To check\" on each card): check it before you decide."))
             for row in potential:
                 show_ranked(row)
         if need_amt and (strong or potential) and not ranking.single_call_can_cover(strong + potential, need_amt, st.session_state.get("elig")):
@@ -1363,7 +1365,8 @@ def chosen_row():
 
 def row_group(row: dict) -> tuple[str, str]:
     """(group, why) of a ranked row as the Rank step shows it now (AI answer, rules check, size against the need)."""
-    return ranking.group_of(row, gap_fit.need_amount(result, current_needs()), (st.session_state.get("elig") or {}).get(row["item"]["key"]))
+    return ranking.group_of(row, gap_fit.need_amount(result, current_needs()), (st.session_state.get("elig") or {}).get(row["item"]["key"]),
+                            date.today(), current_profile())
 
 
 def show_shortlist() -> None:

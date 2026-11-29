@@ -22,6 +22,7 @@ import cost_log
 import gap_fit
 import guardrails as gr
 import i18n
+import location
 from i18n import mark, t
 from sources import bdns
 
@@ -295,12 +296,42 @@ WHY_OFF_TOPIC = mark("Off-topic: no direct link to your mission or project")
 WHY_TOO_SMALL = mark("Out of financial reach: this call can cover less than {share} of what you need")
 
 
-def group_of(row: dict, need: float | None = None, elig=None) -> tuple[str, str]:
-    """(group, why) for one ranked row. Pure code on the AI's fixed fields, the call data and the rules check.
-      strong           relevant (high / medium), eligibility 'eligible', no known blocker
-      potential        relevant, eligibility still unverified
-      not_recommended  confirmed ineligible (AI or rules check), off-topic, or financially out of reach
-    `elig` is an eligibility.Eligibility (or None); it can only move a call DOWN, never up."""
+WHY_CHECK_REQ = mark("Some requirements may not be met: check the rules")
+WHY_CHECK_TOWN = mark("Town-council call: usually only for organisations based in that town")
+WHY_CHECK_MONEY = mark("This call may not cover the whole amount you need")
+WHY_CHECK_DEADLINE = mark("Closes very soon: little time to prepare")
+WHY_CHECK_COFUND = mark("Needs co-funding or partners: check that you can offer them")
+
+
+def potential_reasons(row: dict, need: float | None = None, elig=None, today: date | None = None, profile: dict | None = None) -> list[str]:
+    """What is still unverified or doubtful about a relevant call, from the AI's fixed fields and the call data (code).
+    An empty list = nothing known against it. The rules check is NOT needed for this: it only adds to the list."""
+    ai, call = row["ai"], row["item"]["call"]
+    out: list[str] = []
+    if ai.get("missing_requirements"):
+        out.append(WHY_CHECK_REQ)
+    needs = (profile or {}).get("funding_needs") or {}
+    if "bdns_code" in call and location.municipality_of(call) and not str((profile or {}).get("municipality") or "").strip():
+        out.append(WHY_CHECK_TOWN)
+    max_applicant = getattr(elig, "max_applicant", None) if elig is not None else None
+    share = gap_fit.coverage(call, need, max_applicant)
+    if (share is not None and share < 1) or ai.get("grant_size_vs_budget") == "too_small":
+        out.append(WHY_CHECK_MONEY)
+    if gap_fit.too_soon(call, today or date.today()):
+        out.append(WHY_CHECK_DEADLINE)
+    if (ai.get("cofunding_needed") == "yes" and not needs.get("cofunding_amount")) or (
+            ai.get("consortium_needed") == "yes" and needs.get("partners") == "no"):
+        out.append(WHY_CHECK_COFUND)
+    return out
+
+
+def group_of(row: dict, need: float | None = None, elig=None, today: date | None = None, profile: dict | None = None) -> tuple[str, str]:
+    """(group, why) for one ranked row. Pure code on the AI's fixed fields, the call data and the rules check (if it was run).
+      not_recommended  confirmed ineligible (AI or rules check), off-topic (no named thematic link), or financially out of reach
+      potential        relevant, nothing against it, but something is unverified or doubtful (see potential_reasons)
+      strong           relevant with a named thematic link and nothing known against it (location, money, deadline,
+                       requirements): it does NOT need the rules check to have been run
+    `elig` is an eligibility.Eligibility (or None); it can only move a call DOWN to Not recommended."""
     ai, call = row["ai"], row["item"]["call"]
     if blocked(ai):
         return GROUP_NOT, WHY_INELIGIBLE
@@ -311,15 +342,18 @@ def group_of(row: dict, need: float | None = None, elig=None) -> tuple[str, str]
     max_applicant = getattr(elig, "max_applicant", None) if elig is not None else None
     if gap_fit.too_small(call, need, max_applicant):
         return GROUP_NOT, WHY_TOO_SMALL
-    return (GROUP_STRONG if ai["eligibility"] == "eligible" else GROUP_POTENTIAL), ""
+    return (GROUP_POTENTIAL if potential_reasons(row, need, elig, today, profile) else GROUP_STRONG), ""
 
 
-def split_groups(rows: list[dict], need: float | None = None, elig: dict | None = None) -> dict[str, list[dict]]:
-    """{group: [rows]} in the order given; each row also gets "why" (the reason for Not recommended)."""
+def split_groups(rows: list[dict], need: float | None = None, elig: dict | None = None, today: date | None = None,
+                 profile: dict | None = None) -> dict[str, list[dict]]:
+    """{group: [rows]} in the order given; each row also gets "why" (the reason for Not recommended) and "checks"
+    (what to check, for Potential matches)."""
     out: dict[str, list[dict]] = {GROUP_STRONG: [], GROUP_POTENTIAL: [], GROUP_NOT: []}
     for r in rows:
-        g, why = group_of(r, need, (elig or {}).get(r["item"]["key"]))
-        out[g].append({**r, "why": why})
+        e = (elig or {}).get(r["item"]["key"])
+        g, why = group_of(r, need, e, today, profile)
+        out[g].append({**r, "why": why, "checks": potential_reasons(r, need, e, today, profile) if g == GROUP_POTENTIAL else []})
     return out
 
 
