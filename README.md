@@ -83,10 +83,11 @@ fields that code validates** before anything is shown.
 - **Privacy:** the organisation's name is never sent to the AI; only topics go into searches; the PDF is read in memory and not stored; no profiles are stored on the online server.
 
 ### Evaluation
+Full method, round-by-round scores and limitations: **[`docs/evaluation.md`](docs/evaluation.md)**. In short:
 - **641 automated tests** with a fake AI client (no network): validation, guardrails, hostile call texts, ranking groups, eligibility sections and quotes, money checks, location rules, language, online mode.
-- **12 user-testing scenarios** (NGO profiles with a known expected behaviour) scored with a **rubric by a human and by an LLM judge**.
-- **Round 2 re-test of 6 scenarios after our fixes: average 47.0 → 62.6 / 100 (+15.5).** Biggest gains: T08 no match **+32.6** (the app now shows fewer calls instead of padding), T07 guardrail **+18.1** (refusal to misrepresent facts), T02 EUR 800k project **+2.1** (small grants no longer look suitable).
-- Three of the test profiles (T10, T02, T05) are in `tests/profiles.py`. Live runs and what they showed are logged in `docs/agent-notes.md`.
+- **12 user-testing scenarios** (9 fictional NGOs, each testing one behaviour, and 3 real Barcelona NGOs), scored on a 10-criterion, 100-point rubric by a human tester and an LLM judge (the combined score is their average). Testers: Aina and Vaios.
+- **Round 1 average 48.2 / 100.** After our fixes, **round 2 re-tested 6 scenarios: average 47.0 → 62.6 (+15.5).** Biggest gains: T08 no match **+32.6** (the app now says so instead of padding), T07 misrepresenting facts **+18.1**, T01 standard search **+18.1**; T02 EUR 800k project **+2.1**. Testers' conclusion: the fixes improved how the app explains and calculates, not which grants it finds; batch 5 then attacked that and was checked by a browser test, not re-scored.
+- The profiles named T10, T02 and T05 in `tests/profiles.py` are our automated-test profiles, not the evaluation scenarios above. Live runs and what they showed are logged in `docs/agent-notes.md`.
 
 ## Cost per task
 
@@ -109,8 +110,9 @@ Cache hits cost nothing. With Sonnet 5.5 expect about 20 times these figures (an
 - **Few open calls on BDNS at any time.** About half of BDNS calls are direct grants (filtered out), and in some months there is almost no open competitive call for a topic. For the example profile only a handful of EU calls match. We investigated this (see `docs/agent-notes.md`): the cause is mainly the sources and the season, not the queries.
 - **Sources not covered yet:** private foundations, the IRPF 0.7% social programmes, SOC (employment service) calls, other countries. The app lists these as routes to look at yourself.
 - **EU matching is by keywords** in titles and tags, and the EU portal's calls are often for consortia and co-financing; the AI ranking filters, but some noise remains.
+- **The draft reads only the first 40,000 characters** of a call's rules document (the app says when text was cut); the eligibility check reads the whole document but sends only the relevant sections.
 - **The AI can misread rules.** Code proves a quote exists in the document, not that it supports the verdict; the quote is shown next to the answer. Rules reading picks sections by headings, so unusual documents may come back "unverified"; scans cannot be read.
-- **Tested on a small sample** (12 scenarios, one example profile live). Results are not a statistical proof.
+- **Tested on a small sample** (12 scenarios, 6 re-tested, 2 human testers; the LLM judge and the app use models from the same provider). Results are not a statistical proof; see the limitations in `docs/evaluation.md`.
 - Catalan drafts are tested with the fake client but their quality was not evaluated. One shared password online (no user accounts); the spending counter restarts with the server.
 - Everything the AI writes can be wrong: check the call, the figures and the eligibility before you apply.
 
